@@ -1,6 +1,6 @@
 [package]
 name = "loams-kube"
-description = "Shared controller runtime of the Loams operator and control planes: leader election with self-fence (design 86, plan OP2-A). Preview."
+description = "Shared controller runtime of the Loams operator and control planes: leader election with self-fence, fence token, disruption Lease and operation journal (design 86, plan OP2-A). Preview."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -11,12 +11,20 @@ authors.workspace = true
 async-trait.workspace = true
 k8s-openapi.workspace = true
 kube = { workspace = true, features = ["client"] }
+# `OperationStatus` and `StepStatus`: the journal's stored form.
+loams-operator-api = { path = "../loams-operator-api", version = "0.1.4" }
+serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["time", "sync", "macros", "rt"] }
 tokio-util.workspace = true
 tracing.workspace = true
+uuid.workspace = true
 
 [dev-dependencies]
+# A hand-written tower service stands in for the API server in the journal tests.
+http.workspace = true
+tower = { workspace = true, features = ["util"] }
 # `test-util`: paused time (`start_paused = true`) drives the lease tests.
 tokio = { workspace = true, features = ["test-util", "rt-multi-thread"] }
 

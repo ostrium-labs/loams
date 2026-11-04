@@ -9655,12 +9655,18 @@ name = "loams-kube"
 version = "0.1.4"
 dependencies = [
  "async-trait",
+ "http",
  "k8s-openapi",
  "kube",
+ "loams-operator-api",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "tower 0.5.3",
  "tracing",
+ "uuid",
 ]
 
 [[package]]
