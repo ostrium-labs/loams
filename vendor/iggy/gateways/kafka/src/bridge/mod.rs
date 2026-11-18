@@ -1,0 +1,41 @@
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+//! Iggy SDK integration layer.
+//!
+//! Maps Kafka topics to Iggy streams/topics, exposes create-if-missing provisioning and
+//! high-watermark lookups, group and translates Iggy errors to Kafka wire error codes. `ListOffsets`,
+//! Produce, Fetch, Metadata, `CreateTopics`, `DeleteTopics`, `CreatePartitions`, `OffsetCommit`,
+//! `OffsetFetch`, `DescribeConfigs` and `AlterConfigs` call it.
+
+pub mod config;
+pub mod error;
+pub mod iggy_bridge;
+pub mod topic_map;
+
+pub use config::{DEFAULT_MAX_MESSAGE_SIZE, IggyBridgeConfig, IggyTls, ProduceSessionLimits};
+pub use error::BridgeError;
+pub(crate) use iggy_bridge::CredentialChange;
+pub use iggy_bridge::{
+    CLUSTER_ID_TOPIC, ClusterIdCall, DEFAULT_TOPIC_PARTITIONS, IggyBridge, InDoubt,
+    KafkaTopicMetadata, MAX_TOPIC_PARTITIONS, OFFSET_GROUP_PREFIX, OffsetCalls, OffsetGroups,
+    ProduceTurn, Producer, Resolution, SCRAM_TOPIC, ScannedGroups, ScramStore, SendEnd,
+    StreamTopicCache, TopicCreationOutcome, TopicLoad, TopicTarget, cluster_id_stream,
+    kafka_topic_details_id, kafka_topic_id,
+};
+pub use iggy_bridge::{IggyMetadataLog, IggyTxnLog, TXN_STATE_TOPIC};
+pub use topic_map::{TopicMapping, TopicOverride};

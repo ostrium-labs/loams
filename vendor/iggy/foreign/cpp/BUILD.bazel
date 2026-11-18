@@ -1,0 +1,283 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+load("@rules_cc//cc:defs.bzl", "cc_binary", "cc_import", "cc_library", "cc_test")
+
+config_setting(
+    name = "coverage_enabled",
+    values = {"define": "iggy_cpp_coverage=1"},
+)
+
+genrule(
+    name = "cargo_build",
+    srcs = glob(["src/**/*.rs"]) + [
+        "Cargo.toml",
+        "build.rs",
+        "@iggy_source//:cpp_rust_dependencies",
+    ],
+    outs = [
+        "libiggy_cpp.a",
+        "include/lib.rs.h",
+        "cxxbridge/rust/cxx.h",
+        "cxxbridge/sources/lib.rs.cc",
+    ],
+    cmd = """
+        set -euo pipefail
+
+        EXECROOT="$$(pwd)"
+        CARGO="$$EXECROOT/$(execpath @rs_host_tools//:cargo)"
+        RUSTC="$$EXECROOT/$(execpath @rs_host_tools//:rustc)"
+        CARGO_TARGET_DIR="$$EXECROOT/$(@D)/cargo_target"
+        OUT_LIB="$$EXECROOT/$(location libiggy_cpp.a)"
+        OUT_RS="$$EXECROOT/$(location include/lib.rs.h)"
+        OUT_CXX="$$EXECROOT/$(location cxxbridge/rust/cxx.h)"
+        OUT_CC="$$EXECROOT/$(location cxxbridge/sources/lib.rs.cc)"
+
+        PROJECT_ROOT="$$(dirname $$(readlink -f $(location Cargo.toml)))"
+        cd "$$PROJECT_ROOT"
+
+        PROFILE="debug"
+        FLAGS=""
+        if [ "$(COMPILATION_MODE)" = "opt" ]; then
+            PROFILE="release"
+            FLAGS="--release"
+        fi
+
+        mkdir -p "$$CARGO_TARGET_DIR"
+        env -u PWD \
+            CARGO_TARGET_DIR="$$CARGO_TARGET_DIR" \
+            RUSTC="$$RUSTC" \
+            "$$CARGO" build --quiet $$FLAGS
+
+        cp "$$CARGO_TARGET_DIR/$$PROFILE/libiggy_cpp.a" "$$OUT_LIB"
+
+        RS_HDR="$$(find "$$CARGO_TARGET_DIR/$$PROFILE/build" -name lib.rs.h -print -quit)"
+        if [ -z "$$RS_HDR" ]; then
+            echo "ERROR: Failed to locate generated lib.rs.h under $$CARGO_TARGET_DIR/$$PROFILE/build" >&2
+            exit 1
+        fi
+        cp "$$RS_HDR" "$$OUT_RS"
+
+        CXX_HDR="$$(find "$$CARGO_TARGET_DIR/$$PROFILE/build" -name cxx.h -print -quit)"
+        if [ -z "$$CXX_HDR" ]; then
+            echo "ERROR: Failed to locate generated cxx.h under $$CARGO_TARGET_DIR/$$PROFILE/build" >&2
+            exit 1
+        fi
+        cp "$$CXX_HDR" "$$OUT_CXX"
+
+        CC_SRC="$$(find "$$CARGO_TARGET_DIR/$$PROFILE/build" -path '*/out/cxxbridge/sources/*/src/lib.rs.cc' -print -quit)"
+        if [ -z "$$CC_SRC" ]; then
+            echo "ERROR: Failed to locate generated lib.rs.cc under $$CARGO_TARGET_DIR/$$PROFILE/build" >&2
+            exit 1
+        fi
+        cp "$$CC_SRC" "$$OUT_CC"
+    """,
+    local = 1,
+    tools = [
+        "@rs_host_tools//:cargo",
+        "@rs_host_tools//:rust_toolchain",
+        "@rs_host_tools//:rustc",
+    ],
+)
+
+genrule(
+    name = "extract_profiler_runtime",
+    outs = ["libprofiler_builtins.a"],
+    cmd = """
+        set -euo pipefail
+
+        EXECROOT="$$(pwd)"
+        RUSTC="$$EXECROOT/$(execpath @rs_host_tools//:rustc)"
+        PROFILER_RT_OUT="$$EXECROOT/$(location libprofiler_builtins.a)"
+
+        RT_SYSROOT="$$("$$RUSTC" --print sysroot)"
+        RT_HOST="$$("$$RUSTC" -vV | sed -n 's/^host: //p')"
+        RT_RLIB="$$(find "$$RT_SYSROOT/lib/rustlib/$$RT_HOST/lib" -maxdepth 1 -name 'libprofiler_builtins-*.rlib' -print -quit)"
+        if [ -z "$$RT_RLIB" ]; then
+            echo "ERROR: Failed to locate libprofiler_builtins rlib under $$RT_SYSROOT" >&2
+            exit 1
+        fi
+        cp "$$RT_RLIB" "$$PROFILER_RT_OUT"
+        for member in $$(ar t "$$PROFILER_RT_OUT"); do
+            case "$$member" in
+                *.o) ;;
+                *) ar d "$$PROFILER_RT_OUT" "$$member" ;;
+            esac
+        done
+    """,
+    tools = [
+        "@rs_host_tools//:rust_toolchain",
+        "@rs_host_tools//:rustc",
+    ],
+)
+
+cc_import(
+    name = "iggy_cpp_static",
+    static_library = ":libiggy_cpp.a",
+)
+
+cc_import(
+    name = "profiler_rt",
+    static_library = ":libprofiler_builtins.a",
+    alwayslink = True,
+)
+
+cc_library(
+    name = "iggy-cpp",
+    srcs = glob(
+        [
+            "src/*.cpp",
+        ],
+        allow_empty = True,
+    ) + [
+        ":cxxbridge/sources/lib.rs.cc",
+    ],
+    hdrs = [
+        "include/iggy.hpp",
+        ":cxxbridge/rust/cxx.h",
+        ":include/lib.rs.h",
+    ],
+    copts = [
+        "-Wall",
+        "-Wpedantic",
+        "-Werror",
+        "-Wextra",
+    ] + select({
+        "@platforms//os:windows": ["/utf-8"],
+        "//conditions:default": [
+            "-finput-charset=UTF-8",
+            "-fexec-charset=UTF-8",
+        ],
+    }),
+    includes = [
+        "cxxbridge",
+        "include",
+    ],
+    linkopts = [
+        "-ldl",
+        "-lpthread",
+    ] + select({
+        "@platforms//os:macos": [
+            "-framework",
+            "CoreFoundation",
+            "-framework",
+            "Security",
+        ],
+        "//conditions:default": [],
+    }),
+    visibility = ["//visibility:public"],
+    deps = [
+        ":iggy_cpp_static",
+        "@abseil-cpp//absl/numeric:int128",
+    ] + select({
+        ":coverage_enabled": [":profiler_rt"],
+        "//conditions:default": [],
+    }),
+)
+
+cc_binary(
+    name = "bdd_wire_server",
+    testonly = True,
+    srcs = [
+        "tests/bdd/background_steps.cpp",
+        "tests/bdd/messaging_steps.cpp",
+        "tests/bdd/raw_command_steps.cpp",
+        "tests/bdd/resource_options_steps.cpp",
+        "tests/bdd/session_contract_steps.cpp",
+        "tests/bdd/world.hpp",
+    ],
+    copts = [
+        "-finput-charset=UTF-8",
+        "-fexec-charset=UTF-8",
+        "-Wall",
+        "-Wpedantic",
+        "-Werror",
+        "-Wextra",
+        "-g3",
+        "-O0",
+        "-fno-omit-frame-pointer",
+        "-DDEBUG",
+    ],
+    includes = [
+        "tests/bdd",
+    ],
+    linkopts = ["-g"],
+    deps = [
+        ":iggy-cpp",
+        "@cucumber-cpp//:cucumber-cpp",
+        "@googletest//:gtest",
+    ],
+)
+
+cc_test(
+    name = "unit",
+    srcs = glob([
+        "tests/unit/*.cpp",
+    ]),
+    copts = [
+        "-Wall",
+        "-Wpedantic",
+        "-Werror",
+        "-Wextra",
+    ] + select({
+        "@platforms//os:windows": ["/utf-8"],
+        "//conditions:default": [
+            "-finput-charset=UTF-8",
+            "-fexec-charset=UTF-8",
+        ],
+    }),
+    data = [
+        "tests/fixtures/resource_options.json",
+    ],
+    deps = [
+        ":iggy-cpp",
+        "@googletest//:gtest_main",
+        "@nlohmann_json//:json",
+    ],
+)
+
+cc_test(
+    name = "e2e",
+    srcs = glob([
+        "tests/e2e/*.cpp",
+    ]) + [
+        "tests/e2e/test_helpers.hpp",
+    ],
+    copts = [
+        "-Wall",
+        "-Wpedantic",
+        "-Werror",
+        "-Wextra",
+    ] + select({
+        "@platforms//os:windows": ["/utf-8"],
+        "//conditions:default": [
+            "-finput-charset=UTF-8",
+            "-fexec-charset=UTF-8",
+        ],
+    }),
+    data = [
+        "tests/fixtures/resource_options.json",
+    ],
+    tags = [
+        "e2e",
+    ],
+    deps = [
+        ":iggy-cpp",
+        "@googletest//:gtest_main",
+        "@nlohmann_json//:json",
+    ],
+)

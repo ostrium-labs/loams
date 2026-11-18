@@ -1,0 +1,1146 @@
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+using System.Buffers;
+using System.Buffers.Binary;
+using System.IO.Hashing;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Apache.Iggy.Contracts;
+using Apache.Iggy.Contracts.Auth;
+using Apache.Iggy.Contracts.Http;
+using Apache.Iggy.Contracts.Http.Auth;
+using Apache.Iggy.Contracts.Tcp;
+using Apache.Iggy.Encryption;
+using Apache.Iggy.Enums;
+using Apache.Iggy.Exceptions;
+using Apache.Iggy.Headers;
+using Apache.Iggy.JsonConverters;
+using Apache.Iggy.Kinds;
+using Apache.Iggy.Mappers;
+using Apache.Iggy.Messages;
+using Apache.Iggy.StringHandlers;
+using Apache.Iggy.Utils;
+using Apache.Iggy.Vsr;
+using Partitioning = Apache.Iggy.Kinds.Partitioning;
+
+namespace Apache.Iggy.IggyClient.Implementations;
+
+/// <summary>
+///     Implementation of <see cref="IIggyClient" /> that uses <see cref="HttpClient" /> to communicate with the server.
+/// </summary>
+public class HttpMessageStream : IIggyClient
+{
+    private const string Context = "csharp-sdk";
+
+    private readonly bool _allowAutoCommitWithEncryptor;
+    private readonly ConsumerGroupClientState _groupState = new();
+    private readonly HttpClient _httpClient;
+
+    //TODO - create mechanism for refreshing jwt token
+    //TODO - replace the HttpClient with IHttpClientFactory, when implementing support for ASP.NET Core DI
+    //TODO - the error handling pattern is pretty ugly, look into moving it into an extension method
+    private readonly JsonSerializerOptions _jsonSerializerOptions;
+
+    internal HttpMessageStream(HttpClient httpClient, IMessageEncryptor? encryptor = null,
+        bool allowAutoCommitWithEncryptor = false)
+    {
+        _httpClient = httpClient;
+        MessageEncryptor = encryptor;
+        _allowAutoCommitWithEncryptor = allowAutoCommitWithEncryptor;
+
+        _jsonSerializerOptions = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
+            Converters = { new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower) }
+        };
+    }
+
+    /// <inheritdoc />
+    public async Task<StreamResponse?> CreateStreamAsync(string name, StreamOptions? options = null,
+        CancellationToken token = default)
+    {
+        var json = JsonSerializer.Serialize(new CreateStreamRequest(name, CreateOptions(options?.ToDictionary())),
+            _jsonSerializerOptions);
+
+        var data = new StringContent(json, Encoding.UTF8, "application/json");
+
+        var response = await _httpClient.PostAsync("/streams", data, token);
+
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<StreamResponse>(_jsonSerializerOptions, token);
+        }
+
+        await HandleResponseAsync(response);
+
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteStreamAsync(Identifier streamId, CancellationToken token = default)
+    {
+        var response = await _httpClient.DeleteAsync($"/streams/{streamId}", token);
+        if (!response.IsSuccessStatusCode)
+        {
+            await HandleResponseAsync(response);
+        }
+
+        _groupState.InvalidateTopicDiscovery();
+    }
+
+    /// <inheritdoc />
+    public async Task<StreamResponse?> GetStreamByIdAsync(Identifier streamId, CancellationToken token = default)
+    {
+        var response = await _httpClient.GetAsync($"/streams/{streamId}", token);
+
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<StreamResponse>(_jsonSerializerOptions, token);
+        }
+
+        await HandleResponseAsync(response);
+
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task UpdateStreamAsync(Identifier streamId, StreamUpdate update, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        await PutUpdateAsync($"/streams/{streamId}", update.ToPatch(), token);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<StreamResponse>> GetStreamsAsync(CancellationToken token = default)
+    {
+        var response = await _httpClient.GetAsync("/streams", token);
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<IReadOnlyList<StreamResponse>>(_jsonSerializerOptions,
+                       token)
+                   ?? Array.Empty<StreamResponse>();
+        }
+
+        await HandleResponseAsync(response);
+        return Array.Empty<StreamResponse>();
+    }
+
+    /// <inheritdoc />
+    public async Task<TopicResponse?> CreateTopicAsync(Identifier streamId, string name, uint partitionsCount,
+        TopicOptions? options = null, CancellationToken token = default)
+    {
+        var json = JsonSerializer.Serialize(new CreateTopicRequest(name, partitionsCount,
+            CreateOptions((options ?? new TopicOptions()).ToDictionary())), _jsonSerializerOptions);
+        var data = new StringContent(json, Encoding.UTF8, "application/json");
+
+        var response = await _httpClient.PostAsync($"/streams/{streamId}/topics", data, token);
+
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<TopicResponse>(_jsonSerializerOptions, token);
+        }
+
+        await HandleResponseAsync(response);
+
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task UpdateTopicAsync(Identifier streamId, Identifier topicId, TopicUpdate update,
+        CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        await PutUpdateAsync($"/streams/{streamId}/topics/{topicId}", update.ToPatch(), token);
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteTopicAsync(Identifier streamId, Identifier topicId, CancellationToken token = default)
+    {
+        var response = await _httpClient.DeleteAsync($"/streams/{streamId}/topics/{topicId}", token);
+        if (!response.IsSuccessStatusCode)
+        {
+            await HandleResponseAsync(response);
+        }
+
+        _groupState.InvalidateTopicDiscovery();
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<TopicResponse>> GetTopicsAsync(Identifier streamId,
+        CancellationToken token = default)
+    {
+        var response = await _httpClient.GetAsync($"/streams/{streamId}/topics", token);
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<IReadOnlyList<TopicResponse>>(_jsonSerializerOptions, token)
+                   ?? Array.Empty<TopicResponse>();
+        }
+
+        await HandleResponseAsync(response);
+        return Array.Empty<TopicResponse>();
+    }
+
+    /// <inheritdoc />
+    public async Task<TopicResponse?> GetTopicByIdAsync(Identifier streamId, Identifier topicId,
+        CancellationToken token = default)
+    {
+        var response = await _httpClient.GetAsync($"/streams/{streamId}/topics/{topicId}", token);
+
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<TopicResponse>(_jsonSerializerOptions, token);
+        }
+
+        await HandleResponseAsync(response);
+
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task<SendMessagesResponse> SendMessagesAsync(Identifier streamId, Identifier topicId,
+        Partitioning partitioning, IList<Message> messages,
+        CancellationToken token = default)
+    {
+        if (MessageEncryptor is not null)
+        {
+            var encrypted = new List<Message>(messages.Count);
+            foreach (var message in messages)
+            {
+                encrypted.Add(EncryptCopy(message, MessageEncryptor));
+            }
+
+            messages = encrypted;
+        }
+
+        if (partitioning.Kind != Enums.Partitioning.PartitionId)
+        {
+            partitioning = await ResolvePartitioningAsync(streamId, topicId, partitioning, token);
+        }
+
+        var key = new TopicKey(streamId, topicId);
+        var partitionId = BinaryPrimitives.ReadUInt32LittleEndian(partitioning.Value);
+        // The server refuses a replaced incarnation with status 87 before admission, so the send goes out once more
+        // under a fresh context.
+        var refreshAvailable = true;
+        while (true)
+        {
+            var request = new MessageSendRequest
+            {
+                StreamId = streamId,
+                TopicId = topicId,
+                Partitioning = partitioning,
+                Messages = messages,
+                Context = _groupState.SendContext(key, partitionId)
+                          ?? await DiscoverSendContextAsync(streamId, topicId, partitionId, token)
+            };
+            var json = JsonSerializer.Serialize(request, _jsonSerializerOptions);
+            var data = new StringContent(json, Encoding.UTF8, "application/json");
+
+            var response = await _httpClient.PostAsync(
+                $"/streams/{request.StreamId}/topics/{request.TopicId}/messages", data, token);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                try
+                {
+                    await HandleResponseAsync(response);
+                }
+                catch (IggyInvalidStatusCodeException error) when (error.FromServer
+                    && error.StatusCode == VsrError.HISTORY_UNAVAILABLE)
+                {
+                    _groupState.InvalidateTopic(key);
+                    if (!refreshAvailable)
+                    {
+                        throw;
+                    }
+
+                    refreshAvailable = false;
+                    continue;
+                }
+            }
+
+            return await response.Content.ReadFromJsonAsync<SendMessagesResponse>(_jsonSerializerOptions, token)
+                   ?? throw new InvalidResponseException("Send messages reply carried no confirmation body.");
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<PolledMessages> PollMessagesAsync(Identifier streamId, Identifier topicId, uint? partitionId,
+        Consumer consumer,
+        PollingStrategy pollingStrategy, uint count, bool autoCommit, CancellationToken token = default)
+    {
+        if (autoCommit && MessageEncryptor is not null && !_allowAutoCommitWithEncryptor)
+        {
+            // Server-side autoCommit commits the batch offset before the client decrypts, so a decryption failure
+            // would permanently skip the whole batch. IggyConsumer guards this too, but the raw poll is public and
+            // bypasses that path. Opt out via IggyClientConfigurator.AllowAutoCommitWithEncryptor.
+            throw new InvalidOperationException(
+                "AutoCommit with a message encryptor risks silent message loss: the offset is committed before decryption. Poll with autoCommit false, or set AllowAutoCommitWithEncryptor.");
+        }
+
+        var partitionIdParam = partitionId.HasValue ? $"&partition_id={partitionId.Value}" : string.Empty;
+        var contextParam = pollingStrategy.Context is { } context
+            ? $"&context={Uri.EscapeDataString(JsonSerializer.Serialize(context, _jsonSerializerOptions))}"
+            : string.Empty;
+        var url = CreateUrl($"/streams/{streamId}/topics/{topicId}/messages?consumer_id={consumer.ConsumerId}" +
+                            $"{partitionIdParam}&kind={pollingStrategy.Kind}&value={pollingStrategy.Value}&count={count}&auto_commit={autoCommit}{contextParam}");
+
+        var response = await _httpClient.GetAsync(url, token);
+        if (response.IsSuccessStatusCode)
+        {
+            var pollMessages = await response.Content.ReadFromJsonAsync<PolledMessages>(_jsonSerializerOptions, token)
+                               ?? PolledMessages.Empty;
+
+            if (MessageEncryptor is not null)
+            {
+                DecryptMessages(pollMessages.Messages, pollMessages.PartitionId);
+            }
+
+            return pollMessages;
+        }
+
+        await HandleResponseAsync(response, true);
+        return PolledMessages.Empty;
+    }
+
+    /// <inheritdoc />
+    public async Task<PolledMessagesRental> PollMessagesRentedAsync(Identifier streamId, Identifier topicId,
+        uint? partitionId,
+        Consumer consumer,
+        PollingStrategy pollingStrategy, uint count, bool autoCommit, CancellationToken token = default)
+    {
+        var messages = await PollMessagesAsync(streamId, topicId, partitionId, consumer, pollingStrategy, count,
+            autoCommit, token);
+        return BinaryMapper.ToRentedMessages(messages);
+    }
+
+    /// <inheritdoc />
+    public Task StoreOffsetAsync(Consumer consumer, Identifier streamId, Identifier topicId, ulong offset,
+        uint? partitionId, CancellationToken token = default)
+    {
+        return PutOffsetAsync(streamId, topicId, new StoreOffsetRequest(consumer, partitionId, offset), token);
+    }
+
+    /// <inheritdoc />
+    public Task StoreOffsetAsync(Consumer consumer, Identifier streamId, Identifier topicId, ulong offset,
+        uint partitionId, PartitionContext context, CancellationToken token = default)
+    {
+        return PutOffsetAsync(streamId, topicId,
+            new StoreOffsetRequest(consumer, partitionId, offset) { Context = context }, token);
+    }
+
+    private async Task PutOffsetAsync(Identifier streamId, Identifier topicId, StoreOffsetRequest request,
+        CancellationToken token)
+    {
+        var json = JsonSerializer.Serialize(request, _jsonSerializerOptions);
+        var data = new StringContent(json, Encoding.UTF8, "application/json");
+
+        var response
+            = await _httpClient.PutAsync($"/streams/{streamId}/topics/{topicId}/consumer-offsets", data, token);
+        if (!response.IsSuccessStatusCode)
+        {
+            await HandleResponseAsync(response);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<OffsetResponse?> GetOffsetAsync(Consumer consumer, Identifier streamId, Identifier topicId,
+        uint? partitionId, CancellationToken token = default)
+    {
+        var partitionIdParam = partitionId.HasValue ? $"&partition_id={partitionId.Value}" : string.Empty;
+        var response = await _httpClient.GetAsync($"/streams/{streamId}/topics/{topicId}/" +
+                                                  $"consumer-offsets?consumer_id={consumer.ConsumerId}{partitionIdParam}",
+            token);
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<OffsetResponse>(_jsonSerializerOptions, token);
+        }
+
+        await HandleResponseAsync(response);
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteOffsetAsync(Consumer consumer, Identifier streamId, Identifier topicId, uint? partitionId,
+        CancellationToken token = default)
+    {
+        var partitionIdParam = partitionId.HasValue ? $"?partition_id={partitionId.Value}" : string.Empty;
+        var response = await _httpClient.DeleteAsync(
+            $"/streams/{streamId}/topics/{topicId}/consumer-offsets/{consumer}{partitionIdParam}", token);
+        await HandleResponseAsync(response);
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ConsumerGroupResponse>> GetConsumerGroupsAsync(Identifier streamId,
+        Identifier topicId, CancellationToken token = default)
+    {
+        var response = await _httpClient.GetAsync($"/streams/{streamId}/topics/{topicId}/consumer-groups", token);
+
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<IReadOnlyList<ConsumerGroupResponse>>(
+                       _jsonSerializerOptions, token)
+                   ?? Array.Empty<ConsumerGroupResponse>();
+        }
+
+        await HandleResponseAsync(response);
+        return Array.Empty<ConsumerGroupResponse>();
+    }
+
+    /// <inheritdoc />
+    public async Task<ConsumerGroupResponse?> GetConsumerGroupByIdAsync(Identifier streamId, Identifier topicId,
+        Identifier groupId, CancellationToken token = default)
+    {
+        var response
+            = await _httpClient.GetAsync($"/streams/{streamId}/topics/{topicId}/consumer-groups/{groupId}", token);
+
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<ConsumerGroupResponse>(_jsonSerializerOptions, token);
+        }
+
+        await HandleResponseAsync(response);
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task<ConsumerGroupResponse?> CreateConsumerGroupAsync(Identifier streamId, Identifier topicId,
+        string name, CancellationToken token = default)
+    {
+        var json = JsonSerializer.Serialize(new CreateConsumerGroupRequest(name), _jsonSerializerOptions);
+
+        var data = new StringContent(json, Encoding.UTF8, "application/json");
+
+        var response
+            = await _httpClient.PostAsync($"/streams/{streamId}/topics/{topicId}/consumer-groups", data, token);
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<ConsumerGroupResponse>(_jsonSerializerOptions, token);
+        }
+
+        await HandleResponseAsync(response);
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteConsumerGroupAsync(Identifier streamId, Identifier topicId, Identifier groupId,
+        CancellationToken token = default)
+    {
+        var response
+            = await _httpClient.DeleteAsync($"/streams/{streamId}/topics/{topicId}/consumer-groups/{groupId}", token);
+        await HandleResponseAsync(response);
+    }
+
+    /// <summary>
+    ///     This method is only supported in TCP protocol
+    /// </summary>
+    /// <param name="token"></param>
+    /// <returns></returns>
+    /// <exception cref="FeatureUnavailableException"></exception>
+    public Task<ClientResponse?> GetMeAsync(CancellationToken token = default)
+    {
+        throw new FeatureUnavailableException();
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<OptionSpec>> DescribeOptionsAsync(OptionsScope scope,
+        CancellationToken token = default)
+    {
+        var response = await _httpClient.GetAsync($"/options/{scope.ToString().ToLowerInvariant()}", token);
+        if (response.IsSuccessStatusCode)
+        {
+            var specs = await response.Content.ReadFromJsonAsync<List<HttpOptionSpec>>(_jsonSerializerOptions, token);
+            return specs?.Select(spec => spec.ToOptionSpec()).ToList() ?? [];
+        }
+
+        await HandleResponseAsync(response);
+
+        return [];
+    }
+
+    /// <summary>
+    ///     The REST shape of a catalog entry: the kind arrives as its name and the default as a JSON
+    ///     array of byte values, where the binary transport sends a kind code and raw bytes. Mapping
+    ///     it here keeps <see cref="OptionSpec" /> the one shape a caller sees on either transport.
+    ///
+    ///     <see cref="DefaultValue" /> is a list rather than a <c>byte[]</c> because the serializer
+    ///     only reads an array into <c>byte[]</c> from a Base64 string, and the server renders the
+    ///     catalog straight from its own byte vector.
+    /// </summary>
+    private sealed record HttpOptionSpec(string Key, string Kind, IReadOnlyList<byte>? DefaultValue,
+        string? Description, bool Updatable, bool Resettable, bool Secret, bool ReadOnly, bool Critical)
+    {
+        internal OptionSpec ToOptionSpec()
+        {
+            return new OptionSpec
+            {
+                Key = Key,
+                Kind = UserHeadersConverter.ParseHeaderKind(Kind),
+                Updatable = Updatable,
+                Resettable = Resettable,
+                Secret = Secret,
+                ReadOnly = ReadOnly,
+                Critical = Critical,
+                DefaultValue = DefaultValue is null ? [] : [.. DefaultValue],
+                Description = Description ?? string.Empty
+            };
+        }
+    }
+
+    /// <summary>The <c>options</c> member of a create body, left out when there is nothing to send.</summary>
+    private static Dictionary<string, object>? CreateOptions(IReadOnlyDictionary<string, HeaderValue>? options)
+    {
+        return options is { Count: > 0 } ? OptionInputs.From(options) : null;
+    }
+
+    /// <summary>
+    ///     PUT of the flat update body. A key the body leaves out keeps its value, a key in <c>reset</c> returns to
+    ///     its default.
+    /// </summary>
+    private async Task PutUpdateAsync(string path, OptionsPatch patch, CancellationToken token)
+    {
+        var json = JsonSerializer.Serialize(patch.ToHttpBody(), _jsonSerializerOptions);
+        var data = new StringContent(json, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync(path, data, token);
+        if (!response.IsSuccessStatusCode)
+        {
+            await HandleResponseAsync(response);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<StatsResponse?> GetStatsAsync(CancellationToken token = default)
+    {
+        var response = await _httpClient.GetAsync("/stats", token);
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<StatsResponse>(_jsonSerializerOptions, token);
+        }
+
+        await HandleResponseAsync(response);
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task<ClusterMetadata?> GetClusterMetadataAsync(CancellationToken token = default)
+    {
+        var response = await _httpClient.GetAsync("/cluster/metadata", token);
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<ClusterMetadata>(_jsonSerializerOptions, token);
+        }
+
+        await HandleResponseAsync(response);
+
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task PingAsync(CancellationToken token = default)
+    {
+        var response = await _httpClient.GetAsync("/ping", token);
+
+        if (!response.IsSuccessStatusCode)
+        {
+            await HandleResponseAsync(response);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<byte[]> GetSnapshotAsync(SnapshotCompression compression,
+        IList<SystemSnapshotType> snapshotTypes, CancellationToken token = default)
+    {
+        // Rust serde uses default derive (PascalCase) for these enums, not snake_case.
+        // We use .ToString() to produce PascalCase names matching Rust's serde expectations.
+        var request = new
+        {
+            compression = compression.ToString(),
+            snapshot_types = snapshotTypes.Select(t => t.ToString()).ToList()
+        };
+        var json = JsonSerializer.Serialize(request, _jsonSerializerOptions);
+        var data = new StringContent(json, Encoding.UTF8, "application/json");
+
+        var response = await _httpClient.PostAsync("/snapshot", data, token);
+
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadAsByteArrayAsync(token);
+        }
+
+        await HandleResponseAsync(response);
+        return [];
+    }
+
+    /// <summary>
+    ///     This method is only supported in TCP protocol
+    /// </summary>
+    /// <param name="code">The numeric command code to send.</param>
+    /// <param name="payload">The opaque request payload.</param>
+    /// <param name="token">The cancellation token to cancel the operation.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    /// <exception cref="FeatureUnavailableException"></exception>
+    public Task<byte[]> SendBinaryRequestAsync(uint code, byte[] payload, CancellationToken token = default)
+    {
+        throw new FeatureUnavailableException();
+    }
+
+    /// <inheritdoc />
+    public Task ConnectAsync(CancellationToken token = default)
+    {
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<ClientResponse>> GetClientsAsync(CancellationToken token = default)
+    {
+        var response = await _httpClient.GetAsync("/clients", token);
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<IReadOnlyList<ClientResponse>>(_jsonSerializerOptions,
+                       token)
+                   ?? Array.Empty<ClientResponse>();
+        }
+
+        await HandleResponseAsync(response);
+        return Array.Empty<ClientResponse>();
+    }
+
+    /// <inheritdoc />
+    public async Task<ClientResponse?> GetClientByIdAsync(uint clientId, CancellationToken token = default)
+    {
+        var response = await _httpClient.GetAsync($"/clients/{clientId}", token);
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<ClientResponse>(_jsonSerializerOptions, token);
+        }
+
+        await HandleResponseAsync(response);
+        return null;
+    }
+
+    /// <summary>
+    ///     This method is only supported in TCP protocol
+    /// </summary>
+    /// <param name="streamId">The identifier of the stream containing the topic (numeric ID or name).</param>
+    /// <param name="topicId">The identifier of the topic (numeric ID or name).</param>
+    /// <param name="groupId">The identifier of the consumer group to join (numeric ID or name).</param>
+    /// <param name="token">The cancellation token to cancel the operation.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    /// <exception cref="FeatureUnavailableException"></exception>
+    [Obsolete("This method is only supported in TCP protocol", true)]
+    public Task JoinConsumerGroupAsync(Identifier streamId, Identifier topicId, Identifier groupId,
+        CancellationToken token = default)
+    {
+        throw new FeatureUnavailableException();
+    }
+
+    /// <summary>
+    ///     This method is only supported in TCP protocol
+    /// </summary>
+    /// <param name="streamId">The identifier of the stream containing the topic (numeric ID or name).</param>
+    /// <param name="topicId">The identifier of the topic (numeric ID or name).</param>
+    /// <param name="groupId">The identifier of the consumer group to leave (numeric ID or name).</param>
+    /// <param name="token">The cancellation token to cancel the operation.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    /// <exception cref="FeatureUnavailableException"></exception>
+    [Obsolete("This method is only supported in TCP protocol", true)]
+    public Task LeaveConsumerGroupAsync(Identifier streamId, Identifier topicId, Identifier groupId,
+        CancellationToken token = default)
+    {
+        throw new FeatureUnavailableException();
+    }
+
+    /// <inheritdoc />
+    public async Task DeletePartitionsAsync(Identifier streamId, Identifier topicId, uint partitionsCount,
+        CancellationToken token = default)
+    {
+        var response
+            = await _httpClient.DeleteAsync(
+                $"/streams/{streamId}/topics/{topicId}/partitions?partitions_count={partitionsCount}", token);
+        if (!response.IsSuccessStatusCode)
+        {
+            await HandleResponseAsync(response);
+        }
+
+        _groupState.InvalidateTopicDiscovery();
+    }
+
+    /// <summary>
+    ///     This method is only supported in TCP protocol
+    /// </summary>
+    /// <param name="streamId">The identifier of the stream containing the topic (numeric ID or name).</param>
+    /// <param name="topicId">The identifier of the topic containing the partition (numeric ID or name).</param>
+    /// <param name="partitionId">The unique partition ID.</param>
+    /// <param name="segmentsCount">The number of segments to delete.</param>
+    /// <param name="token">The cancellation token to cancel the operation.</param>
+    /// <returns>A task representing the asynchronous operation.</returns>
+    /// <exception cref="FeatureUnavailableException"></exception>
+    public Task DeleteSegmentsAsync(Identifier streamId, Identifier topicId, uint partitionId,
+        uint segmentsCount, CancellationToken token = default)
+    {
+        throw new FeatureUnavailableException();
+    }
+
+    /// <inheritdoc />
+    public async Task CreatePartitionsAsync(Identifier streamId, Identifier topicId, uint partitionsCount,
+        CancellationToken token = default)
+    {
+        var json = JsonSerializer.Serialize(new CreatePartitionsRequest(partitionsCount), _jsonSerializerOptions);
+
+        var data = new StringContent(json, Encoding.UTF8, "application/json");
+
+        var response = await _httpClient.PostAsync($"/streams/{streamId}/topics/{topicId}/partitions", data, token);
+        if (!response.IsSuccessStatusCode)
+        {
+            await HandleResponseAsync(response);
+        }
+
+        _groupState.InvalidateTopicDiscovery();
+    }
+
+    /// <inheritdoc />
+    public async Task<UserResponse?> GetUserAsync(Identifier userId, CancellationToken token = default)
+    {
+        //TODO - this doesn't work prob needs a custom json serializer
+        var response = await _httpClient.GetAsync($"/users/{userId}", token);
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<UserResponse>(_jsonSerializerOptions, token);
+        }
+
+        await HandleResponseAsync(response);
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<UserResponse>> GetUsersAsync(CancellationToken token = default)
+    {
+        var response = await _httpClient.GetAsync("/users", token);
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<IReadOnlyList<UserResponse>>(_jsonSerializerOptions, token)
+                   ?? Array.Empty<UserResponse>();
+        }
+
+        await HandleResponseAsync(response);
+        return Array.Empty<UserResponse>();
+    }
+
+    /// <inheritdoc />
+    public async Task<UserResponse?> CreateUserAsync(string userName, string password, UserStatus status,
+        Permissions? permissions = null, UserOptions? options = null, CancellationToken token = default)
+    {
+        var json = JsonSerializer.Serialize(new CreateUserRequest(userName, password, status, permissions,
+            CreateOptions(options?.ToDictionary())), _jsonSerializerOptions);
+
+        var content = new StringContent(json, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync("/users", content, token);
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<UserResponse>(_jsonSerializerOptions, token);
+        }
+
+        await HandleResponseAsync(response);
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task DeleteUserAsync(Identifier userId, CancellationToken token = default)
+    {
+        var response = await _httpClient.DeleteAsync($"/users/{userId}", token);
+        if (!response.IsSuccessStatusCode)
+        {
+            await HandleResponseAsync(response);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task UpdateUserAsync(Identifier userId, UserUpdate update, CancellationToken token = default)
+    {
+        ArgumentNullException.ThrowIfNull(update);
+        await PutUpdateAsync($"/users/{userId}", update.ToPatch(), token);
+    }
+
+    /// <inheritdoc />
+    public async Task UpdatePermissionsAsync(Identifier userId, Permissions? permissions = null,
+        CancellationToken token = default)
+    {
+        var json = JsonSerializer.Serialize(new UpdateUserPermissionsRequest(permissions), _jsonSerializerOptions);
+        var content = new StringContent(json, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync($"/users/{userId}/permissions", content, token);
+        if (!response.IsSuccessStatusCode)
+        {
+            await HandleResponseAsync(response);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task ChangePasswordAsync(Identifier userId, string currentPassword, string newPassword,
+        CancellationToken token = default)
+    {
+        var json = JsonSerializer.Serialize(new ChangePasswordRequest(currentPassword, newPassword),
+            _jsonSerializerOptions);
+        var content = new StringContent(json, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PutAsync($"/users/{userId}/password", content, token);
+        if (!response.IsSuccessStatusCode)
+        {
+            await HandleResponseAsync(response);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<AuthResponse?> LoginUserAsync(string userName, string password, CancellationToken token = default)
+    {
+        // TODO: Add binary protocol version
+        var json = JsonSerializer.Serialize(new LoginUserRequest(userName, password, SdkVersion.Value, Context),
+            _jsonSerializerOptions);
+
+        var data = new StringContent(json, Encoding.UTF8, "application/json");
+
+        var response = await _httpClient.PostAsync("users/login", data, token);
+        if (response.IsSuccessStatusCode)
+        {
+            var authResponse = await response.Content.ReadFromJsonAsync<AuthResponse>(_jsonSerializerOptions, token);
+            var jwtToken = authResponse!.AccessToken?.Token;
+            if (!string.IsNullOrEmpty(authResponse!.AccessToken!.Token))
+            {
+                _httpClient.DefaultRequestHeaders.Authorization =
+                    new AuthenticationHeaderValue("Bearer", jwtToken);
+            }
+            else
+            {
+                throw new Exception("The JWT token is missing.");
+            }
+
+            return authResponse;
+        }
+
+        await HandleResponseAsync(response);
+        return null;
+    }
+
+    /// <inheritdoc />
+    public async Task LogoutUserAsync(CancellationToken token = default)
+    {
+        var response = await _httpClient.DeleteAsync("users/logout", token);
+        if (!response.IsSuccessStatusCode)
+        {
+            await HandleResponseAsync(response);
+        }
+
+        _httpClient.DefaultRequestHeaders.Authorization = null;
+    }
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PersonalAccessTokenResponse>> GetPersonalAccessTokensAsync(
+        CancellationToken token = default)
+    {
+        var response = await _httpClient.GetAsync("/personal-access-tokens", token);
+        if (response.IsSuccessStatusCode)
+        {
+            return await response.Content.ReadFromJsonAsync<IReadOnlyList<PersonalAccessTokenResponse>>(
+                       _jsonSerializerOptions, token)
+                   ?? Array.Empty<PersonalAccessTokenResponse>();
+        }
+
+        await HandleResponseAsync(response);
+        return Array.Empty<PersonalAccessTokenResponse>();
+    }
+
+    /// <inheritdoc />
+    public async Task<RawPersonalAccessToken?> CreatePersonalAccessTokenAsync(string name, TimeSpan? expiry = null,
+        CancellationToken token = default)
+    {
+        var json = JsonSerializer.Serialize(
+            new CreatePersonalAccessTokenRequest(name, DurationHelpers.ToDuration(expiry)), _jsonSerializerOptions);
+
+        var content = new StringContent(json, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync("/personal-access-tokens", content, token);
+        if (!response.IsSuccessStatusCode)
+        {
+            await HandleResponseAsync(response);
+        }
+
+        return await response.Content.ReadFromJsonAsync<RawPersonalAccessToken>(_jsonSerializerOptions, token);
+    }
+
+    /// <inheritdoc />
+    public async Task DeletePersonalAccessTokenAsync(string name, CancellationToken token = default)
+    {
+        var response = await _httpClient.DeleteAsync($"/personal-access-tokens/{name}", token);
+        if (!response.IsSuccessStatusCode)
+        {
+            await HandleResponseAsync(response);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<AuthResponse?> LoginWithPersonalAccessTokenAsync(string token, CancellationToken ct = default)
+    {
+        var json = JsonSerializer.Serialize(new LoginWithPersonalAccessTokenRequest(token), _jsonSerializerOptions);
+
+        var content = new StringContent(json, Encoding.UTF8, "application/json");
+        var response = await _httpClient.PostAsync("/personal-access-tokens/login", content, ct);
+        if (response.IsSuccessStatusCode)
+        {
+            var authResponse = await response.Content.ReadFromJsonAsync<AuthResponse>(_jsonSerializerOptions, ct);
+            var jwtToken = authResponse!.AccessToken?.Token;
+            if (!string.IsNullOrEmpty(authResponse!.AccessToken!.Token))
+            {
+                _httpClient.DefaultRequestHeaders.Authorization =
+                    new AuthenticationHeaderValue("Bearer", jwtToken);
+            }
+            else
+            {
+                throw new Exception("The JWT token is missing.");
+            }
+
+            return authResponse;
+        }
+
+        await HandleResponseAsync(response);
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Dispose the client.
+    /// </summary>
+    public void Dispose()
+    {
+        _httpClient.Dispose();
+    }
+
+    /// <inheritdoc />
+    public void SubscribeConnectionEvents(Func<ConnectionStateChangedEventArgs, Task> callback)
+    {
+    }
+
+    /// <inheritdoc />
+    public void UnsubscribeConnectionEvents(Func<ConnectionStateChangedEventArgs, Task> callback)
+    {
+    }
+
+    /// <inheritdoc />
+    public IMessageEncryptor? MessageEncryptor { get; }
+
+    /// <inheritdoc />
+    public string GetCurrentAddress()
+    {
+        return _httpClient.BaseAddress?.ToString() ?? string.Empty;
+    }
+
+    /// <summary>
+    ///     Resolves balanced and message-key partitioning to an explicit partition id, mirroring the TCP client.
+    ///     Server-side balanced resolution races partition-count changes (a send right after CreatePartitions can
+    ///     land on a stale round-robin cycle), so the client picks the partition and sends it explicitly.
+    /// </summary>
+    private async ValueTask<Partitioning> ResolvePartitioningAsync(Identifier streamId, Identifier topicId,
+        Partitioning partitioning, CancellationToken token)
+    {
+        var key = new TopicKey(streamId, topicId);
+        var partitionCount = _groupState.PartitionCount(key)
+                             ?? (await DiscoverTopicAsync(streamId, topicId, token)).PartitionsCount;
+
+        if (partitionCount == 0)
+        {
+            throw new IggyInvalidStatusCodeException((int)HttpStatusCode.NotFound,
+                $"Topic {topicId} in stream {streamId} has no partitions to resolve the message to.", true);
+        }
+
+        var partition = partitioning.Kind switch
+        {
+            Enums.Partitioning.Balanced => _groupState.NextBalancedPartition(key, partitionCount),
+            Enums.Partitioning.MessageKey => XxHash32.HashToUInt32(partitioning.Bytes) % partitionCount,
+            _ => throw new FeatureUnavailableException()
+        };
+
+        return Partitioning.PartitionId(partition);
+    }
+
+    /// <summary>
+    ///     Caches what the topic details report of the topic's partitions: the count for client-side partitioning
+    ///     and the contexts for sends, as <c>set_topic_partitions</c> in
+    ///     <c>core/common/src/consumer_group_client_state.rs</c> does.
+    /// </summary>
+    private async Task<TopicResponse> DiscoverTopicAsync(Identifier streamId, Identifier topicId,
+        CancellationToken token)
+    {
+        var topic = await GetTopicByIdAsync(streamId, topicId, token)
+                    ?? throw new IggyInvalidStatusCodeException((int)HttpStatusCode.NotFound,
+                        $"Topic {topicId} was not found in stream {streamId}.", true);
+        var key = new TopicKey(streamId, topicId);
+        _groupState.SetPartitionCount(key, topic.PartitionsCount);
+        foreach (var partition in topic.Partitions ?? [])
+        {
+            // A server that reports no context leaves it zero, and a zero context is refused with status 87. A send
+            // without one is served under the context the server captures.
+            if (partition.Context.Incarnation != 0)
+            {
+                _groupState.SetSendContext(key, partition.Id, partition.Context);
+            }
+        }
+
+        return topic;
+    }
+
+    private async Task<PartitionContext?> DiscoverSendContextAsync(Identifier streamId, Identifier topicId,
+        uint partitionId, CancellationToken token)
+    {
+        await DiscoverTopicAsync(streamId, topicId, token);
+        return _groupState.SendContext(new TopicKey(streamId, topicId), partitionId);
+    }
+
+    private void DecryptMessages(IReadOnlyList<MessageResponse> messages, uint partitionId)
+    {
+        foreach (var message in messages)
+        {
+            byte[] payload;
+            byte[]? rawHeaders = null;
+            try
+            {
+                payload = Decrypt(MessageEncryptor!, message.Payload);
+                if (message.RawUserHeaders is { Length: > 0 })
+                {
+                    rawHeaders = Decrypt(MessageEncryptor!, message.RawUserHeaders);
+                }
+            }
+            catch (Exception ex)
+            {
+                throw new MessageDecryptionException(message.Header.Offset, partitionId, ex);
+            }
+
+            message.Payload = payload;
+            message.Header = message.Header with { PayloadLength = payload.Length };
+
+            if (rawHeaders is not null)
+            {
+                message.RawUserHeaders = rawHeaders;
+                message.Header = message.Header with { UserHeadersLength = rawHeaders.Length };
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Builds an encrypted copy of <paramref name="message" /> for the send path, leaving the caller's
+    ///     instance untouched with its plaintext payload. HTTP serializes messages to JSON, so it needs
+    ///     standalone ciphertext arrays rather than a slice of a wire buffer.
+    /// </summary>
+    internal static Message EncryptCopy(Message message, IMessageEncryptor encryptor)
+    {
+        var payload = Encrypt(encryptor, message.Payload.Span);
+        var copy = new Message
+        {
+            Header = message.Header with { PayloadLength = payload.Length },
+            Payload = payload
+        };
+
+        if (!message.RawUserHeaders.IsEmpty)
+        {
+            var rawUserHeaders = Encrypt(encryptor, message.RawUserHeaders.Span);
+            copy.RawUserHeaders = rawUserHeaders;
+            copy.Header = copy.Header with { UserHeadersLength = rawUserHeaders.Length };
+        }
+        else if (message.UserHeaders is { Count: > 0 })
+        {
+            var length = TcpContracts.HeadersByteLength(message.UserHeaders);
+            var scratch = ArrayPool<byte>.Shared.Rent(length);
+            try
+            {
+                TcpContracts.WriteHeadersTo(scratch.AsSpan(0, length), message.UserHeaders);
+                var rawUserHeaders = Encrypt(encryptor, scratch.AsSpan(0, length));
+                copy.RawUserHeaders = rawUserHeaders;
+                copy.Header = copy.Header with { UserHeadersLength = rawUserHeaders.Length };
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(scratch, true);
+            }
+        }
+
+        return copy;
+    }
+
+    private static byte[] Encrypt(IMessageEncryptor encryptor, ReadOnlySpan<byte> data)
+    {
+        var ciphertext = new byte[encryptor.GetMaxEncryptedLength(data.Length)];
+        var written = encryptor.Encrypt(data, ciphertext);
+        if (written != ciphertext.Length)
+        {
+            Array.Resize(ref ciphertext, written);
+        }
+
+        return ciphertext;
+    }
+
+    private static byte[] Decrypt(IMessageEncryptor encryptor, ReadOnlySpan<byte> data)
+    {
+        var plaintext = new byte[encryptor.GetMaxDecryptedLength(data.Length)];
+        var written = encryptor.Decrypt(data, plaintext);
+        if (written != plaintext.Length)
+        {
+            Array.Resize(ref plaintext, written);
+        }
+
+        return plaintext;
+    }
+
+    private async Task HandleResponseAsync(HttpResponseMessage response, bool shouldThrowOnGetNotFound = false)
+    {
+        if (response.IsSuccessStatusCode)
+        {
+            return;
+        }
+
+        if (response.RequestMessage!.Method == HttpMethod.Get && response.StatusCode == HttpStatusCode.NotFound &&
+            !shouldThrowOnGetNotFound)
+        {
+            return;
+        }
+
+        var err = await response.Content.ReadAsStringAsync();
+        ErrorResponse? errorModel = null;
+        try
+        {
+            errorModel = JsonSerializer.Deserialize<ErrorResponse>(err, _jsonSerializerOptions);
+        }
+        catch (JsonException)
+        {
+            // A gateway or proxy error body is not the server's JSON schema; the raw text still travels in
+            // the exception message.
+        }
+
+        var error = new IggyInvalidStatusCodeException(errorModel?.Id ?? -1, err, true);
+        if (error.StatusCode == VsrError.REQUEST_TOO_OLD)
+        {
+            // The server no longer knows whether the request committed, so a resend could duplicate it.
+            throw new VsrRequestOutcomeUnknownException(error);
+        }
+
+        throw error;
+    }
+
+    private static string CreateUrl(ref MessageRequestInterpolationHandler message)
+    {
+        return message.ToString();
+    }
+}

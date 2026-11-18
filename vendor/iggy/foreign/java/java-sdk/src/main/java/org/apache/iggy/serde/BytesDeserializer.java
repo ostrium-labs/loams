@@ -1,0 +1,786 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+package org.apache.iggy.serde;
+
+import io.netty.buffer.ByteBuf;
+import org.apache.commons.lang3.ArrayUtils;
+import org.apache.iggy.cluster.ClusterMetadata;
+import org.apache.iggy.cluster.ClusterNode;
+import org.apache.iggy.cluster.ClusterNodeRole;
+import org.apache.iggy.cluster.ClusterNodeStatus;
+import org.apache.iggy.cluster.TransportEndpoints;
+import org.apache.iggy.consumergroup.ConsumerGroup;
+import org.apache.iggy.consumergroup.ConsumerGroupAssignment;
+import org.apache.iggy.consumergroup.ConsumerGroupDetails;
+import org.apache.iggy.consumergroup.ConsumerGroupMember;
+import org.apache.iggy.consumeroffset.ConsumerOffsetInfo;
+import org.apache.iggy.exception.IggyInvalidArgumentException;
+import org.apache.iggy.exception.IggyMalformedResponseException;
+import org.apache.iggy.message.BytesMessageId;
+import org.apache.iggy.message.HeaderKey;
+import org.apache.iggy.message.HeaderKind;
+import org.apache.iggy.message.HeaderValue;
+import org.apache.iggy.message.Message;
+import org.apache.iggy.message.MessageHeader;
+import org.apache.iggy.message.PolledMessages;
+import org.apache.iggy.message.SendConfirmation;
+import org.apache.iggy.message.SendMessagesResponse;
+import org.apache.iggy.partition.Partition;
+import org.apache.iggy.partition.PartitionContext;
+import org.apache.iggy.personalaccesstoken.PersonalAccessTokenInfo;
+import org.apache.iggy.personalaccesstoken.RawPersonalAccessToken;
+import org.apache.iggy.stream.StreamBase;
+import org.apache.iggy.stream.StreamDetails;
+import org.apache.iggy.system.CacheMetrics;
+import org.apache.iggy.system.CacheMetricsKey;
+import org.apache.iggy.system.ClientInfo;
+import org.apache.iggy.system.ClientInfoDetails;
+import org.apache.iggy.system.ConsumerGroupInfo;
+import org.apache.iggy.system.OptionSpec;
+import org.apache.iggy.system.Stats;
+import org.apache.iggy.topic.Topic;
+import org.apache.iggy.topic.TopicDetails;
+import org.apache.iggy.user.GlobalPermissions;
+import org.apache.iggy.user.Permissions;
+import org.apache.iggy.user.StreamPermissions;
+import org.apache.iggy.user.TopicPermissions;
+import org.apache.iggy.user.UserInfo;
+import org.apache.iggy.user.UserInfoDetails;
+import org.apache.iggy.user.UserStatus;
+
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Unified deserializer for both blocking and async clients.
+ * Provides deserialization of ByteBuf to domain objects according to Iggy wire protocol.
+ */
+public final class BytesDeserializer {
+
+    private static final int CONSUMER_GROUP_ASSIGNMENT_ENTRY_BYTES = Integer.BYTES;
+    private static final int SEND_CONFIRMATION_BYTES = 3 * Integer.BYTES + Long.BYTES;
+    private static final int MIN_CLUSTER_NODE_BYTES = 19;
+    // A one-character key (length byte plus a byte of name), kind and flags
+    // bytes, and empty length-prefixed default and description.
+    private static final int MIN_OPTION_SPEC_BYTES = 2 + 1 + 1 + 4 + 4;
+    // 33-byte fixed part + a one-character name (the server rejects an empty
+    // one) + two u32 options-block length prefixes.
+    private static final int MIN_TOPIC_BYTES = 42;
+    private static final int OPEN_FILES_FIELDS_BYTES = 2 * Long.BYTES;
+
+    private BytesDeserializer() {}
+
+    public static StreamBase readStreamBase(ByteBuf response) {
+        var streamId = response.readUnsignedIntLE();
+        var createdAt = readU64AsBigInteger(response);
+        var topicsCount = response.readUnsignedIntLE();
+        var size = readU64AsBigInteger(response);
+        var messagesCount = readU64AsBigInteger(response);
+        var nameLength = response.readUnsignedByte();
+        var name = response.readCharSequence(nameLength, StandardCharsets.UTF_8).toString();
+        var options = readOptionsBlock(response, "stream explicit options");
+        var derivedOptions = readOptionsBlock(response, "stream derived options");
+
+        return new StreamBase(
+                streamId, createdAt, name, size.toString(), messagesCount, topicsCount, options, derivedOptions);
+    }
+
+    public static StreamDetails readStreamDetails(ByteBuf response) {
+        var streamBase = readStreamBase(response);
+
+        // Count-driven: a topic element carries variable-length options
+        // blocks, so "consume until the buffer ends" no longer delimits it.
+        int topicsCount = validatedCollectionSize(
+                streamBase.topicsCount(), response.readableBytes(), MIN_TOPIC_BYTES, "Stream topics count");
+        List<Topic> topics = new ArrayList<>(topicsCount);
+        for (int i = 0; i < topicsCount; i++) {
+            topics.add(readTopic(response));
+        }
+
+        return new StreamDetails(streamBase, topics);
+    }
+
+    public static TopicDetails readTopicDetails(ByteBuf response) {
+        var topic = readTopic(response);
+
+        List<Partition> partitions = new ArrayList<>();
+        while (response.isReadable()) {
+            partitions.add(readPartition(response));
+        }
+
+        return new TopicDetails(topic, partitions);
+    }
+
+    public static PartitionContext readPartitionContext(ByteBuf response) {
+        return new PartitionContext(
+                readU64AsBigInteger(response), readU64AsBigInteger(response), readU64AsBigInteger(response));
+    }
+
+    public static Partition readPartition(ByteBuf response) {
+        var partitionId = response.readUnsignedIntLE();
+        var createdAt = readU64AsBigInteger(response);
+        var segmentsCount = response.readUnsignedIntLE();
+        var currentOffset = readU64AsBigInteger(response);
+        var size = readU64AsBigInteger(response);
+        var messagesCount = readU64AsBigInteger(response);
+        return new Partition(
+                partitionId,
+                createdAt,
+                segmentsCount,
+                currentOffset,
+                size.toString(),
+                messagesCount,
+                readPartitionContext(response));
+    }
+
+    public static Topic readTopic(ByteBuf response) {
+        var topicId = response.readUnsignedIntLE();
+        var createdAt = readU64AsBigInteger(response);
+        var partitionsCount = response.readUnsignedIntLE();
+        var size = readU64AsBigInteger(response);
+        var messagesCount = readU64AsBigInteger(response);
+        var nameLength = response.readUnsignedByte();
+        var name = response.readCharSequence(nameLength, StandardCharsets.UTF_8).toString();
+        var options = readOptionsBlock(response, "topic explicit options");
+        var derivedOptions = readOptionsBlock(response, "topic derived options");
+        return new Topic(
+                topicId, createdAt, name, size.toString(), messagesCount, partitionsCount, options, derivedOptions);
+    }
+
+    public static ConsumerGroupDetails readConsumerGroupDetails(ByteBuf response) {
+        var consumerGroup = readConsumerGroup(response);
+
+        List<ConsumerGroupMember> members = new ArrayList<>();
+        while (response.isReadable()) {
+            members.add(readConsumerGroupMember(response));
+        }
+
+        return new ConsumerGroupDetails(consumerGroup, members);
+    }
+
+    public static ConsumerGroupMember readConsumerGroupMember(ByteBuf response) {
+        var memberId = response.readUnsignedIntLE();
+        var partitionsCount = response.readUnsignedIntLE();
+        List<Long> partitionIds = new ArrayList<>();
+        for (int i = 0; i < partitionsCount; i++) {
+            partitionIds.add(response.readUnsignedIntLE());
+        }
+        return new ConsumerGroupMember(memberId, partitionsCount, partitionIds);
+    }
+
+    public static ConsumerGroup readConsumerGroup(ByteBuf response) {
+        var groupId = response.readUnsignedIntLE();
+        var partitionsCount = response.readUnsignedIntLE();
+        var membersCount = response.readUnsignedIntLE();
+        var nameLength = response.readUnsignedByte();
+        var name = response.readCharSequence(nameLength, StandardCharsets.UTF_8).toString();
+        return new ConsumerGroup(groupId, name, partitionsCount, membersCount);
+    }
+
+    public static ConsumerGroupAssignment readConsumerGroupAssignment(ByteBuf response) {
+        // The generation is a monotonic rebalance counter compared only for
+        // equality, so reading the u64 as a signed long is safe.
+        var generation = response.readLongLE();
+        var partitionsCount = response.readUnsignedIntLE();
+        int capacity = validatedCollectionSize(
+                partitionsCount,
+                response.readableBytes(),
+                CONSUMER_GROUP_ASSIGNMENT_ENTRY_BYTES,
+                "Consumer group partitions count");
+        List<Long> partitions = new ArrayList<>(capacity);
+        for (long i = 0; i < partitionsCount; i++) {
+            partitions.add(response.readUnsignedIntLE());
+        }
+        return new ConsumerGroupAssignment(generation, partitions);
+    }
+
+    public static ConsumerOffsetInfo readConsumerOffsetInfo(ByteBuf response) {
+        var partitionId = response.readUnsignedIntLE();
+        var currentOffset = readU64AsBigInteger(response);
+        var storedOffset = readU64AsBigInteger(response);
+        return new ConsumerOffsetInfo(partitionId, currentOffset, storedOffset);
+    }
+
+    public static SendMessagesResponse readSendMessagesResponse(ByteBuf response) {
+        if (!response.isReadable()) {
+            return SendMessagesResponse.empty();
+        }
+        var confirmationsCount = response.readUnsignedIntLE();
+        int capacity = validatedCollectionSize(
+                confirmationsCount, response.readableBytes(), SEND_CONFIRMATION_BYTES, "Send confirmations count");
+        var confirmations = new ArrayList<SendConfirmation>(capacity);
+        for (long i = 0; i < confirmationsCount; i++) {
+            var streamId = response.readUnsignedIntLE();
+            var topicId = response.readUnsignedIntLE();
+            var partitionId = response.readUnsignedIntLE();
+            var baseOffset = readU64AsBigInteger(response);
+            confirmations.add(new SendConfirmation(streamId, topicId, partitionId, baseOffset));
+        }
+        if (response.isReadable()) {
+            throw new IggyMalformedResponseException(
+                    "send messages response has " + response.readableBytes() + " trailing bytes");
+        }
+        return new SendMessagesResponse(confirmations);
+    }
+
+    public static PolledMessages readPolledMessages(ByteBuf response) {
+        var partitionId = response.readUnsignedIntLE();
+        var currentOffset = readU64AsBigInteger(response);
+        var messagesCount = response.readUnsignedIntLE();
+        var context = readPartitionContext(response);
+        var messages = new ArrayList<Message>();
+        while (response.isReadable()) {
+            readBatchRecord(response, messages);
+        }
+        if (messages.size() != messagesCount) {
+            throw new IggyMalformedResponseException("Poll count does not match its messages");
+        }
+        return new PolledMessages(partitionId, currentOffset, messagesCount, messages, context);
+    }
+
+    /**
+     * Reads one batch record ({@code [256B batch header][frames]}) into messages with absolute
+     * offsets and timestamps. A record may be a server-sliced view of a stored batch, so the
+     * first frame's offset delta is not necessarily zero.
+     */
+    private static void readBatchRecord(ByteBuf response, List<Message> messages) {
+        if (response.readableBytes() < BytesSerializer.BATCH_HEADER_SIZE) {
+            throw new IggyMalformedResponseException(
+                    "Truncated batch header: " + response.readableBytes() + " bytes left");
+        }
+        var headerStart = response.readerIndex();
+        response.skipBytes(Long.BYTES); // partition_id, already carried by the poll response header
+        var baseOffset = readU64AsBigInteger(response);
+        var baseTimestamp = readU64AsBigInteger(response);
+        var batchOriginTimestamp = readU64AsBigInteger(response);
+        var batchLength = readU64AsBigInteger(response);
+        response.readerIndex(headerStart + BytesSerializer.BATCH_HEADER_SIZE);
+
+        var blobLength = batchLength.subtract(BigInteger.valueOf(BytesSerializer.BATCH_HEADER_SIZE));
+        if (blobLength.signum() < 0 || blobLength.compareTo(BigInteger.valueOf(response.readableBytes())) > 0) {
+            throw new IggyMalformedResponseException("Batch length " + batchLength + " exceeds remaining payload of "
+                    + response.readableBytes() + " bytes");
+        }
+        ByteBuf blob = response.readSlice(blobLength.intValueExact());
+        while (blob.isReadable()) {
+            messages.add(readBatchMessage(blob, baseOffset, baseTimestamp, batchOriginTimestamp));
+        }
+    }
+
+    private static Message readBatchMessage(
+            ByteBuf blob, BigInteger baseOffset, BigInteger baseTimestamp, BigInteger batchOriginTimestamp) {
+        if (blob.readableBytes() < MessageHeader.SIZE) {
+            throw new IggyMalformedResponseException(
+                    "Truncated message frame header: " + blob.readableBytes() + " bytes left");
+        }
+        var checksum = readU64AsBigInteger(blob);
+        var id = readBytesMessageId(blob);
+        var offsetDelta = blob.readUnsignedIntLE();
+        var timestampDelta = blob.readUnsignedIntLE();
+        var userHeadersLength = blob.readUnsignedIntLE();
+        var payloadLength = blob.readUnsignedIntLE();
+        var reserved = readU64AsBigInteger(blob);
+        if (reserved.signum() != 0) {
+            throw new IggyMalformedResponseException("Message frame reserved bytes must be zero");
+        }
+        if (payloadLength + userHeadersLength > blob.readableBytes()) {
+            throw new IggyMalformedResponseException("Message frame length " + (payloadLength + userHeadersLength)
+                    + " exceeds remaining batch of " + blob.readableBytes() + " bytes");
+        }
+        var header = new MessageHeader(
+                checksum,
+                id,
+                baseOffset.add(BigInteger.valueOf(offsetDelta)),
+                baseTimestamp,
+                batchOriginTimestamp.add(BigInteger.valueOf(timestampDelta)),
+                userHeadersLength,
+                payloadLength,
+                BigInteger.ZERO);
+        var payload = newByteArray(payloadLength);
+        blob.readBytes(payload);
+        return new Message(header, payload, readUserHeaders(blob, userHeadersLength));
+    }
+
+    /**
+     * User headers ride the frame as opaque bytes, so another SDK may put non-TLV data there;
+     * such bytes decode to an empty map while {@code userHeadersLength} still reports them.
+     */
+    private static Map<HeaderKey, HeaderValue> readUserHeaders(ByteBuf frame, Long userHeadersLength) {
+        Map<HeaderKey, HeaderValue> userHeaders = new HashMap<>();
+        if (userHeadersLength == 0) {
+            return userHeaders;
+        }
+        ByteBuf slice = frame.readSlice(toInt(userHeadersLength));
+        while (slice.isReadable()) {
+            var key = readUserHeaderField(slice);
+            var value = key == null ? null : readUserHeaderField(slice);
+            if (value == null) {
+                return new HashMap<>();
+            }
+            userHeaders.put(new HeaderKey(key.kind(), key.value()), new HeaderValue(value.kind(), value.value()));
+        }
+        return userHeaders;
+    }
+
+    private static UserHeaderField readUserHeaderField(ByteBuf slice) {
+        if (slice.readableBytes() < 1 + Integer.BYTES) {
+            return null;
+        }
+        var kindCode = slice.readUnsignedByte();
+        var length = slice.readUnsignedIntLE();
+        if (length > slice.readableBytes()) {
+            return null;
+        }
+        byte[] value = newByteArray(length);
+        slice.readBytes(value);
+        try {
+            return new UserHeaderField(HeaderKind.fromCode(kindCode), value);
+        } catch (IggyInvalidArgumentException unknownKind) {
+            return null;
+        }
+    }
+
+    public static Stats readStats(ByteBuf response) {
+        var processId = response.readUnsignedIntLE();
+        var cpuUsage = response.readFloatLE();
+        var totalCpuUsage = response.readFloatLE();
+        var memoryUsage = readU64AsBigInteger(response);
+        var totalMemory = readU64AsBigInteger(response);
+        var availableMemory = readU64AsBigInteger(response);
+        var runTime = readU64AsBigInteger(response);
+        var startTime = readU64AsBigInteger(response);
+        var readBytes = readU64AsBigInteger(response);
+        var writtenBytes = readU64AsBigInteger(response);
+        var messagesSizeBytes = readU64AsBigInteger(response);
+        var streamsCount = response.readUnsignedIntLE();
+        var topicsCount = response.readUnsignedIntLE();
+        var partitionsCount = response.readUnsignedIntLE();
+        var segmentsCount = response.readUnsignedIntLE();
+        var messagesCount = readU64AsBigInteger(response);
+        var clientsCount = response.readUnsignedIntLE();
+        var consumerGroupsCount = response.readUnsignedIntLE();
+        var hostnameLength = response.readUnsignedIntLE();
+        var hostname = response.readCharSequence(toInt(hostnameLength), StandardCharsets.UTF_8)
+                .toString();
+        var osNameLength = response.readUnsignedIntLE();
+        var osName = response.readCharSequence(toInt(osNameLength), StandardCharsets.UTF_8)
+                .toString();
+        var osVersionLength = response.readUnsignedIntLE();
+        var osVersion = response.readCharSequence(toInt(osVersionLength), StandardCharsets.UTF_8)
+                .toString();
+        var kernelVersionLength = response.readUnsignedIntLE();
+        var kernelVersion = response.readCharSequence(toInt(kernelVersionLength), StandardCharsets.UTF_8)
+                .toString();
+
+        var iggyServerVersionLength = response.readUnsignedIntLE();
+        var iggyServerVersion = response.readCharSequence(toInt(iggyServerVersionLength), StandardCharsets.UTF_8)
+                .toString();
+
+        var semverValue = response.readUnsignedIntLE();
+        var iggyServerSemver = semverValue != 0 ? Optional.of(semverValue) : Optional.<Long>empty();
+
+        var metricsCount = response.readUnsignedIntLE();
+        Map<CacheMetricsKey, CacheMetrics> cacheMetrics = new HashMap<>();
+        for (int i = 0; i < metricsCount; i++) {
+            var streamId = response.readUnsignedIntLE();
+            var topicId = response.readUnsignedIntLE();
+            var partitionId = response.readUnsignedIntLE();
+            var hits = readU64AsBigInteger(response);
+            var misses = readU64AsBigInteger(response);
+            var hitRatio = response.readFloatLE();
+            var key = new CacheMetricsKey(streamId, topicId, partitionId);
+            cacheMetrics.put(key, new CacheMetrics(hits, misses, hitRatio));
+        }
+
+        var threadsCount = response.readUnsignedIntLE();
+        var freeDiskSpace = readU64AsBigInteger(response);
+        var totalDiskSpace = readU64AsBigInteger(response);
+
+        var openFilesCount = BigInteger.ZERO;
+        var openFilesLimit = BigInteger.ZERO;
+        // Servers that predate the open files fields end the reply at total_disk_space.
+        if (response.isReadable()) {
+            if (response.readableBytes() < OPEN_FILES_FIELDS_BYTES) {
+                throw new IggyMalformedResponseException(
+                        "Truncated open files fields: " + response.readableBytes() + " bytes left");
+            }
+            openFilesCount = readU64AsBigInteger(response);
+            openFilesLimit = readU64AsBigInteger(response);
+        }
+
+        return new Stats(
+                processId,
+                cpuUsage,
+                totalCpuUsage,
+                memoryUsage.toString(),
+                totalMemory.toString(),
+                availableMemory.toString(),
+                runTime,
+                startTime,
+                readBytes.toString(),
+                writtenBytes.toString(),
+                messagesSizeBytes.toString(),
+                streamsCount,
+                topicsCount,
+                partitionsCount,
+                segmentsCount,
+                messagesCount,
+                clientsCount,
+                consumerGroupsCount,
+                hostname,
+                osName,
+                osVersion,
+                kernelVersion,
+                iggyServerVersion,
+                iggyServerSemver,
+                cacheMetrics,
+                threadsCount,
+                freeDiskSpace.toString(),
+                totalDiskSpace.toString(),
+                openFilesCount,
+                openFilesLimit);
+    }
+
+    public static ClientInfoDetails readClientInfoDetails(ByteBuf response) {
+        var clientInfo = readClientInfo(response);
+        var consumerGroups = new ArrayList<ConsumerGroupInfo>();
+        for (int i = 0; i < clientInfo.consumerGroupsCount(); i++) {
+            consumerGroups.add(readConsumerGroupInfo(response));
+        }
+
+        return new ClientInfoDetails(clientInfo, consumerGroups);
+    }
+
+    public static ClientInfo readClientInfo(ByteBuf response) {
+        var clientId = response.readUnsignedIntLE();
+        var userId = response.readUnsignedIntLE();
+        var userIdOptional = Optional.<Long>empty();
+        if (userId != 0) {
+            userIdOptional = Optional.of(userId);
+        }
+        var transport = response.readByte();
+        var transportString = "Tcp";
+        if (transport == 2) {
+            transportString = "Quic";
+        }
+        var addressLength = response.readUnsignedIntLE();
+        var address = response.readCharSequence(toInt(addressLength), StandardCharsets.UTF_8)
+                .toString();
+        var consumerGroupsCount = response.readUnsignedIntLE();
+        return new ClientInfo(clientId, userIdOptional, address, transportString, consumerGroupsCount);
+    }
+
+    public static ConsumerGroupInfo readConsumerGroupInfo(ByteBuf response) {
+        var streamId = response.readUnsignedIntLE();
+        var topicId = response.readUnsignedIntLE();
+        var groupId = response.readUnsignedIntLE();
+
+        return new ConsumerGroupInfo(streamId, topicId, groupId);
+    }
+
+    /**
+     * Reads a {@code DescribeOptions} response.
+     *
+     * <p>Wire format: {@code [count:u32][key_len:u8][key][kind:u8][flags:u8][default_len:u32][default]
+     * [description_len:u32][description]}*. A scope with no catalog keys answers with a zero count
+     * rather than an error.
+     */
+    public static List<OptionSpec> readOptionSpecs(ByteBuf response) {
+        var count = response.readUnsignedIntLE();
+        int specsCount =
+                validatedCollectionSize(count, response.readableBytes(), MIN_OPTION_SPEC_BYTES, "Option count");
+        List<OptionSpec> specs = new ArrayList<>(specsCount);
+        for (int i = 0; i < specsCount; i++) {
+            var keyLength = response.readUnsignedByte();
+            if (keyLength > response.readableBytes()) {
+                throw new IggyMalformedResponseException("Truncated option key at entry " + i);
+            }
+            var key =
+                    response.readCharSequence(keyLength, StandardCharsets.UTF_8).toString();
+
+            var kindCode = response.readUnsignedByte();
+            var flags = response.readUnsignedByte();
+            var defaultValue = readU32PrefixedBytes(response, "option default value for '" + key + "'");
+            var description = readU32PrefixedString(response, "option description for '" + key + "'");
+
+            specs.add(new OptionSpec(
+                    key, new HeaderValue(HeaderKind.fromCode(kindCode), defaultValue), description, flags));
+        }
+
+        return specs;
+    }
+
+    public static ClusterMetadata readClusterMetadata(ByteBuf response) {
+        var name = readU32PrefixedString(response, "cluster name");
+        var nodesCount = response.readUnsignedIntLE();
+        if (nodesCount > response.readableBytes() / MIN_CLUSTER_NODE_BYTES) {
+            throw new IggyMalformedResponseException("Cluster nodes count " + nodesCount
+                    + " exceeds remaining payload of " + response.readableBytes() + " bytes");
+        }
+        List<ClusterNode> nodes = new ArrayList<>(toInt(nodesCount));
+        for (int i = 0; i < nodesCount; i++) {
+            nodes.add(readClusterNode(response));
+        }
+        return new ClusterMetadata(name, nodes);
+    }
+
+    public static ClusterNode readClusterNode(ByteBuf response) {
+        int replicaId = response.readUnsignedByte();
+        var name = readU32PrefixedString(response, "cluster node name");
+        var ip = readU32PrefixedString(response, "cluster node ip");
+        var tcpPort = response.readUnsignedShortLE();
+        var quicPort = response.readUnsignedShortLE();
+        var httpPort = response.readUnsignedShortLE();
+        var websocketPort = response.readUnsignedShortLE();
+        var role = ClusterNodeRole.fromCode(response.readUnsignedByte());
+        var status = ClusterNodeStatus.fromCode(response.readUnsignedByte());
+        return new ClusterNode(
+                replicaId, name, ip, new TransportEndpoints(tcpPort, quicPort, httpPort, websocketPort), role, status);
+    }
+
+    public static UserInfoDetails readUserInfoDetails(ByteBuf response) {
+        var userInfo = readUserInfo(response);
+
+        Optional<Permissions> permissionsOptional = Optional.empty();
+        if (response.readBoolean()) {
+            var permissions = readPermissions(response);
+            permissionsOptional = Optional.of(permissions);
+        } else {
+            // No-permissions marker is u32_le(0): the flag byte above was its
+            // first byte, skip the remaining three zero bytes.
+            response.skipBytes(3);
+        }
+
+        return new UserInfoDetails(userInfo, permissionsOptional);
+    }
+
+    public static Permissions readPermissions(ByteBuf response) {
+        var _permissionsLength = response.readUnsignedIntLE();
+        var globalPermissions = readGlobalPermissions(response);
+        Map<Long, StreamPermissions> streamPermissionsMap = new HashMap<>();
+        while (response.readBoolean()) {
+            var streamId = response.readUnsignedIntLE();
+            var streamPermissions = readStreamPermissions(response);
+            streamPermissionsMap.put(streamId, streamPermissions);
+        }
+        return new Permissions(globalPermissions, streamPermissionsMap);
+    }
+
+    public static StreamPermissions readStreamPermissions(ByteBuf response) {
+        var manageStream = response.readBoolean();
+        var readStream = response.readBoolean();
+        var manageTopics = response.readBoolean();
+        var readTopics = response.readBoolean();
+        var pollMessages = response.readBoolean();
+        var sendMessages = response.readBoolean();
+        Map<Long, TopicPermissions> topicPermissionsMap = new HashMap<>();
+        while (response.readBoolean()) {
+            var topicId = response.readUnsignedIntLE();
+            var topicPermissions = readTopicPermissions(response);
+            topicPermissionsMap.put(topicId, topicPermissions);
+        }
+        return new StreamPermissions(
+                manageStream, readStream, manageTopics, readTopics, pollMessages, sendMessages, topicPermissionsMap);
+    }
+
+    public static TopicPermissions readTopicPermissions(ByteBuf response) {
+        var manageTopic = response.readBoolean();
+        var readTopic = response.readBoolean();
+        var pollMessages = response.readBoolean();
+        var sendMessages = response.readBoolean();
+        return new TopicPermissions(manageTopic, readTopic, pollMessages, sendMessages);
+    }
+
+    public static GlobalPermissions readGlobalPermissions(ByteBuf response) {
+        var manageServers = response.readBoolean();
+        var readServers = response.readBoolean();
+        var manageUsers = response.readBoolean();
+        var readUsers = response.readBoolean();
+        var manageStreams = response.readBoolean();
+        var readStreams = response.readBoolean();
+        var manageTopics = response.readBoolean();
+        var readTopics = response.readBoolean();
+        var pollMessages = response.readBoolean();
+        var sendMessages = response.readBoolean();
+        return new GlobalPermissions(
+                manageServers,
+                readServers,
+                manageUsers,
+                readUsers,
+                manageStreams,
+                readStreams,
+                manageTopics,
+                readTopics,
+                pollMessages,
+                sendMessages);
+    }
+
+    public static UserInfo readUserInfo(ByteBuf response) {
+        var userId = response.readUnsignedIntLE();
+        var createdAt = readU64AsBigInteger(response);
+        var statusCode = response.readByte();
+        var status = UserStatus.fromCode(statusCode);
+        var usernameLength = response.readUnsignedByte();
+        var username = response.readCharSequence(usernameLength, StandardCharsets.UTF_8)
+                .toString();
+        var options = readOptionsBlock(response, "user explicit options");
+        var derivedOptions = readOptionsBlock(response, "user derived options");
+        return new UserInfo(userId, createdAt, status, username, options, derivedOptions);
+    }
+
+    public static RawPersonalAccessToken readRawPersonalAccessToken(ByteBuf response) {
+        var tokenLength = response.readUnsignedByte();
+        var token =
+                response.readCharSequence(tokenLength, StandardCharsets.UTF_8).toString();
+        return new RawPersonalAccessToken(token);
+    }
+
+    public static PersonalAccessTokenInfo readPersonalAccessTokenInfo(ByteBuf response) {
+        var nameLength = response.readUnsignedByte();
+        var name = response.readCharSequence(nameLength, StandardCharsets.UTF_8).toString();
+        var expiry = readU64AsBigInteger(response);
+        Optional<BigInteger> expiryOptional = expiry.equals(BigInteger.ZERO) ? Optional.empty() : Optional.of(expiry);
+        return new PersonalAccessTokenInfo(name, expiryOptional);
+    }
+
+    /**
+     * Reads a {@code u32}-length-prefixed options block into its entries.
+     *
+     * <p>Keys are always UTF-8 strings; values keep the kind the server sent, so a kind this
+     * build has no name for is dropped rather than failing the whole response - the wire
+     * contract forwards unknown value kinds so a mixed-version cluster can round-trip them.
+     */
+    private static Map<String, HeaderValue> readOptionsBlock(ByteBuf buffer, String field) {
+        if (buffer.readableBytes() < Integer.BYTES) {
+            throw new IggyMalformedResponseException("Missing length prefix for " + field);
+        }
+        var optionsLength = buffer.readUnsignedIntLE();
+        if (optionsLength > buffer.readableBytes()) {
+            throw new IggyMalformedResponseException("Length " + optionsLength + " for " + field
+                    + " exceeds remaining payload of " + buffer.readableBytes() + " bytes");
+        }
+        if (optionsLength == 0) {
+            return Map.of();
+        }
+
+        ByteBuf options = buffer.readSlice(toInt(optionsLength));
+        Map<String, HeaderValue> entries = new LinkedHashMap<>();
+        while (options.isReadable()) {
+            readOptionEntry(options, field, entries);
+        }
+        return entries;
+    }
+
+    private static void readOptionEntry(ByteBuf options, String field, Map<String, HeaderValue> entries) {
+        // The key kind is read and dropped: wire validation already enforces that
+        // every option key is a UTF-8 string.
+        readOptionFieldKind(options, field, "key");
+        var key = new String(readOptionFieldValue(options, field, "key"), StandardCharsets.UTF_8);
+
+        var valueKindCode = readOptionFieldKind(options, field, "value for '" + key + "'");
+        byte[] value = readOptionFieldValue(options, field, "value for '" + key + "'");
+        try {
+            entries.put(key, new HeaderValue(HeaderKind.fromCode(valueKindCode), value));
+        } catch (IggyInvalidArgumentException unknownKind) {
+            // A newer peer's value kind: keep every other entry readable.
+        }
+    }
+
+    private static short readOptionFieldKind(ByteBuf options, String field, String what) {
+        if (options.readableBytes() < 1 + Integer.BYTES) {
+            throw new IggyMalformedResponseException("Truncated " + what + " header in " + field);
+        }
+        return options.readUnsignedByte();
+    }
+
+    private static byte[] readOptionFieldValue(ByteBuf options, String field, String what) {
+        var length = options.readUnsignedIntLE();
+        if (length > options.readableBytes()) {
+            throw new IggyMalformedResponseException("Truncated " + what + " in " + field);
+        }
+        byte[] value = newByteArray(length);
+        options.readBytes(value);
+        return value;
+    }
+
+    private static byte[] readU32PrefixedBytes(ByteBuf buffer, String field) {
+        if (buffer.readableBytes() < Integer.BYTES) {
+            throw new IggyMalformedResponseException("Missing length prefix for " + field);
+        }
+        var length = buffer.readUnsignedIntLE();
+        if (length > buffer.readableBytes()) {
+            throw new IggyMalformedResponseException("Length " + length + " for " + field
+                    + " exceeds remaining payload of " + buffer.readableBytes() + " bytes");
+        }
+        byte[] value = newByteArray(length);
+        buffer.readBytes(value);
+        return value;
+    }
+
+    private static String readU32PrefixedString(ByteBuf buffer, String field) {
+        if (buffer.readableBytes() < Integer.BYTES) {
+            throw new IggyMalformedResponseException("Missing length prefix for " + field);
+        }
+        var length = buffer.readUnsignedIntLE();
+        if (length > buffer.readableBytes()) {
+            throw new IggyMalformedResponseException("Length " + length + " for " + field
+                    + " exceeds remaining payload of " + buffer.readableBytes() + " bytes");
+        }
+        return buffer.readCharSequence(toInt(length), StandardCharsets.UTF_8).toString();
+    }
+
+    private static int validatedCollectionSize(long count, int readableBytes, int entryBytes, String field) {
+        if (count > readableBytes / entryBytes) {
+            throw new IggyMalformedResponseException(
+                    field + " " + count + " exceeds remaining payload of " + readableBytes + " bytes");
+        }
+        return Math.toIntExact(count);
+    }
+
+    static BigInteger readU64AsBigInteger(ByteBuf buffer) {
+        var bytesArray = new byte[8];
+        buffer.readBytes(bytesArray, 0, 8);
+        ArrayUtils.reverse(bytesArray);
+        return new BigInteger(1, bytesArray);
+    }
+
+    private static BytesMessageId readBytesMessageId(ByteBuf buffer) {
+        var bytesArray = new byte[16];
+        buffer.readBytes(bytesArray);
+        ArrayUtils.reverse(bytesArray);
+        return new BytesMessageId(bytesArray);
+    }
+
+    private static int toInt(Long size) {
+        return Math.toIntExact(size);
+    }
+
+    private static byte[] newByteArray(Long size) {
+        return new byte[size.intValue()];
+    }
+
+    private record UserHeaderField(HeaderKind kind, byte[] value) {}
+}

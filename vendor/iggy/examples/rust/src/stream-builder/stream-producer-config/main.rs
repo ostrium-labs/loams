@@ -1,0 +1,69 @@
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+use iggy::prelude::*;
+use std::str::FromStr;
+
+const IGGY_URL: &str = "iggy://iggy:iggy@localhost:8090";
+
+#[tokio::main]
+async fn main() -> Result<(), IggyError> {
+    let stream = "test_stream";
+    let topic = "test_topic";
+
+    // The builder simplifies the IggyProducer configuration.
+    let config = IggyProducerConfig::builder()
+        // Set the stream name. The producer binds to the stream by this name.
+        .stream_name(stream)
+        // Set the topic name. The producer binds to the topic by this name.
+        .topic_name(topic)
+        // Sets the number of partitions to create for the topic.
+        // The more clients are reading concurrently, the more partitions you should create.
+        // i.e. if you have 10 clients, you should create 10 partitions
+        .topic_partitions_count(10)
+        // The max number of messages to send in a batch. The greater the batch size, the higher the throughput for bulk data.
+        // Note, there is a tradeoff between batch size and latency, so you want to benchmark your setup.
+        .batch_length(100)
+        // Minimum gap between sequential direct sends, measured from the previous successful send.
+        .linger_time(IggyDuration::from_str("5ms").unwrap())
+        // `Partitioning` is used to specify to which partition the messages should be sent.
+        // It has the following kinds:
+        // - `Balanced` - the binary client selects a partition with its round-robin cursor.
+        // - `PartitionId` - the partition ID is provided by the client.
+        // - `MessagesKey` - the binary client hashes the messages key to a partition ID.
+        // Binary clients cache partition counts for their lifetime, including reconnects.
+        .partitioning(Partitioning::balanced())
+        // Optionally, set a custom client side encryptor for encrypting the messages' payloads. Currently only Aes256Gcm is supported.
+        // Note, this is independent of server side encryption meaning you can add client encryption, server encryption, or both.
+        // .encryptor(std::sync::Arc::new(EncryptorKind::Aes256Gcm(Aes256GcmEncryptor::new(&[1; 32])?)))
+        .build();
+
+    let (client, producer) = IggyStreamProducer::with_client_from_url(IGGY_URL, &config).await?;
+
+    println!("Send 3 test messages...");
+    producer
+        .send_one(IggyMessage::from_str("Hello World")?)
+        .await?;
+
+    // Wait a bit for all messages to arrive.
+    tokio::time::sleep(tokio::time::Duration::from_secs(5)).await;
+
+    println!("Stop the message stream and shutdown iggy client");
+    client.shutdown().await?;
+
+    Ok(())
+}
