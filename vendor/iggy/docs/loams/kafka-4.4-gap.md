@@ -87,6 +87,40 @@ Not a gap:
   differs.
 - 71/72 telemetry: the 4.4.0 oracle does not advertise them either.
 
+## Why M2 is not a `max_version` bump
+
+The wire codec is `kafka-protocol` 0.18.0, and its schemas stop before 4.4.0.
+Its request codecs refuse the versions the oracle advertises:
+
+| API | `kafka-protocol` 0.18.0 | Kafka 4.4.0 |
+|---|---:|---:|
+| ApiVersions | 0–4 | 0–5 |
+| ListOffsets | 1–10 | 1–11 |
+| OffsetCommit | 2–9 | 2–10 |
+| OffsetFetch | 1–9 | 1–10 |
+| DescribeLogDirs | 1–4 | 1–5 |
+| DeleteGroups | 0–2 | 0–3 |
+| TxnOffsetCommit | 0–5 | 0–6 |
+| WriteTxnMarkers | 1 | 1–2 |
+
+So the seven data/group drift rows cannot be closed by raising the range: a
+client that then sends v11, v10 or v5 would hit a decode error inside the
+crate. Three keys the crate *does* support are capped lower for semantic
+reasons (`FindCoordinator` 6, `AddPartitionsToTxn` 5, `ListTransactions` 2);
+those are range bumps the handler logic has to justify, not free wins.
+
+Options, in cost order:
+
+1. **Hand-encode the deltas.** Patch only the new versions the gateway serves.
+   Cheapest for seven keys, but each patch is local wire code that the crate
+   would otherwise generate, and it does not help the absent keys.
+2. **Regenerate the crate from Kafka 4.4.0's message JSON.** `kafka-protocol`
+   is generated from `clients/src/main/resources/common/message/*.json`; a
+   pinned local patch crate with 4.4.0 schemas would close the drift and unblock
+   share and Streams groups later. This is the recommended path.
+3. **Wait for an upstream `kafka-protocol` release.** Nothing newer than
+   0.18.0 is published, so this blocks M2 indefinitely.
+
 ## What this means for "full 4.4.0 compatibility"
 
 The current tree is **client-compatible** for the classic data and group
