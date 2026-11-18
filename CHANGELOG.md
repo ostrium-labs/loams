@@ -4,6 +4,15 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+- **The Kafka gateway is vendored in this repository (design 32 section 5.10, D2450).**
+  Apache Iggy with Ostrium's Kafka gateway now lives at `vendor/iggy`, imported by `git subtree`
+  from `ostrium-labs/iggy@2a34e6d05` and kept as its own Cargo workspace (excluded from the
+  engine workspace). `deploy/release/Containerfile.loams-iggy` and `release-images.yml` build and
+  publish `ghcr.io/ostrium-labs/loams-iggy`; the `kafka` compose profile keeps its pinned digest
+  until the first release from this tree. `vendor/iggy/PROVENANCE.md` records the import and the
+  upstream-sync procedure.
+
 ## [0.1.4] - 2026-10-30
 
 Everything new in 0.1.4 is **preview**: it runs and has tests, but its interfaces can still

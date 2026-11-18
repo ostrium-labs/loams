@@ -23,6 +23,15 @@ are retained under apps/mobile/ and plugins/ respectively.
 
 Third-party attributions
 ------------------------
+Apache Iggy (https://github.com/apache/iggy), Apache License 2.0, Copyright
+The Apache Software Foundation and the Iggy contributors. Files under
+vendor/iggy/ are Iggy from ostrium-labs/iggy commit
+2a34e6d05e32abed8ff02d881389b870bcead987, derived from apache/iggy master
+commit 81809a8645485583879c858a608cdb11c75d7f74, with Ostrium's Kafka gateway
+changes (design §32 §5.10, D1796-D1798). The ASF licence headers, LICENSE and
+NOTICE are retained in that tree; vendor/iggy/PROVENANCE.md records the
+import. This is not an Apache Software Foundation release.
+
 ClickHouse (https://github.com/ClickHouse/ClickHouse), Apache License 2.0,
 Copyright 2016-2026 ClickHouse, Inc. The Loams House engine's type rules
 (fabric/crates/loams-house-sql/src/coerce/rules.rs and

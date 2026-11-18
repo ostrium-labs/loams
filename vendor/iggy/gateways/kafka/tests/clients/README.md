@@ -1,7 +1,7 @@
 # Client compatibility matrix
 
 Real Kafka clients, each run against the gateway and against Apache Kafka
-(`apache/kafka:4.3.1`, the KW-1 oracle), with what each observed compared fact
+(`apache/kafka:4.4.0`, the KW-1 oracle), with what each observed compared fact
 by fact. `client_matrix_tests.rs` drives it; this directory holds one probe or
 configuration per client. Issue: apache/iggy#4531. Plan task: KW-2 in
 [`docs/loams/kafka-wire-plan.md`](../../../../docs/loams/kafka-wire-plan.md).
@@ -11,7 +11,7 @@ The latest recorded results are in [MATRIX.md](MATRIX.md).
 
 | Tier | Clients | When |
 | --- | --- | --- |
-| Smoke | kcat 1.7.1 (librdkafka 1.7), confluent-kafka-python 2.16.0 (librdkafka 2.16), franz-go 1.22.1, Java client 3.9.0 and 4.3.1 | Every pull request, in `Kafka gateway required` |
+| Smoke | kcat 1.7.1 (librdkafka 1.7), confluent-kafka-python 2.16.0 (librdkafka 2.16), franz-go 1.22.1, Java client 3.9.0, 4.3.1 and 4.4.0 | Every pull request, in `Kafka gateway required` |
 | Nightly | Vector 0.59.0, Fluent Bit 5.0.11, RisingWave 3.0.5, Flink 2.2.1 with `flink-sql-connector-kafka` 5.0.0-2.2, Kafka Connect with Debezium 3.6.2 (PostgreSQL 17.10) | The scheduled run and manual dispatches (`KAFKA_CLIENT_MATRIX_FULL=1`) |
 
 Every image is pinned by tag and digest in `client_matrix_tests.rs`
@@ -85,7 +85,7 @@ summary and uploads it as the `client-matrix` artifact.
 ```bash
 cargo build -p server --bin iggy-server
 # Podman: KAFKA_ORACLE_CONTAINER_CLI=podman, or a `docker` shim on PATH.
-for image in $(grep -rhoP '^pub const [A-Z0-9_]*_IMAGE: &str = "\K[^"]+' gateways/kafka/tests/client_matrix_tests.rs) apache/kafka:4.3.1; do docker pull "$image"; done
+for image in $(grep -rhoP '^pub const [A-Z0-9_]*_IMAGE: &str = "\K[^"]+' gateways/kafka/tests/client_matrix_tests.rs) apache/kafka:4.4.0; do docker pull "$image"; done
 KAFKA_CLIENT_MATRIX_DIR=$PWD/target/client-matrix \
   cargo nextest run -p iggy-gateway-kafka --test client_matrix_tests
 # The nightly clients as well (pull the *_NIGHTLY images first):

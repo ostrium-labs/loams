@@ -1,24 +1,28 @@
 # Kafka clients (preview)
 
-Status: **preview**. Optional compose profile, off in the default stack. Built in
-[ostrium-labs/iggy](https://github.com/ostrium-labs/iggy), Ostrium's fork of Apache Iggy
-(D1796 to D1798, design 32 section 5.10). It is not an Apache Software Foundation release.
+Status: **preview**. Optional compose profile, off in the default stack. The code is
+vendored at [`vendor/iggy`](../../vendor/iggy) in this repository: Apache Iggy with Ostrium's
+Kafka gateway (D1796 to D1798, design 32 section 5.10). It is not an Apache Software Foundation
+release; `vendor/iggy/PROVENANCE.md` records the import.
 
 ## What it is
 
 The `kafka` profile of the release compose bundle (`deploy/release/compose.yaml`) adds two
-services from one image, `ghcr.io/ostrium-labs/iggy`:
+services from one image, `ghcr.io/ostrium-labs/loams-iggy`:
 
 - `iggy`, an Iggy server: the broker's own storage, on the compose network only.
 - `kafka-gateway`, the Kafka wire front end, published on `127.0.0.1:9093`.
 
 The image holds both binaries, so the pair always runs as the one tested pair. The compose file
-and `.env.example` pin it by digest (`IGGY_KAFKA_IMAGE`). The fork's CI builds it for amd64 and
-arm64, with a provenance and an SBOM attestation:
+and `.env.example` pin it by digest (`IGGY_KAFKA_IMAGE`). `release-images.yml` builds it from
+`vendor/iggy` for amd64 and arm64, with a provenance and an SBOM attestation:
 
 ```sh
-gh attestation verify oci://ghcr.io/ostrium-labs/iggy@sha256:<digest> -R ostrium-labs/iggy
+gh attestation verify oci://ghcr.io/ostrium-labs/loams-iggy@sha256:<digest> -R ostrium-labs/loams
 ```
+
+Until the first release built from `vendor/iggy`, the pinned digest is still the older
+`ghcr.io/ostrium-labs/iggy` one; the services and the wire are unchanged.
 
 ## Turn it on
 

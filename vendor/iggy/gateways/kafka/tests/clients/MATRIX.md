@@ -1,11 +1,12 @@
 # Client matrix results
 
 Recorded by hand from local runs of `client_matrix_tests.rs` (rootless Podman,
-Linux) on 2026-10-24, gateway at the fork's `loams` branch (73861a316 plus the
-KW-2 commits) against `apache/kafka:4.3.1`. The fork's CI writes the same
-tables to the job summary and the `client-matrix` artifact on every run, and
-the nightly job adds the nightly clients; copy a nightly's artifact here to
-refresh this file. See [README.md](README.md) for what each step checks.
+Linux) on 2026-11-18, gateway at the vendored `loams` tree
+(`ostrium-labs/iggy@2a34e6d05`) against `apache/kafka:4.4.0`. The gateway's CI
+(`.github/workflows/iggy.yml`) writes the same tables to the job summary and
+the `iggy-client-matrix` artifact on every run, and the nightly job adds the
+nightly clients; copy a nightly's artifact here to refresh this file. See
+[README.md](README.md) for what each step checks.
 
 A cell is `pass` when every fact of that step on the gateway equals Apache
 Kafka's; `fail, known (#issue)` when a difference is declared in
@@ -15,11 +16,12 @@ Kafka's; `fail, known (#issue)` when a difference is declared in
 
 | Client | Version | run | produce | consume | commit | resume | Seconds (gateway / kafka) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| kcat | kcat 1.7.1, librdkafka 1.7.0 | pass | pass | pass | n/a | pass | 6 / 7 |
+| kcat | kcat 1.7.1, librdkafka 1.7.0 | pass | pass | pass | n/a | pass | 1 / 2 |
 | confluent-kafka-python | confluent-kafka 2.16.0 (librdkafka 2.16.0) | pass | pass | pass | pass | pass | 2 / 2 |
-| franz-go | franz-go 1.22.1 | pass | pass | pass | pass | pass | 1 / 1 |
-| java-3.9 | kafka-clients 3.9.0 | pass | pass | pass | pass | pass | 4 / 11 |
+| franz-go | franz-go 1.22.1 | pass | pass | pass | pass | pass | 0 / 1 |
+| java-3.9 | kafka-clients 3.9.0 | pass | pass | pass | pass | pass | 4 / 3 |
 | java-4.3 | kafka-clients 4.3.1 | pass | pass | pass | pass | pass | 3 / 3 |
+| java-4.4 | kafka-clients 4.4.0 | pass | pass | pass | pass | pass | 2 / 2 |
 
 kcat has no commit column: it commits on close but cannot print committed
 offsets; its resume step shows the commit took effect.

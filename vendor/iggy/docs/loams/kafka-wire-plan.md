@@ -11,8 +11,16 @@ kafka transactions but plan it fully, do these in our fork." Loams' side of the
 decision is recorded in the Loams decision log as D1796–D1798, which amend D408
 (Kafka clients reach Loams through Iggy's gateway, with Loams' contributions).
 
-This plan lives on the fork's `loams` branch. Each task is one PR into `loams`,
-merged when `Kafka gateway required` is green (see [README.md](README.md)).
+This plan lived on the fork's `loams` branch until 2026-11-18, when the tree was
+vendored into the Loams repository at `vendor/iggy` (Loams D2450). It is now the
+plan for that tree; its tasks merge in Loams under the `Kafka gateway required`
+check (see [README.md](README.md)).
+
+**Status 2026-11-18:** the oracle and the smoke client matrix moved to
+`apache/kafka:4.4.0`, and all six smoke clients pass against it (kcat,
+confluent-kafka-python, franz-go, Java 3.9, 4.3 and 4.4). The measured
+4.4.0-vs-gateway API gap, including every absent key, is in
+[kafka-4.4-gap.md](kafka-4.4-gap.md).
 
 ## Contents
 
@@ -25,6 +33,8 @@ merged when `Kafka gateway required` is green (see [README.md](README.md)).
 7. [How Loams runs it](#7-how-loams-runs-it)
 8. [What can run in parallel](#8-what-can-run-in-parallel)
 9. [Owner decisions and open questions](#9-owner-decisions-and-open-questions)
+
+Appendix: [Kafka 4.4.0 compatibility gap](kafka-4.4-gap.md)
 
 ## 1. Where the gateway stands
 
@@ -127,7 +137,7 @@ one managed service:
 
 | Oracle | How it runs | Licence and rule | Used for |
 | --- | --- | --- | --- |
-| **Apache Kafka** | `apache/kafka` container, KRaft single node, pinned (the suite uses 3.9.0 for client tools today; KW-1 adds `apache/kafka:4.3.1` as the broker oracle) | Apache-2.0. Reading its source is fine | The default oracle for every task, in fork CI |
+| **Apache Kafka** | `apache/kafka` container, KRaft single node, pinned (the suite uses 3.9.0 for the oldest client tools; the broker oracle and the newest Java client are `apache/kafka:4.4.0`) | Apache-2.0. Reading its source is fine | The default oracle for every task, in fork CI |
 | **Redpanda** | `redpandadata/redpanda:v26.1.18` container (Docker Hub), single node, pinned | BSL. **Black box only**: never read or copy its source; only its container and public docs | The second transactions oracle (approved by the owner earlier); a second opinion where Kafka and the gateway disagree |
 | **Confluent Cloud** | Managed Kafka: one Basic cluster (`lkc-120zwvj`, AWS `ap-south-1`, single zone) on the Confluent for Startups credits, reached over `SASL_SSL` with a scoped service-account key. Multi-broker, so the harness routes partition and coordinator requests to their owners | A service, used only through the Kafka wire. **Local only**: its key never goes into CI or the repo, and CI never runs it | The managed-Kafka oracle: what a multi-broker production Kafka answers (leader routing, coordinators, transactions on a real cluster). Report-only (below) |
 
@@ -266,7 +276,7 @@ nightly.
 remaining difference listed in `allowed_differences.toml` with its issue.
 
 **As built (2026-10-24, PR #8, not merged).** `oracle_wire_diff_tests.rs` passes against
-`apache/kafka:4.3.1` and `redpandadata/redpanda:v26.1.18` locally, with 18
+`apache/kafka:4.4.0` and `redpandadata/redpanda:v26.1.18` locally, with 18
 declared differences. Apache Kafka is the reference: a fact where the gateway
 agrees with Kafka and only Redpanda differs is reported as "oracles disagree"
 and does not fail the run (Redpanda advertises lower maxima for 11 keys,

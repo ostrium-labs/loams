@@ -85,8 +85,11 @@ pub const GOLANG_IMAGE: &str = "docker.io/library/golang:1.26.10-trixie@sha256:9
 /// The Java client 3.9, from Apache Kafka's own image.
 pub const JAVA_39_IMAGE: &str = "docker.io/apache/kafka:3.9.0@sha256:fbc7d7c428e3755cf36518d4976596002477e4c052d1f80b5b9eafd06d0fff2f";
 
-/// The Java client 4.3, from the same image as the Kafka oracle, by digest.
+/// The Java client 4.3, from Apache Kafka's own image, by digest.
 pub const JAVA_43_IMAGE: &str = "docker.io/apache/kafka:4.3.1@sha256:77e3df9054047a88b520d0cc46e16696d3b22022e1d580aeccd2632df6532837";
+
+/// The Java client 4.4, from the same image as the Kafka oracle, by digest.
+pub const JAVA_44_IMAGE: &str = "docker.io/apache/kafka:4.4.0@sha256:833b867a9585a141da455dc2b57431c65cbccb27f11c91f694444cca9f777e0f";
 
 /// Request timeout for the topics the matrix creates.
 const TIMEOUT_MS: i32 = 30_000;
@@ -280,15 +283,17 @@ enum Smoke {
     FranzGo,
     Java39,
     Java43,
+    Java44,
 }
 
 impl Smoke {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Kcat,
         Self::ConfluentPython,
         Self::FranzGo,
         Self::Java39,
         Self::Java43,
+        Self::Java44,
     ];
 
     const fn name(self) -> &'static str {
@@ -298,6 +303,7 @@ impl Smoke {
             Self::FranzGo => "franz-go",
             Self::Java39 => "java-3.9",
             Self::Java43 => "java-4.3",
+            Self::Java44 => "java-4.4",
         }
     }
 
@@ -312,6 +318,7 @@ impl Smoke {
             Self::FranzGo => format!("franz-go {}", franz_version()),
             Self::Java39 => "kafka-clients 3.9.0".to_string(),
             Self::Java43 => "kafka-clients 4.3.1".to_string(),
+            Self::Java44 => "kafka-clients 4.4.0".to_string(),
         }
     }
 
@@ -322,6 +329,7 @@ impl Smoke {
             Self::FranzGo => GOLANG_IMAGE,
             Self::Java39 => JAVA_39_IMAGE,
             Self::Java43 => JAVA_43_IMAGE,
+            Self::Java44 => JAVA_44_IMAGE,
         }
     }
 
@@ -357,7 +365,7 @@ impl Smoke {
                         .ok_or("probe name")?
                 ));
             }
-            Self::Java39 | Self::Java43 => {
+            Self::Java39 | Self::Java43 | Self::Java44 => {
                 let classes = java_probe(self.image())?;
                 args.extend(mount(&classes, "/probe"));
                 args.extend(["--entrypoint".into(), "java".into(), self.image().into()]);

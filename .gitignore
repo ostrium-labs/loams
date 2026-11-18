@@ -69,7 +69,9 @@ sdks/fixtures/results/
 # Language SDK build outputs
 .dart_tool/
 .build/
-vendor/
+vendor/*
+# The vendored Kafka gateway is source, not an SDK build output (D2450).
+!vendor/iggy/
 .phpunit.result.cache
 
 

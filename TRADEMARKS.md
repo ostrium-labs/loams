@@ -17,6 +17,7 @@
 - Name a fork, product, company, domain or service "Loams", or something confusingly similar ("Loams Pro", "Loamz"), or use the Loams logo as your own.
 - Imply that the Loams project or Loams Cloud endorses, sponsors or is affiliated with your product, or announce a partnership we haven't announced.
 - Distribute a **modified** build under the Loams name. Rename it, or ask us.
+- Use "Apache", "Apache Kafka", "Kafka" or the Kafka logo to name or promote a Loams product. "Apache Kafka" and "Kafka" are trademarks of the Apache Software Foundation. The `kafka` profile is **Kafka-compatible**; it is not Apache Kafka and is not endorsed by the Apache Software Foundation.
 
 ## Forks and products
 

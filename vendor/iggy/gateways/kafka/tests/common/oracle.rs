@@ -61,7 +61,7 @@ use tokio::net::TcpStream;
 use tokio_rustls::TlsConnector;
 
 /// The Apache Kafka oracle image. Pinned; CI pulls every `*_IMAGE` constant under `tests/`.
-pub const KAFKA_ORACLE_IMAGE: &str = "apache/kafka:4.3.1";
+pub const KAFKA_ORACLE_IMAGE: &str = "apache/kafka:4.4.0";
 
 /// The Redpanda oracle image. Deliberately not named `*_IMAGE`: pull requests do not pull it,
 /// only the nightly job does.

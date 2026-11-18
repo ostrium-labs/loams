@@ -128,7 +128,7 @@ jobs:
           cfg="$(COMPOSE_PROFILES=kafka docker compose --env-file .env.example config --format json)"
           jq -e '[.services.iggy, .services["kafka-gateway"]]
                  | all(.profiles == ["kafka"]
-                       and (.image | test("^ghcr\\.io/ostrium-labs/iggy@sha256:[0-9a-f]{64}$"))
+                       and (.image | test("^ghcr\\.io/ostrium-labs/(iggy|loams-iggy)@sha256:[0-9a-f]{64}$"))
                        and (.healthcheck != null) and (.privileged != true)
                        and (.network_mode == null))' <<<"$cfg"
           # Iggy publishes nothing; the gateway publishes 9093 on loopback only.
