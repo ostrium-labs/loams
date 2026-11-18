@@ -1,0 +1,53 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+module(
+    name = "iggy_cpp",
+    version = "0.1.4",
+)
+
+bazel_dep(name = "rules_cc", version = "0.2.26")
+bazel_dep(name = "platforms", version = "1.1.0")
+bazel_dep(name = "googletest", version = "1.18.0.bcr.1")
+bazel_dep(name = "cucumber-cpp", version = "0.9.0")
+bazel_dep(name = "rules_rust", version = "0.74.0")
+bazel_dep(name = "abseil-cpp", version = "20260526.0")
+bazel_dep(name = "nlohmann_json", version = "3.12.0.bcr.1", dev_dependency = True)
+
+iggy_source = use_repo_rule("@bazel_tools//tools/build_defs/repo:local.bzl", "new_local_repository")
+iggy_source(
+    name = "iggy_source",
+    build_file_content = """
+filegroup(
+    name = "cpp_rust_dependencies",
+    srcs = glob([
+        "core/binary_protocol/**",
+        "core/common/**",
+        "core/sdk/**",
+    ]) + ["Cargo.toml"],
+    visibility = ["//visibility:public"],
+)
+""",
+    path = "../..",
+)
+
+rust_host_tools = use_extension("@rules_rust//rust:extensions.bzl", "rust_host_tools")
+rust_host_tools.host_tools(
+    name = "rs_host_tools",
+    version = "1.99.1",
+)
+use_repo(rust_host_tools, "rs_host_tools")

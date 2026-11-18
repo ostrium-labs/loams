@@ -1,0 +1,394 @@
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+package binaryserialization
+
+import (
+	"encoding/binary"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	iggcon "github.com/apache/iggy/foreign/go/contracts"
+)
+
+func buildFetchPayload(payloadBody []byte) []byte {
+	buf := binary.LittleEndian.AppendUint32(nil, 1)
+	buf = binary.LittleEndian.AppendUint64(buf, 0)
+	buf = binary.LittleEndian.AppendUint32(buf, 1)
+	buf = append(buf, make([]byte, iggcon.PartitionContextSize)...)
+	return appendBatchRecord(buf, 0, 0, 0, batchFrame{payload: payloadBody})
+}
+
+func TestDeserializeFetchMessages_MalformedS2ReturnsError(t *testing.T) {
+	garbage := []byte{0xDE, 0xAD, 0xBE, 0xEF, 0x00, 0x01, 0x02, 0x03,
+		0xFF, 0xFE, 0xFD, 0xFC, 0xFB, 0xFA, 0xF9, 0xF8,
+		0x10, 0x20, 0x30, 0x40, 0x50, 0x60, 0x70, 0x80,
+		0x90, 0xA0, 0xB0, 0xC0, 0xD0, 0xE0, 0xF0, 0x00}
+	payload := buildFetchPayload(garbage)
+
+	result, err := DeserializeFetchMessagesResponse(payload, iggcon.MESSAGE_COMPRESSION_S2)
+
+	if result != nil {
+		t.Errorf("expected nil result, got %+v", result)
+	}
+	if err == nil {
+		t.Fatal("expected error for malformed S2 payload, got nil")
+	}
+	if !strings.Contains(err.Error(), "failed to decode s2 payload") {
+		t.Errorf("error message %q does not mention S2 decode failure", err.Error())
+	}
+}
+
+func TestDeserializeFetchMessages_NoCompressionSkipsS2(t *testing.T) {
+	body := []byte("hello world")
+	payload := buildFetchPayload(body)
+
+	result, err := DeserializeFetchMessagesResponse(payload, iggcon.MESSAGE_COMPRESSION_NONE)
+
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(result.Messages) != 1 {
+		t.Fatalf("expected 1 message, got %d", len(result.Messages))
+	}
+	if string(result.Messages[0].Payload) != "hello world" {
+		t.Errorf("payload = %q, want %q", result.Messages[0].Payload, "hello world")
+	}
+}
+
+func TestDeserializeFetchMessages_EmptyPayload(t *testing.T) {
+	result, err := DeserializeFetchMessagesResponse([]byte{}, iggcon.MESSAGE_COMPRESSION_S2)
+
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(result.Messages) != 0 {
+		t.Fatalf("expected 0 messages, got %d", len(result.Messages))
+	}
+}
+
+func encodeStream(id uint32, createdAt uint64, topicsCount uint32, sizeBytes, messagesCount uint64, name string) []byte {
+	return encodeStreamWithOptions(id, createdAt, topicsCount, sizeBytes, messagesCount, name, nil, nil)
+}
+
+// encodeStreamWithOptions appends the explicit and derived options blocks,
+// each behind its u32 length prefix.
+func encodeStreamWithOptions(id uint32, createdAt uint64, topicsCount uint32, sizeBytes, messagesCount uint64, name string, explicit, derived []byte) []byte {
+	nameBytes := []byte(name)
+	buf := make([]byte, streamFixedSize+len(nameBytes))
+	binary.LittleEndian.PutUint32(buf[0:4], id)
+	binary.LittleEndian.PutUint64(buf[4:12], createdAt)
+	binary.LittleEndian.PutUint32(buf[12:16], topicsCount)
+	binary.LittleEndian.PutUint64(buf[16:24], sizeBytes)
+	binary.LittleEndian.PutUint64(buf[24:32], messagesCount)
+	buf[32] = byte(len(nameBytes))
+	copy(buf[33:], nameBytes)
+	for _, block := range [][]byte{explicit, derived} {
+		buf = binary.LittleEndian.AppendUint32(buf, uint32(len(block)))
+		buf = append(buf, block...)
+	}
+	return buf
+}
+
+func assertStream(t *testing.T, label string, got iggcon.Stream, wantId uint32, wantCreatedAt uint64, wantTopicsCount uint32, wantSizeBytes, wantMessagesCount uint64, wantName string) {
+	t.Helper()
+	if got.Id != wantId {
+		t.Errorf("%s.Id = %d, want %d", label, got.Id, wantId)
+	}
+	if got.CreatedAt != wantCreatedAt {
+		t.Errorf("%s.CreatedAt = %d, want %d", label, got.CreatedAt, wantCreatedAt)
+	}
+	if got.TopicsCount != wantTopicsCount {
+		t.Errorf("%s.TopicsCount = %d, want %d", label, got.TopicsCount, wantTopicsCount)
+	}
+	if got.SizeBytes != wantSizeBytes {
+		t.Errorf("%s.SizeBytes = %d, want %d", label, got.SizeBytes, wantSizeBytes)
+	}
+	if got.MessagesCount != wantMessagesCount {
+		t.Errorf("%s.MessagesCount = %d, want %d", label, got.MessagesCount, wantMessagesCount)
+	}
+	if got.Name != wantName {
+		t.Errorf("%s.Name = %q, want %q", label, got.Name, wantName)
+	}
+}
+
+func TestDeserializeToStream_SingleStream(t *testing.T) {
+	payload := encodeStream(42, 1_710_000_000, 5, 2048, 100, "my-stream")
+
+	stream, readBytes, err := DeserializeToStream(payload, 0)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if readBytes != len(payload) {
+		t.Fatalf("readBytes = %d, want %d", readBytes, len(payload))
+	}
+	assertStream(t, "stream", stream, 42, 1_710_000_000, 5, 2048, 100, "my-stream")
+}
+
+func TestDeserializeToStream_TruncatedHeader(t *testing.T) {
+	payload := make([]byte, streamFixedSize-1)
+	_, _, err := DeserializeToStream(payload, 0)
+	if err == nil {
+		t.Fatal("expected error for truncated header, got nil")
+	}
+}
+
+func TestDeserializeToStream_TruncatedName(t *testing.T) {
+	buf := make([]byte, streamFixedSize)
+	buf[32] = 10
+	_, _, err := DeserializeToStream(buf, 0)
+	if err == nil {
+		t.Fatal("expected error for truncated name, got nil")
+	}
+}
+
+func TestDeserializeToStream_TruncatedOptions(t *testing.T) {
+	full := encodeStream(1, 100, 0, 0, 0, "s")
+	for cut := 1; cut <= 8; cut++ {
+		_, _, err := DeserializeToStream(full[:len(full)-cut], 0)
+		if err == nil {
+			t.Fatalf("expected error for options prefix cut by %d bytes, got nil", cut)
+		}
+	}
+}
+
+func TestDeserializeToStream_WithOptions(t *testing.T) {
+	options := iggcon.GetHeadersBytes([]iggcon.HeaderEntry{{
+		Key:   iggcon.HeaderKey{Kind: iggcon.String, Value: []byte("future_key")},
+		Value: iggcon.HeaderValue{Kind: iggcon.String, Value: []byte("value")},
+	}})
+	derived := iggcon.GetHeadersBytes([]iggcon.HeaderEntry{{
+		Key:   iggcon.HeaderKey{Kind: iggcon.String, Value: []byte("encryption_key_source")},
+		Value: iggcon.HeaderValue{Kind: iggcon.String, Value: []byte("server")},
+	}})
+	payload := encodeStreamWithOptions(7, 500, 0, 0, 0, "with-options", options, derived)
+
+	stream, readBytes, err := DeserializeToStream(payload, 0)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if readBytes != len(payload) {
+		t.Fatalf("readBytes = %d, want %d", readBytes, len(payload))
+	}
+	value, ok := stream.Options["future_key"]
+	if !ok {
+		t.Fatalf("Options = %v, want key %q", stream.Options, "future_key")
+	}
+	if value.Kind != iggcon.String || string(value.Value) != "value" {
+		t.Errorf("Options[future_key] = %+v, want String %q", value, "value")
+	}
+	if _, explicit := stream.Options["encryption_key_source"]; explicit {
+		t.Errorf("Options = %v, a derived key must stay out of the explicit map", stream.Options)
+	}
+	if source, ok := stream.EncryptionKeySource(); !ok || source != iggcon.StreamEncryptionSourceServer {
+		t.Errorf("EncryptionKeySource = %q, %t, want %q from the derived block", source, ok, iggcon.StreamEncryptionSourceServer)
+	}
+}
+
+func TestReadLengthPrefixed_RejectsALengthPastTheBuffer(t *testing.T) {
+	// 0xFFFFFFFF is the case a 64-bit-only reading of the guard misses: where
+	// int is 32 bits it converts to -1, and without the negative branch the
+	// remaining-bytes check passes and the slice panics.
+	lengths := []uint32{0x7FFFFFFF, 0x80000000, 0xFFFFFFFF}
+	for _, length := range lengths {
+		payload := binary.LittleEndian.AppendUint32(nil, length)
+		payload = append(payload, "value"...)
+
+		block, consumed, err := readLengthPrefixed(payload, 0, "field")
+		if err == nil {
+			t.Errorf("length 0x%X: expected an error, got block %v consuming %d bytes",
+				length, block, consumed)
+		}
+	}
+}
+
+func TestDeserializeToStream_RejectsAnOptionsLengthPastTheBuffer(t *testing.T) {
+	for _, prefix := range []string{"explicit", "derived"} {
+		payload := encodeStream(1, 100, 0, 0, 0, "s")
+		offset := len(payload) - 4
+		if prefix == "explicit" {
+			offset -= 4
+		}
+		binary.LittleEndian.PutUint32(payload[offset:], 0xFFFFFFFF)
+
+		if _, _, err := DeserializeToStream(payload, 0); err == nil {
+			t.Fatalf("expected an error for a %s options length of 0xFFFFFFFF, got nil", prefix)
+		}
+	}
+}
+
+func TestDeserializeStreams_Empty(t *testing.T) {
+	streams, err := DeserializeStreams([]byte{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(streams) != 0 {
+		t.Fatalf("expected 0 streams, got %d", len(streams))
+	}
+}
+
+func TestDeserializeStreams_MultipleStreams(t *testing.T) {
+	var payload []byte
+	payload = append(payload, encodeStream(1, 100, 2, 512, 50, "stream-one")...)
+	payload = append(payload, encodeStream(2, 200, 0, 0, 0, "s2")...)
+	payload = append(payload, encodeStream(3, 300, 1, 1024, 10, "third")...)
+
+	streams, err := DeserializeStreams(payload)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(streams) != 3 {
+		t.Fatalf("expected 3 streams, got %d", len(streams))
+	}
+
+	assertStream(t, "stream[0]", streams[0], 1, 100, 2, 512, 50, "stream-one")
+	assertStream(t, "stream[1]", streams[1], 2, 200, 0, 0, 0, "s2")
+	assertStream(t, "stream[2]", streams[2], 3, 300, 1, 1024, 10, "third")
+}
+
+func TestDeserializeStreams_CorruptedPayload(t *testing.T) {
+	good := encodeStream(1, 100, 0, 0, 0, "ok")
+	truncated := make([]byte, streamFixedSize-5)
+	payload := append(good, truncated...)
+
+	_, err := DeserializeStreams(payload)
+	if err == nil {
+		t.Fatal("expected error for corrupted payload, got nil")
+	}
+}
+
+// Regression test for issue #3130: payloads > 64KB produced corrupted
+// stream lists because no bounds checking was performed.
+func TestDeserializeStreams_LargePayloadOver64KB(t *testing.T) {
+	const targetSize = 70_000
+	var payload []byte
+	var id uint32
+
+	for len(payload) < targetSize {
+		id++
+		name := fmt.Sprintf("stream-with-a-longer-name-for-padding-%d", id)
+		payload = append(payload, encodeStream(id, uint64(id)*1000, id%10, uint64(id)*512, uint64(id)*5, name)...)
+	}
+
+	if len(payload) <= 1<<16 {
+		t.Fatalf("payload size %d is not > 64KB; increase stream count or name length", len(payload))
+	}
+
+	streams, err := DeserializeStreams(payload)
+	if err != nil {
+		t.Fatalf("unexpected error deserializing %d-byte payload: %v", len(payload), err)
+	}
+
+	if uint32(len(streams)) != id {
+		t.Fatalf("expected %d streams, got %d", id, len(streams))
+	}
+
+	for i, s := range streams {
+		expectedId := uint32(i + 1)
+		expectedName := fmt.Sprintf("stream-with-a-longer-name-for-padding-%d", expectedId)
+		assertStream(t, fmt.Sprintf("stream[%d]", i), s,
+			expectedId, uint64(expectedId)*1000, expectedId%10,
+			uint64(expectedId)*512, uint64(expectedId)*5, expectedName)
+	}
+}
+
+func TestDeserializeStreams_MaxLengthName(t *testing.T) {
+	name := make([]byte, 255)
+	for i := range name {
+		name[i] = 'a' + byte(i%26)
+	}
+	payload := encodeStream(1, 999, 3, 4096, 200, string(name))
+
+	streams, err := DeserializeStreams(payload)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(streams) != 1 {
+		t.Fatalf("expected 1 stream, got %d", len(streams))
+	}
+	if streams[0].Name != string(name) {
+		t.Errorf("Name length = %d, want 255", len(streams[0].Name))
+	}
+}
+
+func TestBoundedCapacity_CapsDeclaredCount(t *testing.T) {
+	tests := []struct {
+		name        string
+		declared    uint32
+		remaining   int
+		minItemSize int
+		want        int
+	}{
+		{"declared below what fits", 2, 10 * topicMinimumSize, topicMinimumSize, 2},
+		{"declared above what fits", 1 << 31, 3 * topicMinimumSize, topicMinimumSize, 3},
+		{"nothing left to read", 1 << 31, 0, topicMinimumSize, 0},
+		{"zero item size", 1 << 31, 1024, 0, 0},
+	}
+	for _, test := range tests {
+		got := boundedCapacity(test.declared, test.remaining, test.minItemSize)
+		if got != test.want {
+			t.Errorf("%s: boundedCapacity(%d, %d, %d) = %d, want %d",
+				test.name, test.declared, test.remaining, test.minItemSize, got, test.want)
+		}
+	}
+}
+
+func TestDeserializeStream_LyingTopicsCountDoesNotPreallocate(t *testing.T) {
+	// A u32 topics count with no topics behind it: the decode must fail on the
+	// missing element rather than reserve a slice for the declared count.
+	payload := encodeStream(1, 100, 1<<31, 0, 0, "s")
+
+	if _, err := DeserializeStream(payload); err == nil {
+		t.Fatal("expected error for topics count with no elements, got nil")
+	}
+}
+
+func TestDeserializeAccessTokens_ReadsExpiryAsMicroseconds(t *testing.T) {
+	const expiryMicros = 1_792_000_000_123_456
+	appendToken := func(payload []byte, name string, expiry uint64) []byte {
+		payload = append(payload, byte(len(name)))
+		payload = append(payload, name...)
+		return binary.LittleEndian.AppendUint64(payload, expiry)
+	}
+	payload := appendToken(appendToken(nil, "never", 0), "expiring", expiryMicros)
+
+	tokens, err := DeserializeAccessTokens(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tokens) != 2 {
+		t.Fatalf("got %d tokens, want 2: %+v", len(tokens), tokens)
+	}
+	if tokens[0].Name != "never" || tokens[0].Expiry != nil {
+		t.Errorf("token without expiry decoded as %s expiring at %v, want never with no expiry", tokens[0].Name, tokens[0].Expiry)
+	}
+	if tokens[1].Name != "expiring" || tokens[1].Expiry == nil || !tokens[1].Expiry.Equal(time.UnixMicro(expiryMicros)) {
+		t.Errorf("token with expiry decoded as %s expiring at %v, want expiring at %v", tokens[1].Name, tokens[1].Expiry, time.UnixMicro(expiryMicros))
+	}
+}
+
+func TestDeserializeAccessTokens_EmptyPayloadIsAnEmptyList(t *testing.T) {
+	tokens, err := DeserializeAccessTokens(nil)
+	if err != nil {
+		t.Fatalf("a user without tokens got error %v, want an empty list", err)
+	}
+	if len(tokens) != 0 {
+		t.Fatalf("got %+v, want no tokens", tokens)
+	}
+}

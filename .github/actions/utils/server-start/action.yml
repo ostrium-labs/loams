@@ -1,0 +1,177 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+name: server-start
+description: Start Iggy server and wait for readiness
+inputs:
+  bin:
+    description: "Path to server binary"
+    required: true
+  working-directory:
+    description: "Working directory for running the server"
+    required: false
+    default: "."
+  tcp_address:
+    description: "TCP address (host:port)"
+    required: false
+    default: "127.0.0.1:8090"
+  http_address:
+    description: "HTTP address (host:port)"
+    required: false
+    default: "127.0.0.1:3000"
+  wait-timeout-seconds:
+    description: "Max seconds to wait until the server is ready"
+    required: false
+    default: "45"
+  log-file:
+    description: "Where to write server logs"
+    required: false
+    default: ""
+  pid-file:
+    description: "Where to write the PID"
+    required: false
+    default: ""
+  fail-if-busy:
+    description: "Fail if port is already in use"
+    required: false
+    default: "true"
+  replica-id:
+    description: "--replica-id <u8> value (leave empty to omit)"
+    required: false
+    default: ""
+  encryption-enabled:
+    description: "Give streams created without their own key a generated key, which the SDK server-generated key tests need"
+    required: false
+    default: "false"
+  encryption-key:
+    description: "Server encryption key (base64 of 32 bytes). Empty, the shipped default, starts without a key, so streams stay plaintext and client stream keys are refused. Lanes that test stream keys pass the fixed key shared with the BDD server."
+    required: false
+    default: ""
+outputs:
+  pid:
+    description: "PID of the background server process"
+    value: ${{ steps.out.outputs.pid }}
+  pid_file:
+    description: "Path to PID file"
+    value: ${{ steps.out.outputs.pid_file }}
+  log_file:
+    description: "Path to log file"
+    value: ${{ steps.out.outputs.log_file }}
+  tcp_address:
+    description: "TCP address used"
+    value: ${{ inputs.tcp_address }}
+  http_address:
+    description: "HTTP address used"
+    value: ${{ inputs.http_address }}
+runs:
+  using: "composite"
+  steps:
+    - id: prep
+      shell: bash
+      run: |
+        set -euo pipefail
+        : "${RUNNER_TEMP:?}"
+        LOG_FILE="${{ inputs.log-file || '' }}"
+        PID_FILE="${{ inputs.pid-file || '' }}"
+        [ -n "$LOG_FILE" ] || LOG_FILE="$RUNNER_TEMP/iggy-server.log"
+        [ -n "$PID_FILE" ] || PID_FILE="$RUNNER_TEMP/iggy-server.pid"
+        echo "LOG_FILE=$LOG_FILE" >> "$GITHUB_ENV"
+        echo "PID_FILE=$PID_FILE" >> "$GITHUB_ENV"
+
+    - id: busy
+      shell: bash
+      run: |
+        set -euo pipefail
+        TCP_ADDRESS="${{ inputs.tcp_address }}"
+        HOST="${TCP_ADDRESS%:*}"
+        PORT="${TCP_ADDRESS##*:}"
+        # true if socket is already open
+        if command -v nc >/dev/null 2>&1; then
+          if nc -z "$HOST" "$PORT" 2>/dev/null; then busy=1; else busy=0; fi
+        else
+          if timeout 1 bash -lc ":</dev/tcp/$HOST/$PORT" 2>/dev/null; then busy=1; else busy=0; fi
+        fi
+        echo "BUSY=$busy" >> "$GITHUB_ENV"
+
+    - if: env.BUSY == '1' && inputs.fail-if-busy == 'true'
+      shell: bash
+      run: |
+        echo "Port ${{ inputs.tcp_address }} is already in use." >&2
+        exit 1
+
+    - name: Start server
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      run: |
+        set -euo pipefail
+        [[ -n "${{ inputs.bin }}" ]] || { echo "::error::Input required and not supplied: bin"; exit 1; }
+        [[ -x "${{ inputs.bin }}" ]] || { echo "::error::Binary not found or not executable: ${{ inputs.bin }}"; exit 1; }
+        export IGGY_TCP_ADDRESS="${{ inputs.tcp_address }}"
+        export IGGY_HTTP_ADDRESS="${{ inputs.http_address }}"
+        export IGGY_ROOT_USERNAME="iggy"
+        export IGGY_ROOT_PASSWORD="iggy"
+        if [[ -n "${{ inputs.encryption-key }}" ]]; then
+          export IGGY_ENCRYPTION_KEY="${{ inputs.encryption-key }}"
+        fi
+        if [[ "${{ inputs.encryption-enabled }}" == "true" ]]; then
+          [[ -n "${{ inputs.encryption-key }}" ]] || { echo "::error::encryption-enabled requires encryption-key"; exit 1; }
+          export IGGY_ENCRYPTION_ENABLED="true"
+        fi
+        CLI_ARGS=()
+        if [[ -n "${{ inputs.replica-id }}" ]]; then
+          CLI_ARGS+=(--replica-id "${{ inputs.replica-id }}")
+        fi
+        export LLVM_PROFILE_FILE="$RUNNER_TEMP/iggy-server-%h-%p-%m.profraw"
+        nohup "${{ inputs.bin }}" "${CLI_ARGS[@]}" >"$LOG_FILE" 2>&1 &
+        echo $! > "$PID_FILE"
+        echo "Started server PID $(cat "$PID_FILE") → logs: $LOG_FILE"
+        echo "Server configured with TCP=$IGGY_TCP_ADDRESS, HTTP=$IGGY_HTTP_ADDRESS, encryption=${IGGY_ENCRYPTION_ENABLED:-false}"
+
+    - name: Wait for readiness
+      shell: bash
+      run: |
+        set -euo pipefail
+        TCP_ADDRESS="${{ inputs.tcp_address }}"
+        HOST="${TCP_ADDRESS%:*}"
+        PORT="${TCP_ADDRESS##*:}"
+        DEADLINE=$(( $(date +%s) + ${{ inputs.wait-timeout-seconds }} ))
+        until (( $(date +%s) > DEADLINE )); do
+          if command -v nc >/dev/null 2>&1; then
+            nc -z "$HOST" "$PORT" 2>/dev/null && ready=1 || ready=0
+          else
+            timeout 1 bash -lc ":</dev/tcp/$HOST/$PORT" 2>/dev/null && ready=1 || ready=0
+          fi
+          if [[ "$ready" == "1" ]]; then
+            echo "Server is ready on $TCP_ADDRESS"
+            break
+          fi
+          sleep 1
+        done
+        if [[ "${ready:-0}" != "1" ]]; then
+          echo "Server did not become ready within ${{ inputs.wait-timeout-seconds }}s." >&2
+          echo "---- last 100 lines of log ----"
+          tail -n 100 "$LOG_FILE" || true
+          kill "$(cat "$PID_FILE")" 2>/dev/null || true
+          exit 1
+        fi
+
+    - id: out
+      shell: bash
+      run: |
+        echo "pid=$(cat "$PID_FILE")" >> "$GITHUB_OUTPUT"
+        echo "pid_file=$PID_FILE" >> "$GITHUB_OUTPUT"
+        echo "log_file=$LOG_FILE" >> "$GITHUB_OUTPUT"

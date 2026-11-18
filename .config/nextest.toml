@@ -1,0 +1,130 @@
+# Licensed to the Apache Software Foundation (ASF) under one
+# or more contributor license agreements.  See the NOTICE file
+# distributed with this work for additional information
+# regarding copyright ownership.  The ASF licenses this file
+# to you under the Apache License, Version 2.0 (the
+# "License"); you may not use this file except in compliance
+# with the License.  You may obtain a copy of the License at
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+
+# Floor for the flags CI and scripts/ci/storage-compat.sh pass: --no-tests
+# (0.9.75), --run-ignored only (0.9.76) and --ignore-default-filter (0.9.77).
+# nextest refuses to run below it; setup-rust installs a pinned version above this floor.
+nextest-version = { required = "0.9.77" }
+
+[[profile.default.overrides]]
+# This is a solution (or actually a workaround) for the problem that nextest does not support
+# #[serial] macro which shall enforce sequential execution of the test case.
+filter = 'package(integration) and test(cli::system::test_cli_session_scenario::should_be_successful)'
+threads-required = "num-cpus"
+
+# Elasticsearch tests share one reusable container (fixed name
+# `iggy-test-elasticsearch`, ReuseDirective::Always). Serializing the group
+# lets the first test create it and the rest attach by name, instead of racing
+# to create the same name concurrently (Docker 409 Conflict). Per-test
+# isolation comes from a unique index per fixture, not a fresh container.
+[test-groups.elasticsearch]
+max-threads = 1
+
+[[profile.default.overrides]]
+filter = 'package(integration) and test(/connectors::elasticsearch::/)'
+test-group = "elasticsearch"
+
+# Each test in these binaries spawns its own real iggy-server subprocess (isolated data dir, port
+# from PortGuard's own flock, so no two ever share a port). #[serial] on them is a dead letter
+# under nextest - nextest runs every test as its own process, and #[serial]'s mutex only excludes
+# within one process (nextest does not support #[serial] macro, same gap the workaround above
+# documents). Without this override, nextest's default scheduler runs as many of these processes
+# at once as it has threads.
+#
+# The harness (tests/common/iggy_server.rs) sets IGGY_SHARDING_PIN_CORES=false and
+# IGGY_SHARDING_CPU_ALLOCATION=0..4 on every spawned server, the same pairing core/integration's
+# harness (harness/handle/server.rs) uses, so a server no longer sizes its shard pool to the whole
+# box. core/integration runs a server per test under no cap on that strength. This cap is kept at
+# the width of one server's core allocation, so these tests bound their own shard-thread
+# footprint.
+[test-groups.kafka_bridge]
+max-threads = 4
+
+# Every gateway suite that spawns a server belongs here. A new one left out does not fail, it
+# just runs unbounded alongside these, which is the failure nobody notices until CI is slow.
+[[profile.default.overrides]]
+filter = '''
+    binary_id(iggy-gateway-kafka::bridge_iggy_integration_tests)
+    + binary_id(iggy-gateway-kafka::cluster_id_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::fetch_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::list_offsets_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::produce_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::producer_restart_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::configs_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::create_topics_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::delete_topics_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::delete_records_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::create_partitions_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::metadata_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::membership_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::authz_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::offsets_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::commit_metadata_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::phase1_e2e_tests)
+    + binary_id(iggy-gateway-kafka::transactions_real_bridge_tests)
+    + binary_id(iggy-gateway-kafka::transactions_v2_real_bridge_tests)
+'''
+test-group = "kafka_bridge"
+
+# The real-client suite spawns its own server too, so it needs serializing for the same reason, but
+# in its own group rather than queued behind the bridge tests: sharing one group would put eight
+# container-driven tests behind twenty-one unrelated ones, serially, for no isolation gained. Both
+# groups cap their servers' shard pools themselves, so running the two alongside each other is
+# bounded.
+[test-groups.kafka_client_e2e]
+max-threads = 1
+
+[[profile.default.overrides]]
+filter = 'binary_id(iggy-gateway-kafka::kafka_client_e2e_tests) + binary_id(iggy-gateway-kafka::transactions_java_client_tests) + binary_id(iggy-gateway-kafka::oracle_wire_diff_tests) + binary_id(iggy-gateway-kafka::oracle_auth_diff_tests) + binary_id(iggy-gateway-kafka::sasl_clients_e2e_tests) + binary_id(iggy-gateway-kafka::multi_gateway_oracle_tests)'
+test-group = "kafka_client_e2e"
+
+# The client compatibility matrix (KW-2) runs real clients in containers against the gateway and
+# an Apache Kafka container. One test at a time, alongside the other container suites rather than
+# queued behind them; its nightly clients (Flink, Connect, RisingWave) take minutes each.
+[test-groups.kafka_client_matrix]
+max-threads = 1
+
+[[profile.default.overrides]]
+filter = 'binary_id(iggy-gateway-kafka::client_matrix_tests)'
+test-group = "kafka_client_matrix"
+slow-timeout = { period = "60s", terminate-after = 15 }
+
+# The failover scenario starts three gateways and a three-broker Kafka, and waits out a
+# coordinator move on each.
+# Every scenario against the gateway and each oracle in one test; the KW-T scenarios wait for
+# markers and coordinators.
+[[profile.default.overrides]]
+filter = 'binary_id(iggy-gateway-kafka::oracle_wire_diff_tests)'
+slow-timeout = { period = "60s", terminate-after = 10 }
+
+[[profile.default.overrides]]
+filter = 'binary_id(iggy-gateway-kafka::multi_gateway_oracle_tests)'
+slow-timeout = { period = "60s", terminate-after = 10 }
+
+# The chaos monkey runs a five-node cluster for minutes (IGGY_TEST_CHAOS_DURATION_SECS, 120 by
+# default), then drains and verifies. It needs the whole box, so its kill and restart timing is
+# not distorted by other tests, and a timeout above the default 300 s. The cap is one hour.
+[[profile.default.overrides]]
+filter = 'package(integration) and test(/chaos_monkey/)'
+threads-required = "num-cpus"
+slow-timeout = { period = "60s", terminate-after = 60 }
+
+[profile.default]
+slow-timeout = { period = "60s", terminate-after = 5 }
+
+[profile.ci]
+retries = 3

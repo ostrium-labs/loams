@@ -1,0 +1,622 @@
+# Kafka gateway scope — [apache/iggy#3421](https://github.com/apache/iggy/issues/3421)
+
+## Issue #3421 — in scope (this iteration)
+
+A TCP listener on the Kafka wire port. It decodes requests, validates scoped API keys, versions and wire formats, and answers them. With a bridge, Produce, Fetch, ListOffsets, Metadata, CreateTopics, DeleteTopics, CreatePartitions, DescribeConfigs, AlterConfigs, IncrementalAlterConfigs and DescribeLogDirs use Iggy.
+
+**Stub semantics (important):** without a bridge, every API answers with a stub. Produce discards
+the payload and answers with retriable `NOT_LEADER_OR_FOLLOWER` (6). Fetch and ListOffsets answer 6
+too. CreateTopics, DeleteTopics, CreatePartitions, DescribeConfigs, AlterConfigs,
+IncrementalAlterConfigs and DescribeLogDirs answer `NOT_CONTROLLER` (41) or an empty stub, so
+clients do not believe a topic was
+created, deleted or grown, or that configs were read or changed.
+OffsetCommit and OffsetFetch answer retriable `COORDINATOR_LOAD_IN_PROGRESS`
+(14). Do not read `ec=0` from a stub as durable storage. Produce is the one API that stores records
+once you configure a bridge ([#3535](https://github.com/apache/iggy/issues/3535)).
+
+| Deliverable | Status | Location |
+| ------------- | -------- | ---------- |
+| TCP listener on `127.0.0.1:9093` (configurable), one listener per security protocol with TLS on the `SSL` ones | Done | `src/server.rs`, `src/listener.rs`, `src/tls/`, `src/main.rs` |
+| Length-prefixed frame read/write with `max_frame_size` cap | Done | `src/server.rs` |
+| Request header v1/v2 auto-detection | Done | `src/protocol/header.rs` (delegates to `kafka_protocol::messages::ApiKey`) |
+| Version negotiation firewall (`SUPPORTED_RANGES`) | Done | `src/protocol/api.rs` |
+| Request decode + stub encode for 7 API keys | Done | `src/protocol/api.rs`, `src/protocol/handlers/` (via the `kafka_protocol` crate) |
+| Produce hot path: RecordBatch as opaque `Bytes` | Done | `src/protocol/responses.rs` |
+| Pre-decode bounds guard against unbounded allocation | Done | `src/protocol/bounds_guard.rs` |
+| Graceful errors (corrupt decode, invalid header) | Done | `src/protocol/api.rs`, `src/server.rs` |
+| Regression test suite | Done | `tests/` — see [`TEST_SUITE.md`](TEST_SUITE.md) |
+| Manual testing procedure | Done | [`MANUAL_TESTING.md`](MANUAL_TESTING.md) |
+| Wire fixture tool for manual/integration testing | Done | `tools/kafka-tool/` |
+
+Source of truth for supported ranges: `SUPPORTED_RANGES` in [`src/protocol/api.rs`](../src/protocol/api.rs).
+
+### Governance model
+
+Expand `SUPPORTED_RANGES` only after a key/version pair is manually tested. ApiVersions advertises exactly what the firewall allows.
+
+**Every unsupported-version case closes the connection, for every listed key** - not just above
+the encoder max. `kafka_protocol`'s schema floor for each supported message happens to equal
+`SUPPORTED_RANGES`' own min today (Produce 3, Fetch 4, ListOffsets 1, Metadata 0, ApiVersions 0,
+CreateTopics 2, InitProducerId 0, OffsetCommit 2, OffsetFetch 1, DescribeConfigs 1, AlterConfigs 0, CreatePartitions 0, IncrementalAlterConfigs 0, DescribeCluster 0, and 0 for the five group coordination keys, DescribeGroups and ListGroups), so there is no version below an API's
+min that the crate can actually encode a response for either - `unsupported_version_response`
+still tries, but the encode attempt fails and the connection closes rather than sending a
+malformed body.
+**ApiVersions is the sole exception** (KIP-511): out of range still answers with a v0 error body,
+because a client probing an unknown server must be able to parse the discovery response before
+it knows the server supports flexible encoding.
+
+---
+
+## Supported API keys and versions
+
+| API key | Name | Min version | Max version | Valid versions | Behavior |
+| --------- | ------ | ------------- | ------------- | ---------------- | ---------- |
+| 18 | ApiVersions | 0 | 4 | 0, 1, 2, 3, 4 | Advertise supported ranges; flexible encoding at v3+ |
+| 3 | Metadata | 0 | 13 | 0 … 13 | Decode topic list count; stub broker host from the listener's advertised address or its bound IP; the [cluster id](#cluster-id) from v2; flexible encoding at v9+; each topic's [topic id](#topic-ids) from v10, and topics named by id from v12 (an unknown id answers `UNKNOWN_TOPIC_ID` (100) with a null name). With `IGGY_KAFKA_AUTO_CREATE_TOPICS_ENABLED=true`, a named missing topic is created as in Kafka (README "Auto topic creation") |
+| 0 | Produce | 3 | 13 | 3 … 13 | With a bridge: one `send_messages` per partition. From v13 topics are named by [topic id](#topic-ids); an unknown id answers `UNKNOWN_TOPIC_ID` (100). Without one: stub returns `NOT_LEADER_OR_FOLLOWER` (6) |
+| 1 | Fetch | 4 | 18 | 4 … 18 | With a bridge: shared topic probes, paged `poll_messages` per partition with records, wait up to `max_wait_ms` (max 18 s); `OFFSET_OUT_OF_RANGE` (1) below the log start offset. From v13 topics are named by [topic id](#topic-ids); an unknown id answers `UNKNOWN_TOPIC_ID` (100) on each partition. Without one: stub returns `NOT_LEADER_OR_FOLLOWER` (6) |
+| 2 | ListOffsets | 1 | 10 | 1 … 10 | With a bridge: LATEST, EARLIEST (the log start offset), a timestamp (searched on the record timestamp), from v7 `MAX_TIMESTAMP` (see `BRIDGE_MAPPING.md`), from v8 `EARLIEST_LOCAL` (-4, the same as EARLIEST: Iggy has no tiered storage) and from v9 `LATEST_TIERED` (-5, offset -1, as a Kafka broker without tiered storage answers). v11 waits for `kafka-protocol` to ship its schema. Without one: stub response |
+| 19 | CreateTopics | 2 | 7 | 2 … 7 | With a bridge: creates the Iggy topic with every Kafka topic configuration ([`CONFIGS.md`](CONFIGS.md)); any replication factor of 1 or more is accepted and reported as 1. Without one: stub returns `NOT_CONTROLLER` (41). `-1` partitions/RF = broker default at every version; v7 answers each created topic's [topic id](#topic-ids) |
+| 20 | DeleteTopics | 1 | 6 | 1 … 6 | With a bridge: deletes the Iggy topic, never the backing stream (see `BRIDGE_MAPPING.md`). Without one: stub returns `NOT_CONTROLLER` (41). v6 names each topic by name or by [topic id](#topic-ids); both at once answer `INVALID_REQUEST` (42), an unknown id `UNKNOWN_TOPIC_ID` (100) |
+| 21 | DeleteRecords | 0 | 2 | 0, 1, 2 | With a bridge: raises each partition's watermark, and answers the new log start offset (see "DeleteRecords and the log start offset" below). Without one: `NOT_LEADER_OR_FOLLOWER` (6). Flexible encoding at v2 |
+| 37 | CreatePartitions | 0 | 3 | 0, 1, 2, 3 | With a bridge: adds partitions to the Iggy topic through `create_partitions`; a count at or below the current one answers `INVALID_PARTITIONS` (37). Without one: stub returns `NOT_CONTROLLER` (41). Flexible encoding at v2+ |
+| 8 | OffsetCommit | 2 | 9 | 2 … 9 | With a bridge: stores each offset as an Iggy external group offset, and a negative offset deletes it ([`OFFSET_STORAGE.md`](OFFSET_STORAGE.md)). Without one: `COORDINATOR_LOAD_IN_PROGRESS` (14). Flexible encoding at v8+ |
+| 9 | OffsetFetch | 1 | 9 | 1 … 9 | With a bridge: reads each offset, -1 when none is stored, and a null topic list reads every topic that holds the group. Without one: 14. Flexible encoding at v6+ |
+| 10 | FindCoordinator | 0 | 4 | 0, 1, 2, 3, 4 | Answers the gateway that coordinates each group key: this one when it runs alone, else the owner among the gateways sharing its bootstrap list ([`CONSUMER_GROUPS.md`](CONSUMER_GROUPS.md#several-gateways-behind-one-bootstrap-list)); `TRANSACTIONAL_ID_AUTHORIZATION_FAILED` (53) for the transaction key type, `INVALID_REQUEST` (42) for share; flexible encoding at v3+ |
+| 11 | JoinGroup | 0 | 9 | 0 … 9 | Real membership; parks on the group's join barrier; flexible encoding at v6+ |
+| 12 | Heartbeat | 0 | 4 | 0, 1, 2, 3, 4 | Refreshes a session; `REBALANCE_IN_PROGRESS` (27) drives a rejoin; flexible encoding at v4+ |
+| 13 | LeaveGroup | 0 | 5 | 0, 1, 2, 3, 4, 5 | Removes members, per-member errors from v3; flexible encoding at v4+ |
+| 14 | SyncGroup | 0 | 5 | 0, 1, 2, 3, 4, 5 | Relays the leader's assignment blobs; flexible encoding at v4+ |
+| 15 | DescribeGroups | 0 | 6 | 0, 1, 2, 3, 4, 5, 6 | Members, assignment and state of groups on this coordinator. A group that is not there but holds offsets in Iggy is `Empty`. Any other missing group is `Dead`, and v6 also returns `GROUP_ID_NOT_FOUND` (69). Flexible encoding at v5+ |
+| 16 | ListGroups | 0 | 5 | 0, 1, 2, 3, 4, 5 | Groups on this coordinator, plus the groups that hold offsets in Iggy as `Empty` (see [`CONSUMER_GROUPS.md`](CONSUMER_GROUPS.md)). v4+ state filter and v5 type filter. Flexible encoding at v3+ |
+| 22 | InitProducerId | 0 | 5 | 0, 1, 2, 3, 4, 5 | Allocate a producer id (epoch 0); a `transactional_id` gets `UNSUPPORTED_VERSION` (35); flexible encoding at v2+ |
+| 32 | DescribeConfigs | 1 | 4 | 1, 2, 3, 4 | Topic resources: all 33 Kafka 4.x topic configurations, four honoured through Iggy topic options and the rest stored and echoed. Broker `1`: a fixed set. Flexible encoding at v4. See [`CONFIGS.md`](CONFIGS.md) |
+| 33 | AlterConfigs | 0 | 2 | 0, 1, 2 | Replaces the topic's configuration set, as Kafka does. Flexible encoding at v2. See [`CONFIGS.md`](CONFIGS.md) |
+| 35 | DescribeLogDirs | 1 | 4 | 1, 2, 3, 4 | One synthetic log directory, `/iggy`, with the size Iggy reports for each requested partition (`offset_lag` 0, `is_future_key` false); v4 adds `total_bytes`/`usable_bytes` from the same figures. With a bridge: the requested topics, or every Kafka-mapped topic when `topics` is null. Without one: one empty directory. Cluster DESCRIBE is required when the listener names a principal. Flexible encoding at v2+. See ["DescribeLogDirs"](#describe-log-dirs-4524) |
+| 42 | DeleteGroups | 0 | 2 | 0, 1, 2 | With a bridge: deletes a group without members, with its offsets in Iggy. While it has members: `NON_EMPTY_GROUP` (68). When it does not exist: `GROUP_ID_NOT_FOUND` (69). Flexible encoding at v2. v3 adds an error message that `kafka-protocol` cannot encode yet |
+| 44 | IncrementalAlterConfigs | 0 | 1 | 0, 1 | One operation per entry on the topic's configuration set; `APPEND` and `SUBTRACT` on list keys. Flexible encoding at v1. See [`CONFIGS.md`](CONFIGS.md) |
+| 47 | OffsetDelete | 0 | 0 | 0 | With a bridge: deletes offsets of a group. `GROUP_SUBSCRIBED_TO_TOPIC` (86) for a topic that a member subscribes to. See [`CONSUMER_GROUPS.md`](CONSUMER_GROUPS.md). v1 is not in a Kafka release |
+| 60 | DescribeCluster | 0 | 2 | 0, 1, 2 | The [cluster id](#cluster-id) and the broker Metadata advertises on the same listener. The controller endpoint type gets `MISMATCHED_ENDPOINT_TYPE` (114) and an unknown one `UNSUPPORTED_ENDPOINT_TYPE` (115). `cluster_authorized_operations` stays unset, so a Java client reads it as null. Flexible encoding at every version |
+
+A request is accepted when `min_version ≤ api_version ≤ max_version` for that API key. Any other version for a listed key closes the connection (ApiVersions excepted - see Governance model above).
+
+Any unlisted API key also closes the connection. The gateway declines to define a response for a key it does not advertise, and a conforming client never sends one: it reads ApiVersions first and the key's absence is what stops the request. (`kafka-protocol`'s `broker` feature does ship response schemas for keys this gateway leaves unlisted, so the reason is a deliberate refusal, not an encoding limit.)
+
+### Valid versions reference (by API key)
+
+Use this table when configuring clients or generating wire fixtures with `kafka-message-gen`.
+
+| API key | Name | Valid versions (inclusive range) | Flexible wire encoding from |
+| --------- | ------ | ---------------------------------- | ---------------------------- |
+| 0 | Produce | 3–13 | v9 |
+| 1 | Fetch | 4–18 | v12 |
+| 2 | ListOffsets | 1–10 | v6 |
+| 3 | Metadata | 0–13 | v9 |
+| 8 | OffsetCommit | 2–9 | v8 |
+| 9 | OffsetFetch | 1–9 | v6 |
+| 10 | FindCoordinator | 0–4 | v3 |
+| 11 | JoinGroup | 0–9 | v6 |
+| 12 | Heartbeat | 0–4 | v4 |
+| 13 | LeaveGroup | 0–5 | v4 |
+| 14 | SyncGroup | 0–5 | v4 |
+| 15 | DescribeGroups | 0–6 | v5 |
+| 16 | ListGroups | 0–5 | v3 |
+| 18 | ApiVersions | 0–4 | v3 |
+| 19 | CreateTopics | 2–7 | v5 |
+| 20 | DeleteTopics | 1–6 | v4 |
+| 22 | InitProducerId | 0–5 | v2 |
+| 32 | DescribeConfigs | 1–4 | v4 |
+| 33 | AlterConfigs | 0–2 | v2 |
+| 35 | DescribeLogDirs | 1–4 | v2 |
+| 37 | CreatePartitions | 0–3 | v2 |
+| 42 | DeleteGroups | 0–2 | v2 |
+| 44 | IncrementalAlterConfigs | 0–1 | v1 |
+| 47 | OffsetDelete | 0 | never |
+| 60 | DescribeCluster | 0–2 | v0 |
+
+### Topic ids
+
+Kafka names topics by a 128-bit id (KIP-516) from Metadata v10, Fetch v13, Produce v13,
+`CreateTopics` v7 and `DeleteTopics` v6, and in KIP-848 assignments. Iggy has no such id, so the
+gateway derives one (`src/topic_id.rs`): a keyed BLAKE3 hash of the Iggy stream name, the topic's
+numeric id and its creation time, shaped as an RFC 9562 version 8 UUID. All three inputs are
+replicated Iggy state, so every gateway in front of one Iggy cluster reports the same id, a
+restart changes nothing, nothing is written, and a topic deleted and created again gets a new id,
+as in Kafka. A request that names a topic by an id the gateway has not reported yet makes it list
+the topics once; an id still unknown after that answers `UNKNOWN_TOPIC_ID` (100).
+
+### Cluster id
+
+Metadata v2+ and DescribeCluster report one id, so `kafka-cluster.sh cluster-id`, Connect and
+Confluent REST Proxy see a cluster instead of a null one. It is a Kafka-shaped id: 16 random
+bytes in unpadded URL-safe base64, 22 characters. Like Kafka's `Uuid.randomUuid`, the gateway
+never mints one that contains `-`, but it reads a stored one that does. A stored id must be
+exactly that form: padding, other lengths, a spelling with non-zero trailing bits and Kafka's
+two reserved ids (all zeros, and `AAAAAAAAAAAAAAAAAAAAAQ`) are refused.
+
+With a bridge, the id lives in Iggy and never changes. It is the first message of topic
+`cluster_id` in stream `<default stream>.meta` (`kafka.meta` by default), a one-partition topic
+with durability `persisted`, no expiry and no size cap. The default `replicated` durability acks
+before the write reaches stable storage, and a single-node Iggy that crashes then drops the id.
+At startup the gateway reads the earliest message. If the partition is empty it writes a new id
+and reads again, so gateways that start at once all report whichever message landed first. A
+stored message that is not an id stops the gateway at startup instead of being reported.
+Deleting the stream or the topic makes the next start a new cluster. To keep the id of an
+existing Kafka cluster, send it as the first message of that topic before the first start.
+
+The gateway warns at startup when the topic is not `persisted`, has an expiry, a size cap or
+other than one partition, or no longer starts at offset 0, and keeps running. Expiry and size cap
+can be fixed in place with an `UpdateTopic`. Durability and partitions need the topic recreated
+and the id sent back as its first message, with every gateway stopped first: one that starts
+while the topic is empty stores a new id. The check needs `read_topics` on the stream, and is
+skipped with an info log without it. A topic mapping override into
+`<default stream>.meta` is refused, and so is a default stream whose `.meta` name is longer than
+Iggy's 255-byte limit.
+
+On the start that stores the id, the bridge's Iggy user needs `manage_streams` if
+`<default stream>.meta` is missing, `manage_topics` on it if the topic is missing, then
+`send_messages` and `poll_messages` on it. Every later start only polls. A user scoped to the
+default stream fails at startup with an error that names the stream and the permission. Instead
+of widening it, an operator can create the stream and the topic (one partition, durability
+`persisted`) and grant the user `poll_messages` and `send_messages` on the stream: the bridge
+creates only what it finds missing.
+
+Without a bridge, nothing is stored: the id is random and lasts as long as the process.
+
+---
+
+## Unsupported API keys (foundation)
+
+All API keys not listed above close the connection (see Governance model above) - none receives an `UNSUPPORTED_VERSION` response. Examples not in this foundation scope:
+
+| API key | Name | Notes |
+| --------- | ------ | ------- |
+| 17 | SaslHandshake | Implemented on `SASL_PLAINTEXT` and `SASL_SSL` listeners, advertised only there ([`AUTHENTICATION.md`](AUTHENTICATION.md)) |
+| 29 | DescribeAcls | Implemented on listeners that name a principal: the SASL ones, and `SSL` with client certificates; advertised only there ([`ACL_MAPPING.md`](ACL_MAPPING.md)) |
+| 36 | SaslAuthenticate | Implemented on `SASL_PLAINTEXT` and `SASL_SSL` listeners, advertised only there ([`AUTHENTICATION.md`](AUTHENTICATION.md)) |
+| 50, 51 | DescribeUserScramCredentials, AlterUserScramCredentials | Implemented (v0) where SCRAM is enabled, the bridge keeps the credentials and the listener names a principal; advertised only there ([`AUTHENTICATION.md`](AUTHENTICATION.md#scram)) |
+| 48 | DescribeClientQuotas | v0-1, with keys 50 and 51 and only where they are: always answers that no entity has a quota (the gateway enforces none), so `kafka-configs --describe --entity-type users` works ([`AUTHENTICATION.md`](AUTHENTICATION.md#administration)) |
+| 24, 25, 26, 28 | AddPartitionsToTxn, AddOffsetsToTxn, EndTxn, TxnOffsetCommit | Transactions - not supported, see below |
+| 23, 27, 30, 31, 34, 38 to 41, 43, 45, 46, 49, 52 to 59, 61+ | `OffsetForLeaderEpoch`, `WriteTxnMarkers`, `CreateAcls`/`DeleteAcls`, etc. | Later issues |
+| 68 | ConsumerGroupHeartbeat | KIP-848 protocol, opt-in via `group.protocol=consumer`; the 4.0 default is still `classic` |
+
+Full reference for future phases: [`kafka_api_keys_reference.md`](kafka_api_keys_reference.md).
+
+### DescribeLogDirs (#4524)
+
+`DescribeLogDirs` (35) v1-4 answers from Iggy's own figures. Iggy has no segment files under a
+filesystem path, so the gateway reports one synthetic log directory, `/iggy`:
+
+- One result per requested topic (every Kafka-mapped topic when `topics` is null), each partition's
+  `partition_size` from the size Iggy reports, `offset_lag` 0 and `is_future_key` false. A topic
+  that does not exist is omitted, as Kafka does; an Iggy failure on one topic is that topic's
+  error and the others are still described.
+- v4's `total_bytes` and `usable_bytes` are the same figure, the topic's reported size, since Iggy
+  exposes no volume capacity for the synthetic directory. kminion and similar exporters only sum
+  partition sizes per directory, which this satisfies.
+- The response is truncated to `max_frame_size` rather than closing the connection, as Metadata
+  does. v1-2 have no top-level error field, so an error is carried on the directory result.
+- Cluster DESCRIBE is required when the listener names a principal, the same grant
+  `DescribeConfigs` checks for its broker resource.
+
+A read-only `__consumer_offsets` in Kafka's internal record format is not served; the plan defers
+it until a Burrow user asks (#4524).
+
+### Transactions
+
+> **Ostrium fork (KW-T):** with `IGGY_KAFKA_TRANSACTIONS_ENABLED=true` the gateway serves
+> transactions instead: `FindCoordinator` for a transactional id, `InitProducerId` with one,
+> `AddPartitionsToTxn` (24), `AddOffsetsToTxn` (25), `EndTxn` (26) and `TxnOffsetCommit` (28) are
+> advertised and answered, transactional Produce is written with its markers, Fetch serves control
+> batches, and `read_committed` Fetch and `ListOffsets` stop at the last stable offset.
+> `IGGY_KAFKA_TRANSACTION_VERSION=2` adds transaction version 2 (KIP-890 part 2): `EndTxn` to v5,
+> `TxnOffsetCommit` to v5 and the finalized feature. [`TRANSACTIONS.md`](TRANSACTIONS.md) has what
+> is built. What follows is the behaviour with the switch off, the default.
+
+Transactions are not supported and are not planned. There is no last stable offset, no abort
+marker, and nothing that could make `read_committed` mean anything, so accepting a transactional
+write would deliver an aborted transaction's records to every consumer.
+
+Three things enforce that, in the order a client meets them:
+
+1. **AddPartitionsToTxn (24), AddOffsetsToTxn (25), EndTxn (26) and TxnOffsetCommit (28) stay out
+   of `SUPPORTED_RANGES`**, so ApiVersions never advertises them and a conforming client never
+   sends one. This is the primary gate: the Java client's `NodeApiVersions.latestUsableVersion`
+   throws and `NetworkClient.doSend` keeps the request off the wire; librdkafka's four request
+   builders return `__UNSUPPORTED_FEATURE`, which is fatal there.
+2. **InitProducerId (22) with a `transactional_id`** answers `UNSUPPORTED_VERSION` (35), so a
+   producer that got past step 1 fails before it can open a transaction. Terminal on the Java
+   client, whose `InitProducerIdHandler` treats any unrecognised code as fatal. Not terminal on
+   librdkafka, which retries 35 here indefinitely; librdkafka is stopped by step 1 instead, and
+   [`IDEMPOTENCE.md`](IDEMPOTENCE.md) records why that matters when FindCoordinator is advertised.
+3. **Produce with a non-empty `transactional_id`** answers `UNSUPPORTED_VERSION` (35) per
+   partition, so a raw client that skipped both earlier gates still cannot write transactional
+   records. Under `acks=0` there is no response to carry 35, so the connection is closed
+   instead, the same way a Kafka broker answers an `acks=0` produce error.
+
+An idempotent (non-transactional) producer is unaffected: it gets a producer id and works
+untouched, at at-least-once delivery. See [`IDEMPOTENCE.md`](IDEMPOTENCE.md).
+
+### DeleteRecords and the log start offset ([#4525](https://github.com/apache/iggy/issues/4525))
+
+DeleteRecords (21) v0-2 asks a broker to drop everything below an offset and to answer with the
+partition's new low watermark. Iggy deletes whole segments only (`SegmentClient::delete_segments`)
+and exposes no low watermark at offset precision, so the gateway keeps one per partition:
+
+- **Where.** An offset of the Iggy consumer group `kafka.logstart` on the topic, in the external
+  group kind that Kafka group offsets use ([`OFFSET_STORAGE.md`](OFFSET_STORAGE.md)). Iggy
+  replicates it, does not range-check it, does not hold retention back for it, and deletes it with
+  the topic. The prefix is not `kafka.cg.`, so no Kafka group lists it. An Iggy client sees it
+  among the groups of the topic.
+- **DeleteRecords.** `-1` deletes up to the high watermark. An offset past the high watermark, or
+  any other negative offset, answers `OFFSET_OUT_OF_RANGE` (1). An offset below the start offset
+  leaves it. The answer is the new start offset. The principal needs `manage_topics`, as for
+  DeleteTopics. Writes on one gateway run one at a time and never lower the watermark.
+- **Log start offset.** The watermark, or the first offset retention kept if that is higher.
+  `ListOffsets` EARLIEST reads the first record Iggy keeps and answers the higher of the two.
+  Fetch reports it in `log_start_offset`, from the probe's message count, and `-1` where the
+  count cannot tell (a count of 0 below a high watermark, or a load).
+- **Reads below it.** Fetch answers `OFFSET_OUT_OF_RANGE` (1) below the watermark, and below the
+  first record retention kept, as a Kafka broker does below its log start offset. Lookups by time
+  start at the watermark.
+- **Disk.** Iggy keeps the records below the watermark until retention removes their segment.
+  Kafka frees only whole segments below its log start offset too, but on its own schedule, so a
+  Kafka Streams repartition topic created with `retention.ms=-1` shrinks for every reader here
+  and not on disk. Freeing the segments wholly below the watermark needs an Iggy change that can
+  delete to an offset (the server's `TruncatePartition` watermark is offset-precise already; its
+  client command takes a segment count).
+- **Other gateways.** Each probe reads the watermarks again when its copy is over 5 s old, one
+  call per topic when the topic has none. So a DeleteRecords through one gateway shows on another
+  within 5 s, and on the same gateway at once.
+
+---
+
+## Architecture (three layers)
+
+| Layer | #3421 | Description |
+| ------- | ------- | ------------- |
+| **1 — Wire framing** | In scope | `server.rs` — custom, zero-copy frame I/O; `header.rs` delegates version selection to `kafka_protocol::messages::ApiKey` |
+| **2 — Request/response codecs** | Partial | Decode/encode via the `kafka_protocol` crate (broker feature only) for 24 keys; `bounds_guard.rs` pre-validates against unbounded allocation before handing a frame to the crate; stub responses except InitProducerId and the consumer-group keys, and Produce, Fetch, ListOffsets, Metadata, CreateTopics, DeleteTopics, CreatePartitions, DescribeConfigs, AlterConfigs and IncrementalAlterConfigs with a bridge |
+| **3 — Iggy bridge** | Produce, Fetch, ListOffsets, Metadata, CreateTopics, DeleteTopics, CreatePartitions, DescribeConfigs, AlterConfigs and IncrementalAlterConfigs wired | `bridge/` module (connection, topic mapping, provisioning, high watermark, `topic_target` + `send_records`, `probe` + `poll`). Produce ([#3535](https://github.com/apache/iggy/issues/3535)), Fetch ([#3536](https://github.com/apache/iggy/issues/3536)), ListOffsets ([#3537](https://github.com/apache/iggy/issues/3537)), Metadata ([#3534](https://github.com/apache/iggy/issues/3534)), CreateTopics ([#3538](https://github.com/apache/iggy/issues/3538)), DeleteTopics ([#3546](https://github.com/apache/iggy/issues/3546)), CreatePartitions ([#4520](https://github.com/apache/iggy/issues/4520)), DescribeConfigs and AlterConfigs call it |
+
+---
+
+## TODO — post-#3421 (architecture review backlog)
+
+Items from the [hybrid architecture review](https://github.com/apache/iggy/discussions/3252) and maintainer feedback. **Not part of #3421.**
+
+### Phase 2 — Iggy bridge
+
+[#3533](https://github.com/apache/iggy/issues/3533) landed the bridge module itself; the items
+below it are still open for the issues that build on top of it.
+
+- [x] Add `bridge/` module (`iggy_bridge`) - connection lifecycle, topic mapping, provisioning,
+      high watermark, error mapping. See [README.md](../README.md#iggy-bridge-3533).
+- [x] Produce → `send_messages` ([#3535](https://github.com/apache/iggy/issues/3535)) - one call
+      per partition, base offset from the send confirmation, one error code per partition. See
+      [README.md](../README.md#produce-3535).
+- [x] Produce: `IggyClient` pool, one client per producer, so a producer's batches land in order.
+      See [README.md](../README.md#concurrency-ceiling) and [IDEMPOTENCE.md](IDEMPOTENCE.md).
+- [ ] Produce: write keyed records' header TLVs into one buffer (`records::to_iggy`). Benchmark
+      first. Keep Iggy's TLV layout and the 100 KB header check.
+- [ ] Produce: skip the second batch CRC pass (`records::preflight`) only if profiling shows it
+      matters. A corrupt header must still answer 87.
+- [ ] Produce stub, `acks=0`: close the connection when the request names a partition, as Kafka
+      does. v0-2 needs the counts read from the raw body.
+- [ ] Fetch → `poll_messages` ([#3536](https://github.com/apache/iggy/issues/3536)).
+- [x] Idempotent `ensure_stream_and_topic()` (create-if-not-exists) - `src/bridge/iggy_bridge.rs`,
+      exercised end-to-end in `tests/bridge_iggy_integration_tests.rs`.
+- [x] Real CreateTopics ([#3538](https://github.com/apache/iggy/issues/3538)): with
+      `IGGY_KAFKA_BRIDGE_ENABLED=true`, creates the Iggy stream/topic through
+      `IggyBridge::create_kafka_topic` - an atomic create-or-report-exists call, not a separate
+      existence read followed by an idempotent create (that sequence has a TOCTOU window: two
+      concurrent requests for the same new name could both observe "doesn't exist yet" and both
+      receive `NONE`, when Kafka guarantees exactly one caller does).
+      `src/protocol/handlers/create_topics.rs`, `tests/create_topics_real_bridge_tests.rs`. With
+      the bridge off, the stub from #3421 answers `NOT_CONTROLLER` (41) as before.
+  - Every occurrence of a duplicate topic name within one request is rejected with
+    `INVALID_REQUEST` (42) and nothing is created for it, matching real Kafka
+    (`ControllerApis.createTopics`) rather than creating the first occurrence and reporting the
+    rest as already existing.
+  - A manual partition `assignments` list combined with an explicit `num_partitions`/
+    `replication_factor` is rejected with `INVALID_REQUEST` (42) even when the count agrees with
+    `assignments.len()` - real Kafka's own `ReplicationControlManager` treats the two as mutually
+    exclusive inputs, not independently-checked values that happen to agree.
+  - A manual assignment's own partition indices are checked too, not just its length:
+    `ERROR_INVALID_REPLICA_ASSIGNMENT` (39) for a duplicate index or one that isn't exactly
+    `0..assignments.len()` - `{5: [...], 7: [...]}` has the right length for a 2-partition topic
+    but names neither partition `0` nor `1`, matching real Kafka's own
+    `ReplicationControlManager.createTopic` key-set validation.
+  - `IggyError::RequestAlreadyApplied` (the SDK's reconnect path replayed a write that already
+    committed) maps to `NONE`, not the `UNKNOWN_SERVER_ERROR` catch-all - the operation did
+    succeed, and a Java client treats `UNKNOWN_SERVER_ERROR` as non-retriable. Special-cased
+    locally in `create_topics.rs`, not in the shared `BridgeError -> Kafka error code` mapping
+    every handler's error path goes through: "the write already applied" is a write-only fact,
+    and a read (Metadata, ListOffsets) reaching this variant has no write to have applied.
+  - `error_message` on a rejected topic never re-embeds the topic name `CreatableTopicResult.name`
+    already carries - `BridgeError::InvalidKafkaTopicName`'s `Display` does, so using it directly
+    would roughly double the response cost per invalid name, for free (name validation runs before
+    any bridge I/O).
+  - `IggyBridge::get_kafka_topic` no longer probes `get_stream` separately before `get_topic` -
+    `get_topic` already answers `Ok(None)` when the stream itself is missing, so the probe was a
+    second round trip to learn something the one call already told it.
+  - Bridge fan-out is bounded independently of `bounds_guard`'s `MAX_REQUEST_ELEMENTS` (4,096,
+    still a pre-decode ceiling, not a usability one): a duplicate name never reaches the bridge at
+    all (rejected up front, see above), a request naming more than 100 distinct non-duplicate
+    topics is rejected outright (`INVALID_REQUEST`, no bridge call for any of them), and the
+    request's own wire `timeout_ms` (clamped to `[1s, 30s]`) now bounds the whole handler's
+    aggregate bridge work, not just decoded and discarded - a deadline that fires answers every
+    topic `REQUEST_TIMED_OUT` rather than continuing to hold the shared lockstep `IggyClient`.
+- [x] Real DeleteTopics ([#3546](https://github.com/apache/iggy/issues/3546)): with
+      `IGGY_KAFKA_BRIDGE_ENABLED=true`, deletes the Iggy topic through
+      `IggyBridge::delete_kafka_topic`. `src/protocol/handlers/delete_topics.rs`,
+      `tests/delete_topics_real_bridge_tests.rs`. With the bridge off, the stub answers
+      `NOT_CONTROLLER` (41), matching CreateTopics' own stub convention.
+  - **Never deletes the backing Iggy stream**, even when the delete leaves it with no topics in
+    it. `TopicMapping::resolve` sends every unmapped Kafka topic to the same `default_stream`
+    (`ensure_stream_and_topic`'s own doc comment flags the identical sharing risk for create), so
+    a stream this call happens to empty may still be the live home for a different Kafka topic a
+    moment later - there is no way to tell the two cases apart from here, and real Kafka itself
+    has no analogous container object for a `DeleteTopics` to clean up. See
+    [`BRIDGE_MAPPING.md`](BRIDGE_MAPPING.md).
+  - Per-topic results are independent: one missing or invalid name in a batch does not block an
+    existing, validly-named topic elsewhere in the same request from being deleted.
+  - A name repeated within one request is rejected outright for every occurrence
+    (`INVALID_REQUEST`, 42, no bridge call for any occurrence), the same choice `CreateTopics`
+    makes for a repeated topic name: real Kafka's `ControllerApis.deleteTopics` answers
+    `INVALID_REQUEST` "Duplicate topic name" for every occurrence and deletes nothing, rather
+    than a first-occurrence-wins split that would let an `AdminClient` caller observe a delete it
+    never got a clean per-name answer for.
+  - Same bridge-fan-out bounds as CreateTopics: a request naming more than 100 topic names is
+    rejected outright (`POLICY_VIOLATION`, no bridge call for any of them), and the wire
+    `timeout_ms` (clamped to `[1s, 30s]`) bounds the whole handler's aggregate bridge work. The
+    deadline is checked before each name's own bridge call starts, not only inside the
+    `timeout_at` wrapping it - `timeout_at` polls its inner future before it checks the delay, so
+    a deadline that already passed would otherwise still start a real delete.
+  - With SASL on, the authenticated principal must hold `manage_topics` - without it every name
+    in the request fails `TOPIC_AUTHORIZATION_FAILED` (29) and `delete_kafka_topic` is never
+    called. With SASL off there is no principal to check, and the request is not gated here.
+  - v6 (the `topics: Vec<DeleteTopicState>`, topic-id-based shape) is not advertised - this bridge
+    has no concept of a Kafka topic id, only the Kafka-side name `TopicMapping` resolves.
+- [x] Real CreatePartitions ([#4520](https://github.com/apache/iggy/issues/4520)): with
+      `IGGY_KAFKA_BRIDGE_ENABLED=true`, grows the Iggy topic through
+      `IggyBridge::create_kafka_partitions`. `src/protocol/handlers/create_partitions.rs`,
+      `tests/create_partitions_real_bridge_tests.rs`. With the bridge off, the stub answers
+      `NOT_CONTROLLER` (41), matching CreateTopics' own stub convention. v0-v3, the whole range
+      Kafka serves.
+  - Grow only, as Kafka: a `count` at or below the current partition count answers
+    `INVALID_PARTITIONS` (37) with the `KRaft` controller's own text and changes nothing. Iggy appends the new
+    partitions after the current last index, so every existing Kafka partition index keeps
+    naming the same Iggy partition and no stored record moves.
+  - Iggy's `create_partitions` takes the number to add, with no expected current count, and the
+    Kafka request the number to reach, so each topic is read before it is written. On one
+    gateway, the read and the write run behind `GatewayState::partition_growth`, held by a task
+    that outlives a cancelled request, so two `CreatePartitions` that read the same count cannot
+    both add. `CreateTopics` and `DeleteTopics` take the same lock around their writes, so
+    nothing on this gateway deletes or recreates the topic in between.
+  - After the write the topic is read again. `NONE` only when it is the same Iggy topic (id and
+    creation time) at exactly the requested count. A topic deleted or recreated in between
+    answers `UNKNOWN_TOPIC_OR_PARTITION` (3), a count moved by someone else `INVALID_PARTITIONS`
+    (37).
+  - An Iggy reply of `RequestTooOld` means the SDK resent a write Iggy had already run and whose
+    reply aged out. The topic is read once more: the requested count answers `NONE`, an
+    unchanged one `REQUEST_TIMED_OUT` (7) with "timed out waiting for Iggy; no partitions were
+    added", anything else the same verdict as after any other write.
+  - Only refusals that prove nothing changed (a missing stream or topic, `Unauthorized`,
+    `TooManyPartitions`, `PartitionsLimitReached`, `PartitionResizeDisabled`,
+    `PartitionIdSpaceExhausted`, `TransientNotAccepted`, an invalid name or count) answer at
+    once. Every other write error (a bridge timeout, `TransientNotCommitted`, a dropped
+    connection, anything unexpected) has an unknown outcome and keeps the lock while the count
+    is re-read, until 20 s after the write started, so the next request sees it if it
+    committed. The client gets retriable `REQUEST_TIMED_OUT` (7) with "timed out waiting for
+    Iggy; the partitions may have been added". A write still uncommitted after that can commit
+    later, and a retry that read the old count adds again. A count that moved to anything else
+    also ends the wait, and this write may still land on top of it.
+  - The write never starts past the request's deadline, so the lock is held at most 50 s after
+    the request that took it arrived (30 s request ceiling plus 20 s). `CreateTopics`,
+    `DeleteTopics` and other `CreatePartitions` on this gateway wait behind it up to their own
+    deadline, then answer retriable `REQUEST_TIMED_OUT` (7). The Java admin client does not
+    retry that code per topic: the caller sees a `TimeoutException` and must retry.
+  - **Known limitation:** the lock is per gateway process. Several gateways in front of one Iggy
+    cluster, or Iggy clients calling `create_partitions` directly, can still both add to the
+    same count and overshoot it. The check after the write reports the mismatch, but the extra
+    partitions stay. The follow-up is a server-side expected count (grow to N) on Iggy's
+    `create_partitions`.
+  - `validate_only` runs every check, including the topic read and the fixed partition count
+    check, and skips only the write.
+  - A manual `assignments` list must hold one entry per new partition, each naming this
+    gateway's single broker (node id 1) once, else `INVALID_REPLICA_ASSIGNMENT` (39). Iggy
+    cannot take a placement, so a valid list changes nothing about the write, but a list this
+    gateway cannot honor is refused rather than answered `NONE`.
+  - More than 1000 partitions added to one topic in one request answers `INVALID_REQUEST` (42)
+    locally, the same code Iggy's own `TooManyPartitions` maps to, so `validate_only` sees it
+    too. A topic created with a fixed partition count (`PartitionResizeDisabled`), a node at
+    `metadata.partitions_max` (`PartitionsLimitReached`) and a topic with no partition ids left
+    (`PartitionIdSpaceExhausted`) all answer `POLICY_VIOLATION` (44).
+  - The 1000 cap is per topic, so one request can add up to 100 topics x 1000 partitions. Iggy's
+    `metadata.partitions_max` defaults to 0 (unlimited, `core/server/config.toml`). Set it
+    before exposing the gateway to clients you do not control.
+  - Same topic cap as CreateTopics: more than 100 distinct topics is `POLICY_VIOLATION` for
+    every entry. A repeated name is answered first, before authorization, as Kafka's
+    `ControllerApis` does: one `INVALID_REQUEST` result per repeated name with "Duplicate topic
+    name.", and nothing grown for it. The wire `timeout_ms` (clamped to `[1s, 30s]`) bounds each
+    topic's own bridge work with the deadline checked before each call starts.
+  - With SASL on, the authenticated principal must hold `manage_topics`, as for DeleteTopics
+    and AlterConfigs - without it every topic fails `TOPIC_AUTHORIZATION_FAILED` (29) and
+    nothing is written.
+- [x] Document partition mapping in [`BRIDGE_MAPPING.md`](BRIDGE_MAPPING.md):
+  - Iggy partitions are **0-based** (same as Kafka) — direct `partition_id` mapping, no offset conversion
+  - Kafka consumer groups do **not** map onto Iggy consumer groups. Assignment stays client-side, and Iggy's group registry is used as an offset key only ([`OFFSET_STORAGE.md`](OFFSET_STORAGE.md))
+  - `Partitioning::partition_id(index)` on every Produce. A Kafka producer resolves the partition before it builds the request, so `Partitioning::balanced()` has no trigger there. The `-1` default-partition-count case belongs to CreateTopics
+- [x] Real Metadata topic/partition data ([#3534](https://github.com/apache/iggy/issues/3534)):
+      with `IGGY_KAFKA_BRIDGE_ENABLED=true`, a named lookup answers from
+      `IggyBridge::get_kafka_topic` (`UNKNOWN_TOPIC_OR_PARTITION` if not found) and a null
+      topics array ("all topics") answers from `IggyBridge::list_kafka_topics` - the target of
+      every configured `TopicMapping` override plus every other topic in the default stream, so
+      an Iggy stream this bridge has no mapping rule pointing at is never listed (nothing a Kafka
+      client ever named). Every reported partition names this gateway's single broker (node id 1)
+      as leader/replica/ISR, since there is only ever one. `src/protocol/handlers/metadata.rs`,
+      `src/bridge/iggy_bridge/topics.rs` (`get_kafka_topic`/`list_kafka_topics`),
+      `tests/metadata_real_bridge_tests.rs`. With the bridge off, the stub from #3421 reports
+      every requested topic unknown, as before.
+  - Fixed alongside: the stub's `decode_topics` collapsed a null topics array ("all topics") and
+    an explicit empty one (`Some(vec![])`, "these zero topics") to the same `Vec::new()` - the
+    real path's `decode_requested_topics` keeps `Option<Vec<_>>` so the two aren't conflated.
+    Also: at `api_version == 0` an explicit empty array is folded into "all topics" too, matching
+    Kafka's own `isAllTopics()` rule (`topics == null || (topics.isEmpty() && version == 0)`) -
+    there is no v0 wire shape for "cluster info only, zero topics" (that distinct shape, KIP-4's
+    `describeCluster()`, starts at v1).
+  - `get_kafka_topic` shares its implementation with CreateTopics' own existence check above -
+    both need "does this Kafka-side name resolve to a real Iggy topic," so this bridge exposes one
+    method returning the SDK's own `TopicDetails`, not two narrower, independently-maintained
+    lookups.
+  - The response-size cap above only covers the "all topics" and per-name-expansion cases. A
+    named lookup is separately bounded on the request side: names repeated in one request are
+    deduped up front to one response entry, not just one bridge round trip - real Kafka answers a
+    topic named twice in one request with one response entry, and re-expanding to match the
+    request would let a handful of repeats of one large topic name amplify a response sized off
+    the repeat count instead of the distinct count. No cap on distinct names: `bounds_guard`'s
+    `MAX_REQUEST_ELEMENTS` (4,096) is still the pre-decode ceiling, but `IggyBridge::get_kafka_topics`
+    batches by the *stream* each name resolves to rather than paying one round trip per name, so
+    the real bridge cost is bounded by distinct streams involved (config-time-bounded), not by
+    how many names the client asks about. A per-name cap here previously permanently broke a
+    long-lived Java producer once its `ProducerMetadata`'s cumulative tracked-topic set - resent
+    in full on every refresh - crossed the cap: every later request answered every topic
+    `INVALID_REQUEST`, and the producer had no way to shrink its own tracked set to recover. The
+    whole lookup's aggregate bridge work still runs under a fixed 20s wall-clock deadline
+    (`Metadata` carries no `timeout_ms` field in any version, unlike `CreateTopics`, so this cannot
+    be client-honored) - a deadline that fires answers every name `REQUEST_TIMED_OUT` rather than
+    continuing to hold the shared lockstep `IggyClient`.
+  - The "all topics" path is server-driven, not client-count-driven, so it has no distinct-topic
+    cap - only the response-size projection applies there, and it **truncates** rather than
+    closes on overflow: `list_kafka_topics()`'s result is trimmed to as many whole topics (in
+    listing order) as `max_frame_size` allows. Closing instead, as the named-lookup path still
+    does, would make every all-topics Metadata call - the bootstrap/refresh shape both librdkafka
+    and the Java client use - fail identically and permanently once the cluster's total partition
+    count crosses the trip point, since that size is the catalog's own, not anything the
+    requesting client chose or can shrink.
+- [x] Several gateways as several Kafka brokers behind one bootstrap list
+      ([#4515](https://github.com/apache/iggy/issues/4515)): with `IGGY_KAFKA_NODE_ID` set, the
+      gateways of one Iggy cluster find each other through `<default stream>.meta/gateways`;
+      Metadata and `DescribeCluster` list every live one, each group has one coordinator and each
+      partition one leader among them, and the others answer `NOT_COORDINATOR` (16) and
+      `NOT_LEADER_OR_FOLLOWER` (6). Without it a gateway is node 1 and leads everything, as
+      before. `src/membership.rs`, `tests/membership_real_bridge_tests.rs`,
+      `tests/multi_gateway_oracle_tests.rs`, [`CONSUMER_GROUPS.md`](CONSUMER_GROUPS.md).
+      Still open: `CreateTopics` and `CreatePartitions` accept a replication factor of 1 and a
+      manual assignment naming node 1 only, whatever the live gateways are (replication factor
+      semantics belong to #4508). Iggy's replicas stay below the gateways and are not shown as
+      Kafka replicas.
+- [ ] A raw/non-conformant client's extra trailing byte on some Metadata request shapes seen
+      against real `kcat`/`librdkafka` traffic in earlier testing on a since-restructured branch -
+      not reproduced or root-caused against the current `kafka_protocol`-based decode path in this
+      session, so not carried forward as a fix here rather than guessed at. Needs fresh
+      reproduction against a real `kcat` before it's re-closed.
+- [x] Real ListOffsets ([#3537](https://github.com/apache/iggy/issues/3537)): with
+      `IGGY_KAFKA_BRIDGE_ENABLED=true`, `LATEST` answers from `IggyBridge::partition_probes` and
+      `EARLIEST` the log start offset ([#4525](https://github.com/apache/iggy/issues/4525), see
+      "DeleteRecords and the log start offset" above). A timestamp answers the first record whose
+      timestamp, the producer's on a `CreateTime` topic, is at or after it, and `MAX_TIMESTAMP`
+      (v7) the last record ([#4516](https://github.com/apache/iggy/issues/4516));
+      `BRIDGE_MAPPING.md` has how the search runs.
+      `src/protocol/handlers/list_offsets.rs`, `tests/list_offsets_real_bridge_tests.rs`. With the
+      bridge off, the stub from #3421 answers `NOT_LEADER_OR_FOLLOWER` (6) as before.
+  - Bridge fan-out is bounded independently of `bounds_guard`'s `MAX_REQUEST_ELEMENTS` (4,096,
+    still a pre-decode ceiling, not a usability one): topic entries sharing a name are deduped to
+    one topic probe before any bridge work starts, and every topic gets that probe whatever its
+    partitions ask for. Repeated (topic, partition, timestamp) entries share one record lookup.
+    A request naming more than 100 distinct topics
+    resolves the first 100 and answers the rest `REQUEST_TIMED_OUT` (retriable) with no bridge call
+    at all, so a client that retries only its still-erroring topics narrows below the cap on its
+    own. The whole request's aggregate bridge work runs under one 20s wall-clock deadline
+    (`ListOffsets` carries no `timeout_ms` field in any version this gateway supports, so this is a
+    fixed ceiling, not a client-honored one), applied per topic rather than once around the whole
+    batch: a topic already resolved when the deadline arrives keeps its real answer, and the
+    not-yet-started topics answer `REQUEST_TIMED_OUT`. Each record lookup by time also gets at
+    most a quarter of that deadline, and answers `REQUEST_TIMED_OUT` past it, so one stalled
+    partition leaves time for the rest.
+- [x] Fetch → `poll_messages` ([#3536](https://github.com/apache/iggy/issues/3536)): with
+      `IGGY_KAFKA_BRIDGE_ENABLED=true`, shared topic probes, paged polls per partition with
+      records, and a wait of up to `max_wait_ms` (max 18 s) when there are none. Only codes the
+      Java consumer handles go out. See [README.md](../README.md#fetch-3536),
+      `src/protocol/handlers/fetch.rs`, `tests/fetch_real_bridge_tests.rs`.
+- [ ] Fetch: pick skip or quarantine for a stored message the gateway cannot map. Today the
+      consumer stops at it, and Fetch reads it at most once per `max_wait_ms`. See [`BRIDGE_MAPPING.md`](BRIDGE_MAPPING.md#provenance).
+- [ ] Real Metadata topology (brokers, partitions, leaders) backed by Iggy state
+
+### `kafka-protocol` crate adoption — superseded, done differently
+
+This TODO originally proposed a selective, feature-gated adoption (`kafka-protocol-cold`)
+alongside the hand-rolled `requests.rs`/`responses.rs` codecs, keeping custom code for the
+Produce/Fetch hot paths. That hybrid approach was not taken: `kafka_protocol` (broker feature
+only) now decodes/encodes every supported message type wholesale, and the hand-rolled
+`codec.rs`/`requests.rs` were deleted. RecordBatch bytes stay opaque (`Option<Bytes>`, never
+decoded) on the Produce/Fetch hot paths, preserving the one property this TODO was protecting.
+`bounds_guard.rs` covers the DoS-bound gap the crate itself leaves open (see Governance model
+above).
+
+- [x] Offset-related consumer-group API keys (8, 9) - see Phase 3 below
+- [ ] Real Metadata topology
+
+### Phase 3 — Consumer groups (~7 API keys)
+
+Coordination ([#3541](https://github.com/apache/iggy/issues/3541)) has landed:
+[`CONSUMER_GROUPS.md`](CONSUMER_GROUPS.md).
+
+Offset persistence design ([#3540](https://github.com/apache/iggy/issues/3540)):
+[`OFFSET_STORAGE.md`](OFFSET_STORAGE.md).
+
+- [x] FindCoordinator (10), JoinGroup (11), Heartbeat (12), SyncGroup (14) -
+      [#3541](https://github.com/apache/iggy/issues/3541); LeaveGroup (13) -
+      [#3543](https://github.com/apache/iggy/issues/3543); see [`CONSUMER_GROUPS.md`](CONSUMER_GROUPS.md)
+- [x] DescribeGroups (15), ListGroups (16) -
+      [#3548](https://github.com/apache/iggy/issues/3548); see [`CONSUMER_GROUPS.md`](CONSUMER_GROUPS.md)
+- [x] OffsetCommit (8), OffsetFetch (9) - [#3542](https://github.com/apache/iggy/issues/3542);
+      offsets live in Iggy, see [`OFFSET_STORAGE.md`](OFFSET_STORAGE.md)
+- [x] DeleteGroups (42), OffsetDelete (47) - [#4511](https://github.com/apache/iggy/issues/4511);
+      see [`CONSUMER_GROUPS.md`](CONSUMER_GROUPS.md)
+
+### Phase 3+ — Auth, admin, tuning
+
+InitProducerId and idempotent producers
+([#3545](https://github.com/apache/iggy/issues/3545)): [`IDEMPOTENCE.md`](IDEMPOTENCE.md).
+
+- [x] InitProducerId (22) allocates a producer id so a stock idempotent producer starts; a
+      transactional request is refused
+- [ ] Deduplicate an idempotent producer's retries. Delivery stays at-least-once until then
+
+Authentication design ([#3549](https://github.com/apache/iggy/issues/3549)):
+[`AUTHENTICATION.md`](AUTHENTICATION.md).
+
+- [x] SASL/SCRAM-SHA-256, SCRAM-SHA-512 and OAUTHBEARER ([#4512](https://github.com/apache/iggy/issues/4512),
+      fork task KW-9), chosen with `IGGY_KAFKA_SASL_MECHANISMS`: SCRAM against salted keys the
+      gateway keeps in an Iggy topic, administered with `AlterUserScramCredentials` (51) and
+      `DescribeUserScramCredentials` (50); OAUTHBEARER against a JWKS with issuer and audience
+      required; KIP-368 `session_lifetime_ms` and re-authentication on the same connection
+- [x] SASL/PLAIN (17, 36), opt-in via `IGGY_KAFKA_SASL_ENABLED`, credentials verified against Iggy.
+      Kept out of `SUPPORTED_RANGES` on purpose: the connection loop routes both keys through the
+      SASL state machine before dispatch, so a gateway with the feature off advertises neither key
+      and answers either one with `ILLEGAL_SASL_STATE` (34) and an empty mechanism list, keeping the
+      connection rather than closing it as an unlisted key would. Enabling it later therefore cannot
+      silently widen what an unauthenticated client may send
+- [x] `DescribeAcls` (29), rendering the authenticated principal's Iggy permissions, global, per
+      stream and per topic, as Kafka ACL bindings ([`ACL_MAPPING.md`](ACL_MAPPING.md)). Read only:
+      `CreateAcls` (30) and `DeleteAcls` (31) are the next KW-10 step and not advertised yet
+- [x] Per-principal authorization ([#4518](https://github.com/apache/iggy/issues/4518), KW-10):
+      every topic a request names is checked against the principal's own Iggy grants with Iggy's
+      rules (29 per topic, 31 for the cluster), the bridge's Iggy user stays the ceiling, and
+      consumer groups are scoped per principal (30 without any topic read grant)
+      ([`ACL_MAPPING.md`](ACL_MAPPING.md#enforcement))
+- [x] TLS on the gateway listener ([#4510](https://github.com/apache/iggy/issues/4510)):
+      Kafka-style listeners, one per security protocol, each advertising its own address;
+      rustls with certificate reload; client certificates mapped to Iggy users through
+      `ssl.principal.mapping.rules` on an `SSL` listener; TLS on the bridge's own hop to Iggy.
+      Acting as the mapped user on the data plane is
+      [#4518](https://github.com/apache/iggy/issues/4518)
+- [ ] Tune `max_frame_size` per workload (Kafka defaults: ~1 MiB produce, ~50 MiB fetch; current default 8 MiB)
+- [ ] Target **~15–20 API keys** total for a functional bridge — not all 74+ admin keys
+
+### Open questions (ask maintainers before Phase 2)
+
+- [X] Repo placement: `gateways/kafka/` in [apache/iggy](https://github.com/apache/iggy) vs separate proxy repo (affects workspace deps and CI)
+- [ ] Confirm bridge dependency strategy ([Discussion #3081](https://github.com/apache/iggy/discussions/3081), [#3252](https://github.com/apache/iggy/discussions/3252))

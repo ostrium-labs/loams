@@ -1,0 +1,182 @@
+/*
+ * Licensed to the Apache Software Foundation (ASF) under one
+ * or more contributor license agreements.  See the NOTICE file
+ * distributed with this work for additional information
+ * regarding copyright ownership.  The ASF licenses this file
+ * to you under the Apache License, Version 2.0 (the
+ * "License"); you may not use this file except in compliance
+ * with the License.  You may obtain a copy of the License at
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing,
+ * software distributed under the License is distributed on an
+ * "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+ * KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations
+ * under the License.
+ */
+
+package org.apache.iggy.client.async.tcp;
+
+import io.netty.buffer.Unpooled;
+import org.apache.iggy.client.async.UsersClient;
+import org.apache.iggy.identifier.UserId;
+import org.apache.iggy.serde.BytesDeserializer;
+import org.apache.iggy.serde.BytesSerializer;
+import org.apache.iggy.serde.CommandCode;
+import org.apache.iggy.user.IdentityInfo;
+import org.apache.iggy.user.Permissions;
+import org.apache.iggy.user.UserInfo;
+import org.apache.iggy.user.UserInfoDetails;
+import org.apache.iggy.user.UserOptions;
+import org.apache.iggy.user.UserStatus;
+import org.apache.iggy.user.UserUpdate;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
+
+import static org.apache.iggy.serde.BytesSerializer.MAX_PASSWORD_LENGTH;
+import static org.apache.iggy.serde.BytesSerializer.MAX_USERNAME_LENGTH;
+import static org.apache.iggy.serde.BytesSerializer.MIN_PASSWORD_LENGTH;
+import static org.apache.iggy.serde.BytesSerializer.MIN_USERNAME_LENGTH;
+import static org.apache.iggy.serde.BytesSerializer.toBytes;
+
+/**
+ * Async TCP implementation of users client. Login discovers the active
+ * cluster leader before sending the VSR Register operation.
+ */
+public class UsersTcpClient implements UsersClient {
+    private static final Logger log = LoggerFactory.getLogger(UsersTcpClient.class);
+
+    private final Supplier<AsyncTcpConnection> connectionSupplier;
+    private final LoginRoutingHook routingHook;
+
+    public UsersTcpClient(Supplier<AsyncTcpConnection> connectionSupplier) {
+        this(connectionSupplier, LoginRoutingHook.NONE);
+    }
+
+    UsersTcpClient(Supplier<AsyncTcpConnection> connectionSupplier, LoginRoutingHook routingHook) {
+        this.connectionSupplier = connectionSupplier;
+        this.routingHook = routingHook;
+    }
+
+    private AsyncTcpConnection connection() {
+        return connectionSupplier.get();
+    }
+
+    @Override
+    public CompletableFuture<Optional<UserInfoDetails>> getUser(UserId userId) {
+        var payload = toBytes(userId);
+        return connection().exchangeForOptional(CommandCode.User.GET, payload, BytesDeserializer::readUserInfoDetails);
+    }
+
+    @Override
+    public CompletableFuture<List<UserInfo>> getUsers() {
+        var payload = Unpooled.EMPTY_BUFFER;
+        return connection().exchangeForList(CommandCode.User.GET_ALL, payload, BytesDeserializer::readUserInfo);
+    }
+
+    @Override
+    public CompletableFuture<UserInfoDetails> createUser(
+            String username,
+            String password,
+            UserStatus status,
+            Optional<Permissions> permissions,
+            UserOptions options) {
+        var payload = BytesSerializer.toCreateUser(username, password, status, permissions, options.entries());
+
+        return connection().exchangeForEntity(CommandCode.User.CREATE, payload, BytesDeserializer::readUserInfoDetails);
+    }
+
+    @Override
+    public CompletableFuture<Void> deleteUser(UserId userId) {
+        var payload = toBytes(userId);
+        return connection().sendAndRelease(CommandCode.User.DELETE, payload);
+    }
+
+    @Override
+    public CompletableFuture<Void> updateUser(UserId userId, UserUpdate update) {
+        var payload = BytesSerializer.toUpdateResource(userId, update);
+
+        return connection().sendAndRelease(CommandCode.System.UPDATE_RESOURCE, payload);
+    }
+
+    @Override
+    public CompletableFuture<Void> updatePermissions(UserId userId, Optional<Permissions> permissions) {
+        var payload = toBytes(userId);
+
+        permissions.ifPresentOrElse(
+                perms -> {
+                    payload.writeByte(1);
+                    var permissionBytes = toBytes(perms);
+                    payload.writeIntLE(permissionBytes.readableBytes());
+                    payload.writeBytes(permissionBytes);
+                },
+                () -> payload.writeByte(0));
+
+        return connection().sendAndRelease(CommandCode.User.UPDATE_PERMISSIONS, payload);
+    }
+
+    @Override
+    public CompletableFuture<Void> changePassword(UserId userId, String currentPassword, String newPassword) {
+        var payload = toBytes(userId);
+        payload.writeBytes(toBytes(currentPassword, "current password", MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH));
+        payload.writeBytes(toBytes(newPassword, "new password", MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH));
+
+        return connection().sendAndRelease(CommandCode.User.CHANGE_PASSWORD, payload);
+    }
+
+    @Override
+    public CompletableFuture<IdentityInfo> login(String username, String password) {
+        return routingHook.loginOnLeader(deadline -> loginWithoutRedirect(username, password, deadline));
+    }
+
+    CompletableFuture<IdentityInfo> loginWithoutRedirect(String username, String password, long deadline) {
+        // The VSR codec re-frames this into a Register and carries the SDK
+        // version itself, so the payload is only the two credentials.
+        var payload = toBytes(username, "username", MIN_USERNAME_LENGTH, MAX_USERNAME_LENGTH);
+        try {
+            var encodedPassword = toBytes(password, "password", MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH);
+            try {
+                payload.writeBytes(encodedPassword);
+            } finally {
+                encodedPassword.release();
+            }
+        } catch (RuntimeException invalidCredentials) {
+            payload.release();
+            throw invalidCredentials;
+        }
+
+        log.debug("Logging in user: {}", username);
+
+        return AsyncTcpConnection.mapResponse(
+                connection().send(CommandCode.User.LOGIN.getValue(), payload, deadline), response -> {
+                    try {
+                        var userId = response.readUnsignedIntLE();
+                        return new IdentityInfo(userId, Optional.empty());
+                    } finally {
+                        response.release();
+                    }
+                });
+    }
+
+    @Override
+    public CompletableFuture<Void> logout() {
+        Runnable forgetLogin = routingHook.logoutCompletion();
+        var payload = Unpooled.buffer(0); // Empty payload for logout
+
+        log.debug("Logging out");
+
+        return AsyncTcpConnection.mapResponse(connection().send(CommandCode.User.LOGOUT, payload), response -> {
+            response.release();
+            forgetLogin.run();
+            log.debug("Logged out successfully");
+            return null;
+        });
+    }
+}
