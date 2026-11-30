@@ -981,6 +981,11 @@ pub fn validate_api_versions_shape(version: i16, body: &Bytes) -> Result<()> {
     let mut c = ShapeCursor::new(body.clone(), usize::MAX);
     c.compact_string(false)?;
     c.compact_string(false)?;
+    // KIP-1242: v5 adds the nullable cluster id and the node id the client intends to use.
+    if version >= 5 {
+        c.compact_string(true)?;
+        let _node_id = c.read_i32()?;
+    }
     c.tagged_fields()?;
     Ok(())
 }

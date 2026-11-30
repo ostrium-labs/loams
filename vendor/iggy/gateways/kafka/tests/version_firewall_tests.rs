@@ -59,11 +59,11 @@ use tcp::{
 };
 use wire::{
     JoinGroupParams, OUT_OF_SCOPE_API_KEYS, SyncGroupParams, build_alter_configs_empty_request,
-    build_api_versions_flexible_request, build_create_partitions_empty_request,
-    build_create_topics_empty_request, build_delete_groups_request,
-    build_delete_topics_empty_request, build_describe_configs_empty_request,
-    build_describe_groups_request, build_fetch_empty_topics_request,
-    build_find_coordinator_request, build_heartbeat_request,
+    build_api_versions_flexible_request, build_api_versions_v5_request,
+    build_create_partitions_empty_request, build_create_topics_empty_request,
+    build_delete_groups_request, build_delete_topics_empty_request,
+    build_describe_configs_empty_request, build_describe_groups_request,
+    build_fetch_empty_topics_request, build_find_coordinator_request, build_heartbeat_request,
     build_incremental_alter_configs_empty_request, build_init_producer_id_request,
     build_join_group_request, build_leave_group_request, build_list_groups_request,
     build_list_offsets_request, build_metadata_all_topics_flexible,
@@ -188,8 +188,10 @@ async fn apiversions_advertises_exact_supported_ranges_v3_flexible() {
 
 #[tokio::test]
 async fn apiversions_all_versions_return_success() {
-    for version in 0i16..=3 {
-        let request = if version >= 3 {
+    for version in 0i16..=5 {
+        let request = if version >= 5 {
+            build_api_versions_v5_request("iggy-test", "0.1.0", Some("loams-cluster"), 1)
+        } else if version >= 3 {
             build_api_versions_flexible_request("iggy-test", "0.1.0")
         } else {
             Bytes::new()
@@ -329,7 +331,7 @@ async fn create_topics_unsupported_version_above_max_closes_connection() {
 #[tokio::test]
 async fn list_offsets_unsupported_version_above_max_closes_connection() {
     assert!(
-        handle_request(API_KEY_LIST_OFFSETS, 11, Bytes::new(), &default_broker())
+        handle_request(API_KEY_LIST_OFFSETS, 12, Bytes::new(), &default_broker())
             .await
             .is_close(),
         "ListOffsets above encoder max must close rather than return a clamped body"
@@ -642,15 +644,15 @@ async fn apiversions_v0_and_v2_e2e_return_success() {
 }
 
 #[tokio::test]
-async fn apiversions_v5_out_of_range_e2e_returns_unsupported() {
+async fn apiversions_v6_out_of_range_e2e_returns_unsupported() {
     let (addr, _shutdown) = spawn_test_server().await;
-    let (corr, body) = round_trip(addr, API_KEY_API_VERSIONS, 5, 350, &[]).await;
+    let (corr, body) = round_trip(addr, API_KEY_API_VERSIONS, 6, 350, &[]).await;
     assert_eq!(corr, 350);
     let mut d = Decoder::new(body);
     assert_eq!(
         d.read_i16().unwrap(),
         ERROR_UNSUPPORTED_VERSION,
-        "ApiVersions v5 must return UNSUPPORTED_VERSION per KIP-511"
+        "ApiVersions v6 must return UNSUPPORTED_VERSION per KIP-511"
     );
 }
 
@@ -813,12 +815,12 @@ async fn produce_advertises_min_zero_but_firewall_rejects_below_v3() {
 // ── Unsupported-version e2e paths for remaining scoped APIs ─────────────────
 
 #[tokio::test]
-async fn list_offsets_v11_unsupported_e2e_closes_connection() {
+async fn list_offsets_v12_unsupported_e2e_closes_connection() {
     let (addr, _shutdown) = spawn_test_server().await;
     let mut stream = TcpStream::connect(addr).await.expect("connect");
     let frame = build_request_frame(
         API_KEY_LIST_OFFSETS,
-        11,
+        12,
         370,
         Some("scope-test"),
         &[0x00, 0x00, 0x00, 0x00],
@@ -827,7 +829,7 @@ async fn list_offsets_v11_unsupported_e2e_closes_connection() {
     assert_eq!(
         read_byte_with_timeout(&mut stream, Duration::from_secs(2)).await,
         ByteRead::Closed,
-        "ListOffsets v11 is above the advertised max and must close"
+        "ListOffsets v12 is above the advertised max and must close"
     );
 }
 

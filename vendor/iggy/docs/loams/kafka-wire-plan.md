@@ -730,6 +730,18 @@ used Fetch v13 and now uses FindCoordinator v5 (encoded by the crate, not served
 `kafka-protocol` release that has their schemas (0.18 stops at 9, 9 and 10); `@platformatic/kafka`
 and Sarama nightly checks belong to KW-2's matrix; FindCoordinator v5-6 not advertised.
 
+**Codec regenerated (2026-11-30).** `third-party/kafka-protocol` is the upstream
+0.18.0 generator run over `apache/kafka` 4.4.0's message JSON
+(`third-party/kafka-protocol/PROVENANCE.md`), wired in with `[patch.crates-io]`.
+`ListOffsets` is now 1–11 (v11's KIP-1023 `-6` EARLIEST_PENDING_UPLOAD answers
+offset -1, as a broker without tiered storage does) and `ApiVersions` is 0–5
+(v5's KIP-1242 cluster id/node id are walked by the shape guard and ignored,
+since this gateway has no rebootstrap enrollment to check). The above-max
+firewall matrix now uses ListOffsets v12 and ApiVersions v6. OffsetCommit 10,
+OffsetFetch 10, DescribeLogDirs 5, DeleteGroups 3, TxnOffsetCommit 6 and
+WriteTxnMarkers 2 are unblocked codec-wise and still need their handlers and
+range bumps.
+
 ### KW-9. SASL OAUTHBEARER, then SCRAM
 
 **Why.** Loams' identity is Zitadel (Loams design 76): Loams credentials

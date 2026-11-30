@@ -50,7 +50,7 @@ use crate::transactions::TxnIndex;
 pub const RANGE: ApiVersionRange = ApiVersionRange {
     api_key: API_KEY_LIST_OFFSETS,
     min_version: 1,
-    max_version: 10,
+    max_version: 11,
 };
 
 /// Cap on distinct topics one `ListOffsets` request resolves through the bridge in one pass.
@@ -80,6 +80,9 @@ const EARLIEST_LOCAL_TIMESTAMP: i64 = -4;
 /// KIP-1005 sentinel, from v9: the last offset in tiered storage. A broker without tiered storage
 /// (Kafka with `remote.log.storage.system.enable=false`) answers offset -1 with no error.
 const LATEST_TIERED_TIMESTAMP: i64 = -5;
+/// KIP-1023 sentinel, from v11: the earliest offset pending upload to tiered storage. A broker
+/// without tiered storage answers offset -1 with no error, as it does for `LATEST_TIERED`.
+const EARLIEST_PENDING_UPLOAD_TIMESTAMP: i64 = -6;
 
 /// `isolation_level` of a `read_committed` consumer.
 const READ_COMMITTED: i8 = 1;
@@ -120,7 +123,10 @@ fn stop_at_stable(
                     let stable = index.last_stable_offset(&key, offset);
                     answer.offset = i64::try_from(stable).unwrap_or(answer.offset);
                 }
-                EARLIEST_TIMESTAMP | EARLIEST_LOCAL_TIMESTAMP | LATEST_TIERED_TIMESTAMP => {}
+                EARLIEST_TIMESTAMP
+                | EARLIEST_LOCAL_TIMESTAMP
+                | LATEST_TIERED_TIMESTAMP
+                | EARLIEST_PENDING_UPLOAD_TIMESTAMP => {}
                 _ if offset >= index.last_stable_offset(&key, u64::MAX) => {
                     answer.offset = UNKNOWN_OFFSET;
                     answer.timestamp = UNKNOWN_OFFSET;
@@ -469,8 +475,9 @@ fn resolve_one_partition(
 
     let lookup = match requested.timestamp {
         LATEST_TIMESTAMP => return PartitionAnswer::Answered(offset_response(index, watermark)),
-        // Iggy has no tiered storage: -1, as a Kafka broker without it answers.
-        LATEST_TIERED_TIMESTAMP => {
+        // Iggy has no tiered storage: -1, as a Kafka broker without it answers. Pending upload
+        // offsets are a tiered-storage notion, so v11's sentinel answers the same.
+        LATEST_TIERED_TIMESTAMP | EARLIEST_PENDING_UPLOAD_TIMESTAMP => {
             return PartitionAnswer::Answered(offset_response(index, UNKNOWN_OFFSET));
         }
         // Every record is deleted, or the partition was never written to: no read can say more.
@@ -1069,6 +1076,22 @@ mod tests {
                 deleted_below: 0,
             };
             assert_eq!(pending, want, "timestamp {requested}");
+        }
+    }
+
+    /// KIP-1005 and KIP-1023: without tiered storage the broker answers -1 with no error and
+    /// does not consult the log, so both sentinels are answered before a lookup.
+    #[test]
+    fn tiered_sentinels_answer_no_offset_without_a_lookup() {
+        let lookup = TopicLookup::Probed(Ok(ok_watermarks(&[(0, 42)])));
+        for requested in [LATEST_TIERED_TIMESTAMP, EARLIEST_PENDING_UPLOAD_TIMESTAMP] {
+            let answer = resolve_one_partition(&partition(0, requested), &lookup);
+            let PartitionAnswer::Answered(resp) = answer else {
+                panic!("timestamp {requested} should answer without a lookup");
+            };
+            assert_eq!(resp.error_code, ERROR_NONE, "timestamp {requested}");
+            assert_eq!(resp.offset, UNKNOWN_OFFSET, "timestamp {requested}");
+            assert_eq!(resp.timestamp, UNKNOWN_OFFSET, "timestamp {requested}");
         }
     }
 

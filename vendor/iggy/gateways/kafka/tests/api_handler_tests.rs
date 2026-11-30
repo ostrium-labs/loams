@@ -44,10 +44,11 @@ use fixtures::load_fixture_body_or_skip;
 use scope::default_broker;
 use tcp::{build_metadata_legacy_request, build_produce_v3_body};
 use wire::{
-    build_api_versions_flexible_request, build_create_partitions_request,
-    build_delete_topics_request_with_name, build_metadata_all_topics_legacy,
-    build_metadata_flexible_request, build_metadata_flexible_request_v10,
-    build_metadata_legacy_request_for_version, build_produce_legacy_request,
+    build_api_versions_flexible_request, build_api_versions_v5_request,
+    build_create_partitions_request, build_delete_topics_request_with_name,
+    build_metadata_all_topics_legacy, build_metadata_flexible_request,
+    build_metadata_flexible_request_v10, build_metadata_legacy_request_for_version,
+    build_produce_legacy_request,
 };
 
 // ── ApiVersions ─────────────────────────────────────────────────────────────
@@ -153,6 +154,31 @@ async fn metadata_empty_body_closes_connection() {
 #[tokio::test]
 async fn api_versions_v3_empty_body_returns_invalid_request() {
     let body = handle_request(API_KEY_API_VERSIONS, 3, Bytes::new(), &default_broker())
+        .await
+        .expect_response("ApiVersions has a top-level error_code");
+    let mut d = Decoder::new(body);
+    assert_eq!(d.read_i16().unwrap(), ERROR_INVALID_REQUEST);
+}
+
+#[tokio::test]
+async fn api_versions_v5_accepts_cluster_and_node_id() {
+    for cluster_id in [None, Some("loams-cluster")] {
+        let body = handle_request(
+            API_KEY_API_VERSIONS,
+            5,
+            build_api_versions_v5_request("iggy-test", "0.1.0", cluster_id, 7),
+            &default_broker(),
+        )
+        .await
+        .expect_response("ApiVersions has a top-level error_code");
+        let mut d = Decoder::new(body);
+        assert_eq!(d.read_i16().unwrap(), ERROR_NONE);
+    }
+}
+
+#[tokio::test]
+async fn api_versions_v5_truncated_body_returns_invalid_request() {
+    let body = handle_request(API_KEY_API_VERSIONS, 5, Bytes::new(), &default_broker())
         .await
         .expect_response("ApiVersions has a top-level error_code");
     let mut d = Decoder::new(body);

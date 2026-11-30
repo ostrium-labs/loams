@@ -32,13 +32,14 @@ green; the drift is a feature gap, not a wire failure.
 
 | Key | API | Gateway | Kafka 4.4.0 |
 |---:|---|---:|---:|
-| 2 | ListOffsets | 1–10 | 1–11 |
 | 8 | OffsetCommit | 2–9 | 2–10 |
 | 9 | OffsetFetch | 1–9 | 1–10 |
 | 10 | FindCoordinator | 0–4 | 0–6 |
-| 18 | ApiVersions | 0–4 | 0–5 |
 | 35 | DescribeLogDirs | 1–4 | 1–5 |
 | 42 | DeleteGroups | 0–2 | 0–3 |
+
+`ListOffsets` (1–11) and `ApiVersions` (0–5) left this table on 2026-11-30 when
+the regenerated codec and their range bumps landed; they now match the oracle.
 
 With `IGGY_KAFKA_TRANSACTIONS_ENABLED=true` the transaction keys appear like
 this:
@@ -147,5 +148,6 @@ Mapping onto the milestone plan:
   a separate subsystem and should be scoped as their own milestone.
 
 None of M2's version work, M3 step 5, M4 or M5 can be honestly called done
-from this snapshot. The next step is to take M2 one key at a time, starting
-with `ApiVersions` 5 and `ListOffsets` 11, each with an oracle diff test.
+from this snapshot. `ApiVersions` 5 and `ListOffsets` 11 are closed
+(2026-11-30, each with the version-firewall matrix; the oracle diff runs in
+CI); continue with M2 one key at a time over the remaining drift rows.

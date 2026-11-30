@@ -102,6 +102,23 @@ pub fn build_api_versions_flexible_request(software_name: &str, software_version
     enc.freeze()
 }
 
+/// `ApiVersions` v5 body (KIP-1242): the v3 fields plus the nullable `ClusterId` and `NodeId`
+/// the client intends to connect to.
+pub fn build_api_versions_v5_request(
+    software_name: &str,
+    software_version: &str,
+    cluster_id: Option<&str>,
+    node_id: i32,
+) -> Bytes {
+    let mut enc = Encoder::with_capacity(96);
+    enc.write_compact_nullable_string(Some(software_name));
+    enc.write_compact_nullable_string(Some(software_version));
+    enc.write_compact_nullable_string(cluster_id);
+    enc.write_i32(node_id);
+    enc.write_empty_tagged_fields();
+    enc.freeze()
+}
+
 /// Legacy Metadata request body for a specific version (v0–v8).
 pub fn build_metadata_legacy_request_for_version(version: i16, topic_names: &[&str]) -> Bytes {
     let mut enc = Encoder::with_capacity(64);

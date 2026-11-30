@@ -28,7 +28,7 @@ use iggy_gateway_kafka::protocol::api::BrokerAdvertise;
 pub const SCOPED_API_KEYS: &[(i16, &str, i16, i16)] = &[
     (0, "Produce", 3, 13),
     (1, "Fetch", 4, 18),
-    (2, "ListOffsets", 1, 10),
+    (2, "ListOffsets", 1, 11),
     (3, "Metadata", 0, 13),
     (8, "OffsetCommit", 2, 9),
     (9, "OffsetFetch", 1, 9),
@@ -39,7 +39,7 @@ pub const SCOPED_API_KEYS: &[(i16, &str, i16, i16)] = &[
     (14, "SyncGroup", 0, 5),
     (15, "DescribeGroups", 0, 6),
     (16, "ListGroups", 0, 5),
-    (18, "ApiVersions", 0, 4),
+    (18, "ApiVersions", 0, 5),
     (19, "CreateTopics", 2, 7),
     (20, "DeleteTopics", 1, 6),
     (21, "DeleteRecords", 0, 2),
