@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://loams.dev/schemas/verified/v1.json",
+  "title": "Loams Marketplace Verified evidence, v1",
+  "description": "listings/<ns>/<name>/versions/<v>/verified.json (OP2-B decision 5): a passing conformance run for that version, reviewed by a maintainer (CODEOWNERS owns the file). The index build marks a version Verified only with this file, a security_contact and provenance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "suite",
+    "report_sha256",
+    "run_url",
+    "reviewed_by",
+    "date"
+  ],
+  "properties": {
+    "suite": {
+      "type": "string",
+      "enum": [
+        "lapc-core",
+        "lic-0.1"
+      ]
+    },
+    "report_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "run_url": {
+      "type": "string",
+      "pattern": "^https://\\S+$"
+    },
+    "reviewed_by": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "login",
+        "id"
+      ],
+      "properties": {
+        "login": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 39
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+    }
+  }
+}

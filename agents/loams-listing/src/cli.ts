@@ -36,7 +36,7 @@ export interface Io {
 const USAGE = `usage:
   loams-listing lint [--first-party-only] [--submitter <login>] [--index <dir>] <listing.json>…
   loams-listing from-package <dir> (--tarball <file> | --integrity <sha512-…>) [--commit <sha>] [--out <file>]
-  loams-listing index build <listings-dir> --out <dir> [--first-party-only] [--source-commit <sha>]
+  loams-listing index build <index-dir> --out <dir> [--first-party-only] [--source-commit <sha>]
   loams-listing verify <listing.json>… [--save-provenance <dir>] [--report <file.json>] [--cosign <path>]
       [--aggregator <url>] [--walrus-record <file>] [--current-epoch <n>] [--support-epochs <n>]
   loams-listing publish --walrus <listing.json> (--tarball <file> | --file <platform>=<file>…)
