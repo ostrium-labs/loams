@@ -225,6 +225,24 @@ export_file(
 )
 
 export_file(
+    name = "file=deploy+tofu+prices.toml",
+    src = "deploy/tofu/prices.toml",
+    mode = "reference",
+    visibility = [
+        "PUBLIC",
+    ],
+)
+
+export_file(
+    name = "file=deploy+tofu+targets.toml",
+    src = "deploy/tofu/targets.toml",
+    mode = "reference",
+    visibility = [
+        "PUBLIC",
+    ],
+)
+
+export_file(
     name = "file=release+companions.toml",
     src = "release/companions.toml",
     mode = "reference",
@@ -254,6 +272,15 @@ export_file(
 export_file(
     name = "file=schemas+marketplace+conformance-report.v1.json",
     src = "schemas/marketplace/conformance-report.v1.json",
+    mode = "reference",
+    visibility = [
+        "PUBLIC",
+    ],
+)
+
+export_file(
+    name = "file=schemas+marketplace+listing-v2.schema.json",
+    src = "schemas/marketplace/listing-v2.schema.json",
     mode = "reference",
     visibility = [
         "PUBLIC",
