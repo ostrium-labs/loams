@@ -137,13 +137,13 @@ async fn commit(
     // The member is checked as the group coordinator checks it; a producer that names none
     // commits standalone, as Kafka allows.
     let names_member = api_version >= MEMBER_VERSION
-        && (!request.member_id.is_empty() || request.generation_id >= 0);
+        && (!request.member_id.is_empty() || request.generation_id_or_member_epoch >= 0);
     let _running = if names_member {
         match state
             .groups
             .validate_commit(&CommitRequest {
                 group_id: request.group_id.0.clone(),
-                generation_id: request.generation_id,
+                generation_id: request.generation_id_or_member_epoch,
                 member_id: request.member_id.clone(),
                 group_instance_id: request.group_instance_id.clone(),
             })

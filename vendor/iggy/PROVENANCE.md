@@ -24,6 +24,16 @@ archived fork.
 The import includes the fork's KW-14 (`DescribeLogDirs` v1-4) and KW-16
 (transaction version 2 / KIP-890 part 2) work and the KW-1/KW-2 client matrix.
 
+## Local divergence
+
+The gateway's wire codec is generated from Kafka's schemas, and the published
+`kafka-protocol` stops at Kafka 4.1.0. Loams ships a local regeneration instead:
+`third-party/kafka-protocol` is the upstream 0.18.0 generator run over
+`apache/kafka` 4.4.0's message JSON, wired in with `[patch.crates-io]` in
+`vendor/iggy/Cargo.toml`. Its provenance, inputs, and the exact generation
+command are in `third-party/kafka-protocol/PROVENANCE.md`. Keep this patch when
+syncing upstream until a published `kafka-protocol` covers 4.4.0.
+
 ## Syncing upstream
 
 `vendor/iggy` is the source of truth for Loams' Kafka gateway now: changes are

@@ -710,7 +710,7 @@ async fn txn_commit(
         .with_group_id(kafka_protocol::messages::GroupId(s(group)))
         .with_producer_id(ProducerId(producer.producer_id))
         .with_producer_epoch(producer.epoch)
-        .with_generation_id(-1)
+        .with_generation_id_or_member_epoch(-1)
         .with_member_id(s(""))
         .with_topics(vec![
             TxnOffsetCommitRequestTopic::default()

@@ -426,3 +426,11 @@ opt-level = 3
 
 [profile.dev.package.iggy_common]
 opt-level = 3
+
+# kafka-protocol 0.18.0 is generated from Kafka's message JSON. The published
+# crate stops at Kafka 4.1.0's schemas, which is behind the 4.4.0 broker the
+# gateway is measured against (docs/loams/kafka-4.4-gap.md). The vendored copy
+# is the same code generator run over apache/kafka 4.4.0; see
+# third-party/kafka-protocol/PROVENANCE.md.
+[patch.crates-io]
+kafka-protocol = { path = "third-party/kafka-protocol" }

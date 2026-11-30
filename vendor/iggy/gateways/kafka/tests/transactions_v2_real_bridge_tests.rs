@@ -200,7 +200,7 @@ async fn commit_offsets(
         .with_group_id(GroupId(s(group)))
         .with_producer_id(ProducerId(id))
         .with_producer_epoch(epoch)
-        .with_generation_id(-1)
+        .with_generation_id_or_member_epoch(-1)
         .with_member_id(StrBytes::from_static_str(""))
         .with_group_instance_id(None)
         .with_topics(vec![

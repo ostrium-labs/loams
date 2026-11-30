@@ -1,8 +1,10 @@
 # Kafka 4.4.0 compatibility gap
 
-Status: **measured, 2026-11-18.** This is the M2 artifact: what an
-`apache/kafka:4.4.0` broker advertises and what the gateway advertises, side by
-side, taken from the wire rather than from the protocol schema.
+Status: **measured, 2026-11-18; codec regenerated 2026-11-30.** This is the M2
+artifact: what an `apache/kafka:4.4.0` broker advertises and what the gateway
+advertises, side by side, taken from the wire rather than from the protocol
+schema. The measured gateway columns predate the regenerated codec; the
+advertised ranges have not changed yet.
 
 ## How this was measured
 
@@ -87,39 +89,39 @@ Not a gap:
   differs.
 - 71/72 telemetry: the 4.4.0 oracle does not advertise them either.
 
-## Why M2 is not a `max_version` bump
+## Why M2 was not just a `max_version` bump
 
-The wire codec is `kafka-protocol` 0.18.0, and its schemas stop before 4.4.0.
-Its request codecs refuse the versions the oracle advertises:
+**Update, 2026-11-30: the codec is unblocked.** The gateway now builds against
+`third-party/kafka-protocol`, the `kafka-protocol` 0.18.0 generator run over
+Kafka 4.4.0's message JSON (`third-party/kafka-protocol/PROVENANCE.md`). Its
+codecs accept every version the oracle advertises:
 
-| API | `kafka-protocol` 0.18.0 | Kafka 4.4.0 |
+| API | vendored codec | Kafka 4.4.0 |
 |---|---:|---:|
-| ApiVersions | 0–4 | 0–5 |
-| ListOffsets | 1–10 | 1–11 |
-| OffsetCommit | 2–9 | 2–10 |
-| OffsetFetch | 1–9 | 1–10 |
-| DescribeLogDirs | 1–4 | 1–5 |
-| DeleteGroups | 0–2 | 0–3 |
-| TxnOffsetCommit | 0–5 | 0–6 |
-| WriteTxnMarkers | 1 | 1–2 |
+| ApiVersions | 0–5 | 0–5 |
+| ListOffsets | 1–11 | 1–11 |
+| OffsetCommit | 2–10 | 2–10 |
+| OffsetFetch | 1–10 | 1–10 |
+| DescribeLogDirs | 1–5 | 1–5 |
+| DeleteGroups | 0–3 | 0–3 |
+| TxnOffsetCommit | 0–6 | 0–6 |
+| WriteTxnMarkers | 1–2 | 1–2 |
 
-So the seven data/group drift rows cannot be closed by raising the range: a
-client that then sends v11, v10 or v5 would hit a decode error inside the
-crate. Three keys the crate *does* support are capped lower for semantic
-reasons (`FindCoordinator` 6, `AddPartitionsToTxn` 5, `ListTransactions` 2);
-those are range bumps the handler logic has to justify, not free wins.
+The drift rows above are now `SUPPORTED_RANGES` and handler work, not a codec
+limit: each new version still needs its semantics and an oracle diff test. Four
+keys are capped below what the codec accepts for semantic reasons
+(`FindCoordinator` 6, `AddPartitionsToTxn` 5, `ListTransactions` 2, and the
+transaction keys behind `IGGY_KAFKA_TRANSACTIONS_ENABLED`); those are range
+bumps the handler logic has to justify, not free wins.
 
-Options, in cost order:
+The options considered before the regeneration:
 
-1. **Hand-encode the deltas.** Patch only the new versions the gateway serves.
-   Cheapest for seven keys, but each patch is local wire code that the crate
-   would otherwise generate, and it does not help the absent keys.
-2. **Regenerate the crate from Kafka 4.4.0's message JSON.** `kafka-protocol`
-   is generated from `clients/src/main/resources/common/message/*.json`; a
-   pinned local patch crate with 4.4.0 schemas would close the drift and unblock
-   share and Streams groups later. This is the recommended path.
+1. **Hand-encode the deltas.** Cheapest for seven keys, but local wire code the
+   crate would otherwise generate, and no help for the absent keys.
+2. **Regenerate the crate from Kafka 4.4.0's message JSON.** Chosen and done;
+   it also unblocks share and Streams groups later.
 3. **Wait for an upstream `kafka-protocol` release.** Nothing newer than
-   0.18.0 is published, so this blocks M2 indefinitely.
+   0.18.0 is published, so this would have blocked M2 indefinitely.
 
 ## What this means for "full 4.4.0 compatibility"
 
