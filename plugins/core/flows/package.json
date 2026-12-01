@@ -9,7 +9,7 @@
     "@loams-core/charts": "workspace:*",
     "@loams-core/chart-specs": "workspace:*",
     "@loams-core/types": "workspace:*",
-    "cordis": "^4.0.0-rc.11",
+    "cordis": "^4.0.0-rc.13",
     "flint-chart": "~0.5.1"
   },
   "scripts": {
