@@ -13,7 +13,7 @@
     "test": "pnpm --filter @loams-plugins/root test core/bi-rpc/tests"
   },
   "dependencies": {
-    "@bufbuild/protobuf": "2.16.0",
-    "@connectrpc/connect": "2.2.0"
+    "@bufbuild/protobuf": "2.17.0",
+    "@connectrpc/connect": "2.3.0"
   }
 }
