@@ -47,6 +47,29 @@ pub fn to_engine(t: &ChType, array: &ArrayRef) -> Result<ArrayRef, ChError> {
     }
     match t {
         ChType::Nullable(inner) => to_engine(inner, array),
+        // The oracle's seeder exports states as `hex(state)` (ClickHouse's
+        // Parquet writer refuses `AggregateFunction`): the bytes back.
+        ChType::AggregateFunction(_)
+            if matches!(
+                array.data_type(),
+                DataType::Utf8 | DataType::LargeUtf8 | DataType::Utf8View
+            ) =>
+        {
+            let text = cast(array, &DataType::Utf8)?;
+            let text = text.as_string::<i32>();
+            let mut out = datafusion::arrow::array::BinaryBuilder::new();
+            for i in 0..text.len() {
+                if text.is_null(i) {
+                    out.append_null();
+                    continue;
+                }
+                out.append_value(
+                    unhex(text.value(i))
+                        .ok_or_else(|| err(format!("a state that is not hexadecimal for {t}")))?,
+                );
+            }
+            Ok(Arc::new(out.finish()))
+        }
         ChType::SimpleAggregateFunction(spec) => to_engine(&spec.args[0], array),
         ChType::LowCardinality(inner) => {
             let values = match array.data_type() {
@@ -160,6 +183,17 @@ pub fn to_engine(t: &ChType, array: &ArrayRef) -> Result<ArrayRef, ChError> {
     }
 }
 
+/// The bytes of hexadecimal text (`hex(state)`).
+fn unhex(s: &str) -> Option<Vec<u8>> {
+    if !s.len().is_multiple_of(2) {
+        return None;
+    }
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(s.get(i..i + 2)?, 16).ok())
+        .collect()
+}
+
 fn enum_values(
     array: &ArrayRef,
     value_of: impl Fn(&str) -> Option<i64>,
@@ -242,4 +276,24 @@ pub fn read_parquet(
         batches.push(RecordBatch::try_new(schema.clone(), arrays).map_err(err)?);
     }
     Ok((schema, batches))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hex_states_seed_as_their_bytes() {
+        let t = loams_house_types::parse("AggregateFunction(count)").unwrap_or(ChType::Nothing);
+        let a: ArrayRef = Arc::new(datafusion::arrow::array::StringArray::from(vec![
+            "03", "8001",
+        ]));
+        let out = to_engine(&t, &a)
+            .map_err(|e| e.message)
+            .unwrap_or_else(|m| panic!("{m}"));
+        let b = out.as_binary::<i32>();
+        assert_eq!(b.value(0), &[3]);
+        assert_eq!(b.value(1), &[0x80, 1]);
+        assert_eq!(unhex("0"), None);
+    }
 }
