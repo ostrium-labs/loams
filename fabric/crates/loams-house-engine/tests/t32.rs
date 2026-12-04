@@ -226,6 +226,27 @@ async fn lambdas_over_several_arrays() {
     assert_eq!(err.code, 190, "{err}");
 }
 
+/// A lambda inside another lambda's body reads the outer lambda's
+/// parameters (corpus he1-32 `lambda_several_arrays`, Langfuse), and an inner
+/// parameter shadows an outer one of the same name. The answers are the
+/// oracle's (clickhouse-server 26.9).
+#[tokio::test]
+async fn nested_lambdas_read_the_outer_parameters() {
+    let e = engine();
+    assert_eq!(
+        answer(
+            &e,
+            "SELECT arrayExists((v, i) -> arrayFirstIndex(n -> n = arr[i], arr) = i, arr, arrayEnumerate(arr)) AS a, arrayMap(x -> arrayMap(y -> y + x, nums), nums) AS b, arrayMap(x -> arrayMap(y -> y + x, [1, 2]), nums) AS c, arrayMap(x -> arrayFilter(x -> x > 15, nums), [1]) AS d FROM t32 WHERE id = 1"
+        )
+        .await,
+        vec![
+            r#"["a", "b", "c", "d"]"#,
+            r#"["UInt8", "Array(Array(UInt16))", "Array(Array(UInt16))", "Array(Array(UInt8))"]"#,
+            "[1, [[20,30,40],[30,40,50],[40,50,60]], [[11,12],[21,22],[31,32]], [[20,30]]]",
+        ]
+    );
+}
+
 #[tokio::test]
 async fn untuple_expands_into_columns() {
     let e = engine();
