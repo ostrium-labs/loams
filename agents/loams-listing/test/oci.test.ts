@@ -71,4 +71,9 @@ describe('parseImage', () => {
   it.each(['ghcr.io/acme/notes:1.0', 'ghcr.io/acme/notes@sha256:abc', 'https://ghcr.io/acme/notes', '127.0.0.1/acme/notes', 'localhost:5000/acme/notes', 'ghcr.io/Acme/../x'])('refuses %s', (image) => {
     expect(() => parseImage(image)).toThrow();
   });
+  it('refuses a long run of colons quickly', () => {
+    const start = performance.now();
+    expect(() => parseImage(`ghcr.io/${':'.repeat(100_000)}/x`)).toThrow();
+    expect(performance.now() - start).toBeLessThan(1000);
+  });
 });

@@ -52,7 +52,8 @@ export interface Resolved {
 
 /** `ghcr.io/acme/notes` → registry and repository; Docker Hub names map to registry-1.docker.io. Throws on anything odd. */
 export function parseImage(image: string): { registry: string; repository: string } {
-  if (image.includes('@') || /:[^/]*$/.test(image.split('/').slice(1).join('/')) || image.includes('://')) {
+  const lastPath = image.split('/').slice(1).at(-1) ?? '';
+  if (image.includes('@') || lastPath.includes(':') || image.includes('://')) {
     throw new Error(`${image}: an image reference has no scheme, tag or digest`);
   }
   const parts = image.split('/');
