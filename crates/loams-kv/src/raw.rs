@@ -118,6 +118,7 @@ fn prefix_end(prefix: &[u8]) -> Vec<u8> {
 }
 
 /// Whole seconds, rounded up, at least one.
+#[cfg(any(feature = "tikv", test))]
 fn ttl_secs(ttl: Duration) -> u64 {
     let secs = ttl.as_secs() + u64::from(ttl.subsec_nanos() > 0);
     secs.max(1)
