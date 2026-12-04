@@ -114,6 +114,17 @@ impl Agg for Collect {
     fn default_when_only_null(&self) -> bool {
         true
     }
+
+    /// `groupArray`'s state (not `groupUniqArray`'s).
+    fn codec(&self) -> Option<super::state::CodecRef> {
+        if self.unique || !super::state::group_array::supported(&self.element) {
+            return None;
+        }
+        Some(Arc::new(super::state::group_array::GroupArrayCodec {
+            t: self.element.clone(),
+            dt: self.state().into_iter().next()?,
+        }))
+    }
 }
 
 #[derive(Debug)]

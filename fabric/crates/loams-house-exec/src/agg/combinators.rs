@@ -46,8 +46,13 @@ fn sizes_differ(function: &str) -> ChError {
 /// the condition's nullability does not make the result `Nullable`
 /// (`AggregateFunctionIf::getOwnNullAdapter`).
 pub fn null(name: &AggregateName, args: &[ChType]) -> Result<AggRef, ChError> {
-    // `-SimpleState` takes `Null` inside it (`tryTransformStateFunction`).
-    if name.combinators.first() == Some(&Combinator::SimpleState) {
+    // `-State` and `-SimpleState` take `Null` inside them
+    // (`tryTransformStateFunction`): `sumState(Nullable(x))` is the state of
+    // `sum` under `Null`, `AggregateFunction(sum, Nullable(…))`.
+    if matches!(
+        name.combinators.first(),
+        Some(Combinator::SimpleState | Combinator::State)
+    ) {
         return build_nested(name, args);
     }
     if args
@@ -172,6 +177,10 @@ impl Agg for NullWrap {
     fn default_when_only_null(&self) -> bool {
         self.nested.default_when_only_null()
     }
+
+    fn codec(&self) -> Option<super::state::CodecRef> {
+        super::state::NullCodec::of(&self.nested, self.mask.len(), self.nested.result())
+    }
 }
 
 #[derive(Debug)]
@@ -278,6 +287,11 @@ impl Agg for IfWrap {
     fn default_when_only_null(&self) -> bool {
         self.nested.default_when_only_null()
     }
+
+    /// `AggregateFunctionIf` writes the nested state.
+    fn codec(&self) -> Option<super::state::CodecRef> {
+        self.nested.codec()
+    }
 }
 
 #[derive(Debug)]
@@ -302,7 +316,13 @@ impl Accumulator for IfAcc {
             return Ok(());
         };
         let keep = condition(cond)?;
-        let rest = filter_all(rest, &keep)?;
+        // `countIf(cond)` under another combinator: the nested `count` has
+        // no argument left and counts the rows the condition keeps.
+        let rest = if rest.is_empty() {
+            filter_all(std::slice::from_ref(cond), &keep)?
+        } else {
+            filter_all(rest, &keep)?
+        };
         if rest.first().is_some_and(|a| !a.is_empty()) {
             self.nested.update_batch(&rest)?;
         }

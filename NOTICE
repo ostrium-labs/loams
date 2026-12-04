@@ -485,3 +485,16 @@ persons to whom the Software is furnished to do so, subject to the following
 conditions: The above copyright notice and this permission notice shall be
 included in all copies or substantial portions of the Software. THE SOFTWARE
 IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+
+ClickHouse (https://github.com/ClickHouse/ClickHouse), Apache License 2.0,
+Copyright 2016-2026 ClickHouse, Inc. The Loams House engine's uniq, quantile
+and aggregate-state code (fabric/crates/loams-house-exec/src/agg/uniq.rs,
+agg/quantile.rs and agg/state, plan HE1 Task 29) ports ClickHouse's
+src/AggregateFunctions (UniquesHashSet.h, AggregateFunctionUniq.h,
+UniqVariadicHash.h, ReservoirSampler.h, QuantileExact.h, QuantilesCommon.h,
+DDSketch.h and DDSketch/, SingleValueData.cpp, AggregateFunctionGroupArray.cpp,
+AggregateFunctionsArgMinArgMax.cpp, Combinators/AggregateFunctionNull.cpp and
+AggregateFunctionMerge.cpp), so that its answers and its state bytes are
+ClickHouse's; each file names its source. The pcg32_fast step it ports is
+from PCG (https://www.pcg-random.org, Apache License 2.0, Copyright 2014-2019
+Melissa O'Neill and PCG Project contributors), as vendored by ClickHouse.
