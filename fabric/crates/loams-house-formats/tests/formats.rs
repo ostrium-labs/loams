@@ -151,8 +151,8 @@ fn json_each_row_family() {
     );
     assert_eq!(
         text("JSONCompactEachRow"),
-        "[1,\"a\\tb\",null,0.5,\"2026-10-23\",\"2026-10-23 01:02:03\",[1,2],\"x\"]\n\
-         [2,\"it's\",\"q\\/\",-1.5,\"1970-01-01\",\"1970-01-01 00:00:00\",[],null]\n"
+        "[1, \"a\\tb\", null, 0.5, \"2026-10-23\", \"2026-10-23 01:02:03\", [1,2], \"x\"]\n\
+         [2, \"it's\", \"q\\/\", -1.5, \"1970-01-01\", \"1970-01-01 00:00:00\", [], null]\n"
     );
     assert_eq!(
         text("JSONStringsEachRow"),
@@ -161,7 +161,7 @@ fn json_each_row_family() {
     );
     assert!(
         text("JSONCompactEachRowWithNames")
-            .starts_with("[\"id\",\"s\",\"ns\",\"f\",\"d\",\"dt\",\"arr\",\"lc\"]\n[1,")
+            .starts_with("[\"id\", \"s\", \"ns\", \"f\", \"d\", \"dt\", \"arr\", \"lc\"]\n[1, ")
     );
 }
 
