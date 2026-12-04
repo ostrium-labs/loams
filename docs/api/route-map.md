@@ -211,6 +211,7 @@ Design §46 §4.2's console REST for Loams Postgres. Since PG2 Task 9 the `pg-co
 | `/v1/namespaces/{ns}/postgres/projects/{project}/databases/{database}` | DELETE | `loams.postgres.v1.PostgresService/DeleteDatabase` | `branch` query |
 | `/v1/namespaces/{ns}/postgres/projects/{project}/connection_info` | GET | `loams.postgres.v1.PostgresService/GetConnectionInfo` | `branch`, `endpoint`, `role`, `database`, `read_only` query; never a password; beyond §46 §4.2's pattern |
 | `/v1/namespaces/{ns}/postgres/projects/{project}:issue_credential` | POST | `loams.postgres.v1.PostgresService/IssueConnectCredential` | answers the credential once; beyond §46 §4.2's pattern |
+| `/v1/postgres/versions` | GET | `loams.postgres.v1.PostgresService/ListPgVersions` | service-wide: the offered majors, no namespace and no paging (design §62 §9.2; NF2 Task 11 ruling 11) |
 
 ## Planned: `loams.repos.v1` and Loams Git's HTTP routes (GT1 Task 12)
 
