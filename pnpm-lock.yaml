@@ -304,8 +304,8 @@ importers:
         specifier: 2.7.2
         version: 2.7.2
       cordis:
-        specifier: 4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: 4.0.0-rc.13
+        version: 4.0.0-rc.13
       electron:
         specifier: 44.9.1
         version: 44.9.1(supports-color@10.2.2)
@@ -384,7 +384,7 @@ importers:
         version: 2.2.0(@bufbuild/protobuf@2.16.0)
       '@cordisjs/plugin-logger-console':
         specifier: ^1.0.0
-        version: 1.0.0(cordis@4.0.0-rc.11)
+        version: 1.0.0(cordis@4.0.0-rc.13)
       '@loams-core/agent-tools':
         specifier: workspace:*
         version: link:../../core/agent-tools
@@ -446,8 +446,8 @@ importers:
         specifier: workspace:*
         version: link:../../packages/plugin-zulip-adapter
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
       msw:
         specifier: 3.0.3
         version: 3.0.3(@types/node@24.13.6)(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1))(graphql@16.14.2)(supports-color@10.2.2)(typescript@5.9.3)
@@ -476,8 +476,8 @@ importers:
         specifier: ^1.0.0
         version: 1.32.1(supports-color@10.2.2)(zod@4.6.7)
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
       uuid:
         specifier: ^14.0.3
         version: 14.0.3
@@ -492,8 +492,8 @@ importers:
         specifier: workspace:*
         version: link:../types
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
     devDependencies:
       vite-plus:
         specifier: 'catalog:'
@@ -517,8 +517,8 @@ importers:
         specifier: workspace:*
         version: link:../types
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
       flint-chart:
         specifier: ~0.5.1
         version: 0.5.1(echarts@6.1.0)
@@ -535,8 +535,8 @@ importers:
         specifier: workspace:*
         version: link:../types
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
       flint-chart:
         specifier: ~0.5.1
         version: 0.5.1(echarts@6.1.0)
@@ -635,8 +635,8 @@ importers:
         specifier: workspace:*
         version: link:../types
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
       fast-json-patch:
         specifier: ^3.1.0
         version: 3.1.1
@@ -657,8 +657,8 @@ importers:
         specifier: workspace:*
         version: link:../types
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
 
   plugins/core/engine:
     dependencies:
@@ -669,8 +669,8 @@ importers:
         specifier: workspace:*
         version: link:../http
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
 
   plugins/core/flows:
     dependencies:
@@ -687,8 +687,8 @@ importers:
         specifier: workspace:*
         version: link:../types
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
       flint-chart:
         specifier: ~0.5.1
         version: 0.5.1(echarts@6.1.0)
@@ -723,8 +723,8 @@ importers:
         specifier: ^1.1.1
         version: 1.1.1
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
       jose:
         specifier: ^6.2.12
         version: 6.2.12
@@ -757,8 +757,8 @@ importers:
   plugins/core/http:
     dependencies:
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
 
   plugins/core/live:
     dependencies:
@@ -769,8 +769,8 @@ importers:
         specifier: workspace:*
         version: link:../types
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
 
   plugins/core/store:
     dependencies:
@@ -778,8 +778,8 @@ importers:
         specifier: workspace:*
         version: link:../types
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
       pg:
         specifier: ^8.23.1
         version: 8.23.1
@@ -803,8 +803,8 @@ importers:
         specifier: workspace:*
         version: link:../../core/http
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
 
   plugins/packages/plugin-glitchtip-adapter:
     dependencies:
@@ -815,8 +815,8 @@ importers:
         specifier: workspace:*
         version: link:../../core/http
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
 
   plugins/packages/plugin-itsaplan-adapter:
     dependencies:
@@ -827,8 +827,8 @@ importers:
         specifier: workspace:*
         version: link:../../core/http
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
 
   plugins/packages/plugin-langfuse-adapter:
     dependencies:
@@ -839,8 +839,8 @@ importers:
         specifier: workspace:*
         version: link:../../core/http
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
 
   plugins/packages/plugin-matomo-adapter:
     dependencies:
@@ -851,8 +851,8 @@ importers:
         specifier: workspace:*
         version: link:../../core/http
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
 
   plugins/packages/plugin-openpanel-adapter:
     dependencies:
@@ -863,8 +863,8 @@ importers:
         specifier: workspace:*
         version: link:../../core/http
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
 
   plugins/packages/plugin-zulip-adapter:
     dependencies:
@@ -875,8 +875,8 @@ importers:
         specifier: workspace:*
         version: link:../../core/http
       cordis:
-        specifier: ^4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: ^4.0.0-rc.13
+        version: 4.0.0-rc.13
 
   sdks/typescript/packages/client:
     dependencies:
@@ -1358,8 +1358,8 @@ importers:
   web/packages/cordis:
     dependencies:
       cordis:
-        specifier: 4.0.0-rc.11
-        version: 4.0.0-rc.11
+        specifier: 4.0.0-rc.13
+        version: 4.0.0-rc.13
     devDependencies:
       typescript:
         specifier: 5.9.3
@@ -6655,16 +6655,22 @@ packages:
     resolution: {integrity: sha512-yuToqVvRrj6pfDXREyQAAv8SkAEk/8GS3jQRTiUMm66TVtBYmqQeoEjL2Lmq8Rpo6271vH76InTChTitEAm65w==}
     engines: {node: '>=22'}
 
-  cordis@4.0.0-rc.11:
-    resolution: {integrity: sha512-03PHbcYJzp84XRKnW7jd17g26bPvG5UvSyhyjxGIu/1VQs3bweNMACo3t1W0ikzoZ7q+wytHyk8jJsaIQOkPkA==}
+  cordis@4.0.0-rc.13:
+    resolution: {integrity: sha512-rYsquBfrd1U8HuaDr/1TYpdnHiuy5X2oEWJbfEveIZwysfjg3vTXJWKvTPlaPtt2VeFsAJIrzHZnymONyOr3PA==}
     hasBin: true
     peerDependencies:
-      '@cordisjs/plugin-include': ^1.1.1
-      '@cordisjs/plugin-loader': ^1.0.0-rc.8
+      '@cordisjs/fs': ^2.0.0-rc.0
+      '@cordisjs/fs-node': ^0.1.0
+      '@cordisjs/include': ^2.0.0-rc.0
+      '@cordisjs/loader': ^1.0.0-rc.10
     peerDependenciesMeta:
-      '@cordisjs/plugin-include':
+      '@cordisjs/fs':
         optional: true
-      '@cordisjs/plugin-loader':
+      '@cordisjs/fs-node':
+        optional: true
+      '@cordisjs/include':
+        optional: true
+      '@cordisjs/loader':
         optional: true
 
   core-util-is@1.0.3:
@@ -7743,9 +7749,6 @@ packages:
 
   magic-string@1.4.2:
     resolution: {integrity: sha512-vG+rjFRj1PqdIBozIxAGMjPlOhaVe+GXpbttY/iSK7rGcJRMlwNJO7dcUwmUqkymsFLJiNGI06t4D7Fr7yRC9g==}
-
-  magic-string@1.4.3:
-    resolution: {integrity: sha512-z12OxmaPGE0F4xlpGdjuAUckipLpQlTAuAmyGhNoD7ODpYUzvDfvtxUbjM/jwznyP178oju/KDdyi220wNJ0RQ==}
 
   magic-string@1.4.5:
     resolution: {integrity: sha512-oLLC2+YvQUfAa+vxoufE/yc1icb87M9iXIRqAoR/2EhE/8cb3SF/+Gi0c2By1B+5Vz2e2vQtUvHiu1+63Znh+w==}
@@ -9334,10 +9337,12 @@ packages:
   yuku-core@0.19.0:
     resolution: {integrity: sha512-kYK9e1XdfirNhkipzW0wmMcSWcVF/CWnuugodfVYRCUwvoBefweL9HzB96OiKEhsx78V5WbUxbJqlizMX869Qg==}
     engines: {node: '>=14.18.0'}
+    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
   yuku-parser@0.19.0:
     resolution: {integrity: sha512-XrBh9ZiQK5mJVRxZBAvD6LwRyAYrK3MFtH3+onyuxFL5hFD44EC3QOmIC1FjTj6H2MMwq46/NAI+NZxLZPZgxg==}
     engines: {node: '>=14.18.0'}
+    deprecated: 'Yuku is now one package with one core. Use "yuku" instead: https://yuku.fyi/javascript/. Existing installs keep working but get no more fixes.'
 
   zod-from-json-schema@0.5.6:
     resolution: {integrity: sha512-U33AJ7ZWS6y9XNSzMWcdy8hRAvZmWhTtpYJu0SXPT5AArbc9nq2ur7Magzmn5RF9KBV4b3FP0nCpmqqlfXlR9w==}
@@ -9729,9 +9734,9 @@ snapshots:
     dependencies:
       '@bufbuild/protobuf': 2.16.0
 
-  '@cordisjs/plugin-logger-console@1.0.0(cordis@4.0.0-rc.11)':
+  '@cordisjs/plugin-logger-console@1.0.0(cordis@4.0.0-rc.13)':
     dependencies:
-      cordis: 4.0.0-rc.11
+      cordis: 4.0.0-rc.13
       cosmokit: 1.8.1
       schemastery: 3.18.0
       supports-color: 9.4.0
@@ -11245,7 +11250,7 @@ snapshots:
       '@vitest/mocker': 5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1))(msw@3.0.3(@types/node@22.20.5)(@voidzero-dev/vite-plus-core@1.3.0(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1))(graphql@16.14.2)(supports-color@10.2.2)(typescript@5.9.3))
       '@vitest/ui': 5.0.5(vitest@5.0.5)
       '@vitest/utils': 5.0.5
-      magic-string: 1.4.3
+      magic-string: 1.4.5
       pngjs: 7.0.0
       sirv: 3.0.2
       tinyrainbow: 3.2.0
@@ -11263,7 +11268,7 @@ snapshots:
       '@vitest/mocker': 5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.10.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1))(msw@3.0.3(@types/node@24.10.1)(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.10.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1))(graphql@16.14.2)(supports-color@10.2.2)(typescript@5.9.3))
       '@vitest/ui': 5.0.5(vitest@5.0.5)
       '@vitest/utils': 5.0.5
-      magic-string: 1.4.3
+      magic-string: 1.4.5
       pngjs: 7.0.0
       sirv: 3.0.2
       tinyrainbow: 3.2.0
@@ -11281,7 +11286,7 @@ snapshots:
       '@vitest/mocker': 5.0.5(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1))(msw@3.0.3(@types/node@24.13.6)(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1))(graphql@16.14.2)(supports-color@10.2.2)(typescript@5.9.3))
       '@vitest/ui': 5.0.5(vitest@5.0.5)
       '@vitest/utils': 5.0.5
-      magic-string: 1.4.3
+      magic-string: 1.4.5
       pngjs: 7.0.0
       sirv: 3.0.2
       tinyrainbow: 3.2.0
@@ -11318,7 +11323,7 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.0.5
       estree-walker: 3.0.3
-      magic-string: 1.4.3
+      magic-string: 1.4.5
     optionalDependencies:
       msw: 3.0.3(@types/node@22.20.5)(@voidzero-dev/vite-plus-core@1.3.0(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1))(graphql@16.14.2)(supports-color@10.2.2)(typescript@5.9.3)
       vite: '@voidzero-dev/vite-plus-core@1.3.0(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1)'
@@ -11328,7 +11333,7 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.0.5
       estree-walker: 3.0.3
-      magic-string: 1.4.3
+      magic-string: 1.4.5
     optionalDependencies:
       msw: 3.0.3(@types/node@24.10.1)(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.10.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1))(graphql@16.14.2)(supports-color@10.2.2)(typescript@5.9.3)
       vite: '@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.10.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1)'
@@ -11338,7 +11343,7 @@ snapshots:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.0.5
       estree-walker: 3.0.3
-      magic-string: 1.4.3
+      magic-string: 1.4.5
     optionalDependencies:
       msw: 3.0.3(@types/node@24.13.6)(@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1))(graphql@16.14.2)(supports-color@10.2.2)(typescript@5.9.3)
       vite: '@voidzero-dev/vite-plus-core@1.3.0(@types/node@24.13.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(typescript@5.9.3)(yaml@2.9.1)'
@@ -11923,7 +11928,7 @@ snapshots:
 
   cookie@2.0.1: {}
 
-  cordis@4.0.0-rc.11:
+  cordis@4.0.0-rc.13:
     dependencies:
       '@standard-schema/spec': 1.1.0
       cosmokit: 1.8.1
@@ -13037,10 +13042,6 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   magic-string@1.4.2:
-    dependencies:
-      '@jridgewell/sourcemap-codec': 1.6.0
-
-  magic-string@1.4.3:
     dependencies:
       '@jridgewell/sourcemap-codec': 1.6.0
 

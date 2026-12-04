@@ -12,6 +12,6 @@
   "dependencies": {
     "@loams-core/host": "workspace:*",
     "@loams-core/http": "workspace:*",
-    "cordis": "^4.0.0-rc.11"
+    "cordis": "^4.0.0-rc.13"
   }
 }

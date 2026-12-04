@@ -31,7 +31,7 @@
     "@loams-core/store": "workspace:*",
     "@loams-plugins/plugin-zulip-adapter": "workspace:*",
     "@loams-core/types": "workspace:*",
-    "cordis": "^4.0.0-rc.11",
+    "cordis": "^4.0.0-rc.13",
     "msw": "3.0.3"
   }
 }
