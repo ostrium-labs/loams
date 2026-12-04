@@ -8,8 +8,8 @@ version = "0.24.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "365059b13a01bbf6f324b5bfe328232a819679731431f78105e2883256236858"
 dependencies = [
- "arrow-array 58.4.2",
- "arrow-schema 58.4.2",
+ "arrow-array 59.3.3",
+ "arrow-schema 59.3.3",
 ]
 
 [[package]]
@@ -20,8 +20,8 @@ checksum = "3aac8bb789ff1f493bcb5d423c65b7a1b21ba5516f5e60797b4e1c64b34a2b61"
 dependencies = [
  "adbc_core",
  "adbc_ffi",
- "arrow-array 58.4.2",
- "arrow-schema 58.4.2",
+ "arrow-array 59.3.3",
+ "arrow-schema 59.3.3",
  "libloading",
  "path-slash",
  "regex",
@@ -37,8 +37,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "12cdef84c12e9e8858b300440c36ca94ba24fb2e188175251dc39bb44ba3584e"
 dependencies = [
  "adbc_core",
- "arrow-array 58.4.2",
- "arrow-schema 58.4.2",
+ "arrow-array 59.3.3",
+ "arrow-schema 59.3.3",
 ]
 
 [[package]]
@@ -690,9 +690,6 @@ name = "arrow-schema"
 version = "58.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cd1edbca9214bc91c150c064aeb19f1600f807bdf6a1f90202fc8ef2bff452a5"
-dependencies = [
- "bitflags 2.13.2",
-]
 
 [[package]]
 name = "arrow-schema"
