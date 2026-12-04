@@ -206,7 +206,10 @@ async fn boolean_contexts_take_numbers() {
             vec!["[\"Int64\"]", "[-1]", "[7]", "[5]"],
         ),
     ] {
-        assert_eq!(answer(&engine, sql).await.unwrap(), want, "{sql}");
+        let got = answer(&engine, sql)
+            .await
+            .unwrap_or_else(|code| panic!("{sql}: {code}"));
+        assert_eq!(got, want, "{sql}");
     }
     assert_eq!(
         answer(&engine, "SELECT id FROM t WHERE s")
