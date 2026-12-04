@@ -55,7 +55,7 @@ describe('safeRequest', () => {
   });
 
   it('drops authorization on a cross-host redirect, without mutating the caller headers', async () => {
-    const calls = stub((c) => (c.url.startsWith('https://registry.example.com') ? redirect('https://cdn.example.net/blob') : new Response('ok')));
+    const calls = stub((c) => (new URL(c.url).host === 'registry.example.com' ? redirect('https://cdn.example.net/blob') : new Response('ok')));
     const headers = { authorization: 'Bearer t', accept: 'x' };
     await get('https://registry.example.com/v2/a', 4096, headers);
     expect(calls[0]!.headers.authorization).toBe('Bearer t');
