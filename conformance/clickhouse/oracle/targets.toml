@@ -40,3 +40,16 @@ password_env = "LOAMS_ORACLE_HOUSE_KEY"
 name = "house-rust"
 url = "http://127.0.0.1:28126/"
 seed = true
+
+# The House with its reads on the Rust engine (plan HE1 Task 39, D1577):
+# `loams-fabric house --query-engine rust` with its Rust workers
+# (`loams-house-rworker`), on loopback. Setup statements run through it as
+# through `house-chdb` (writes stay on chDB). It runs only when `--only
+# house-rust-front` names it: the nightly job starts it
+# (`scripts/house/oracle.sh house-rust <data-dir>`).
+[[target]]
+name = "house-rust-front"
+url = "http://127.0.0.1:28127/"
+user = "default"
+password_env = "LOAMS_ORACLE_HOUSE_RUST_KEY"
+explicit = true

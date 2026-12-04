@@ -564,6 +564,79 @@ jobs:
           runtime="$(command -v docker || command -v podman)"
           "$runtime" rm -f "he1-oracle-${{ github.run_id }}" >/dev/null 2>&1 || true
 
+  # HE1 owns this job (plan 2026-10-21-he1-loams-house-engine, Task 39,
+  # D1577): the oracle's `house-rust-front` target, a House built from this
+  # tree with its reads on the Rust engine (`--query-engine rust`, its
+  # `loams-house-rworker` workers) and its writes on chDB, through the front,
+  # on the HS1 `select` corpus and every HE1 task's corpus, compared with the
+  # pinned clickhouse-server 26.9.2.8. Nightly only (the dispatch). It reports
+  # and does not gate (R39.8): the triage it writes is the job's artifact
+  # until Tasks 41-44 triage what it finds.
+  house-rust-front:
+    name: "House engine: the oracle through the front"
+    needs: changes
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: protoc
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/dev' }}
+          workspaces: fabric -> target
+          key: house-rust-front
+      - name: build the House, its workers and the runner
+        working-directory: fabric
+        run: cargo build --locked -p loams-fabric -p loams-house-worker -p loams-house-engine -p loams-house-mine --bin loams-fabric --bin loams-house-worker --bin loams-house-rworker --bin loams-house-mine
+      - name: allow unprivileged user namespaces
+        run: |
+          f=/proc/sys/kernel/apparmor_restrict_unprivileged_userns
+          if [ -e "$f" ]; then sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; else echo "no $f"; fi
+      - name: the oracle (clickhouse-server 26.9.2.8)
+        run: |
+          oracle_port=$((30000 + RANDOM % 10000))
+          echo "ORACLE_PORT=$oracle_port" >> "$GITHUB_ENV"
+          docker run -d --name "he1-front-oracle-${{ github.run_id }}" -p "127.0.0.1:$oracle_port:8123" \
+            -e CLICKHOUSE_USER=oracle -e CLICKHOUSE_PASSWORD=oracle -e CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT=0 \
+            --ulimit nofile=262144:262144 \
+            docker.io/clickhouse/clickhouse-server:26.9.2.8@sha256:7b9a0b6e9ab7ef79db5c4f8a9808f880258704eb7b4af9309f9029c16e727a80
+          for _ in $(seq 1 90); do curl -fsS "http://127.0.0.1:$oracle_port/ping" >/dev/null 2>&1 && exit 0; sleep 1; done
+          docker logs "he1-front-oracle-${{ github.run_id }}" | tail -n 50
+          exit 1
+      - name: the House on the Rust engine
+        run: |
+          target="$(cd fabric && cargo metadata --format-version 1 --no-deps | jq -r .target_directory)/debug"
+          echo "TARGET_DIR=$target" >> "$GITHUB_ENV"
+          LOAMS_FABRIC="$target/loams-fabric" scripts/house/oracle.sh house-rust "$RUNNER_TEMP/house-rust"
+      - name: the corpora through the front (a report, R39.8)
+        continue-on-error: true
+        env:
+          LOAMS_ORACLE_PASSWORD: oracle
+        run: |
+          export LOAMS_ORACLE_HOUSE_RUST_KEY="$(tr -d '[:space:]' < "$RUNNER_TEMP/house-rust/house.key")"
+          "$TARGET_DIR/loams-house-mine" oracle --only house-rust-front --case select/ --case he1- \
+            --target-url "clickhouse-server@26.9=http://127.0.0.1:$ORACLE_PORT/" 2>&1 | tee house-rust-front.txt
+          exit "${PIPESTATUS[0]}"
+      - name: the report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: house-rust-front
+          path: |
+            house-rust-front.txt
+            conformance/clickhouse/oracle/triage.toml
+          if-no-files-found: ignore
+      - name: the House's log on failure
+        if: failure()
+        run: tail -n 200 "${XDG_STATE_HOME:-$HOME/.local/state}/loams-oracle/house-rust.log" || true
+      - name: stop the oracle and the House
+        if: always()
+        run: |
+          scripts/house/oracle.sh down >/dev/null 2>&1 || true
+          docker rm -f "he1-front-oracle-${{ github.run_id }}" >/dev/null 2>&1 || true
+
   # CN2 owns this job (plan 2026-10-10-cn2-connectors, Task 4): the connector
   # SDK alone, the crate every native connector family builds on. It needs no
   # protoc and no services (the in-memory Fabric and the reference connector
