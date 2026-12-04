@@ -30,6 +30,11 @@ setup = "corpus/he1/28/setup.sql"
 cases = "corpus/he1/28/cases"
 
 [[corpus]]
+name = "he1-29"
+setup = "corpus/he1/29/setup.sql"
+cases = "corpus/he1/29/cases"
+
+[[corpus]]
 name = "he1-30"
 setup = "corpus/he1/30/setup.sql"
 cases = "corpus/he1/30/cases"

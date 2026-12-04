@@ -1,0 +1,1 @@
+SELECT project, finalizeAggregation(uniqMergeState(profiles)), finalizeAggregation(countMergeState(c)), finalizeAggregation(quantilesMergeState(0.5, 0.9, 0.99)(q)) FROM t29_amt GROUP BY project ORDER BY project
