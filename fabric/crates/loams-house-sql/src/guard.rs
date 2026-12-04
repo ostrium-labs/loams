@@ -995,6 +995,22 @@ impl<'a> Guard<'a> {
                 message: format!("Function {written} cannot have parameters"),
             });
         }
+        // `optimize_injective_functions_inside_uniq` (on by default): an
+        // injective function of one argument inside `uniq*` is dropped, so
+        // `uniq(toString(x))` hashes `x` (plan HE1 Task 29, R29.6).
+        if known.aggregate
+            && over.is_none()
+            && UNIQ_FUNCTIONS.contains(&known.canonical.as_str())
+            && let FunctionArguments::List(list) = args
+        {
+            for a in &mut list.args {
+                if let FunctionArg::Unnamed(FunctionArgExpr::Expr(e)) = a {
+                    while let Some(inner) = injective_argument(e) {
+                        *e = inner;
+                    }
+                }
+            }
+        }
         let mut planned = known.canonical.clone();
         // The outermost `-If` of an aggregate is DataFusion's `FILTER (WHERE
         // cond)`, its last argument (plan HE1 Task 28); an inner one, or one
@@ -1018,7 +1034,10 @@ impl<'a> Guard<'a> {
         }
         // ClickHouse's `count()` and `count(*)` count rows: `count(1)` here
         // (the column name was taken from the text before this rewrite), also
-        // under combinators (`countOrNull()`).
+        // under combinators (`countOrNull()`). Under `-State` the planned
+        // name ends in `()` so the state's type is `AggregateFunction(count)`
+        // as ClickHouse's, not the stand-in's (plan HE1 Task 29, R29.5).
+        let mut rows_only = false;
         if planned == "count"
             || (known.aggregate
                 && crate::aggregates::split(&planned).is_some_and(|(b, _)| b == "count"))
@@ -1037,6 +1056,7 @@ impl<'a> Guard<'a> {
                         ) =>
                 {
                     list.args = vec![one()];
+                    rows_only = true;
                 }
                 FunctionArguments::None => {
                     *args = FunctionArguments::List(FunctionArgumentList {
@@ -1044,12 +1064,20 @@ impl<'a> Guard<'a> {
                         args: vec![one()],
                         clauses: vec![],
                     });
+                    rows_only = true;
                 }
                 _ => {}
             }
         }
         let planned = if known.aggregate {
-            crate::aggregates::planned_name(&planned, &params)
+            let n = crate::aggregates::planned_name(&planned, &params);
+            let state = crate::aggregates::split(&planned)
+                .is_some_and(|(_, c)| c.contains(&crate::aggregates::Combinator::State));
+            if rows_only && state && params.is_empty() {
+                format!("{n}()")
+            } else {
+                n
+            }
         } else if known.canonical == "mapFilter" && one_parameter_lambda_first(args) {
             MAP_FILTER_TUPLE.to_string()
         } else {
@@ -1569,6 +1597,60 @@ fn setting_text(v: &Expr) -> String {
             ..
         }) => s.clone(),
         other => other.to_string(),
+    }
+}
+
+/// The aggregates `UniqInjectiveFunctionsEliminationPass` rewrites.
+const UNIQ_FUNCTIONS: &[&str] = &[
+    "uniq",
+    "uniqExact",
+    "uniqHLL12",
+    "uniqCombined",
+    "uniqCombined64",
+    "uniqTheta",
+];
+
+/// One-argument functions whose `isInjective` is true and which keep their
+/// argument's nullability (so the `Null` combinator skips the same rows):
+/// `toString`, `negate`, `bitNot`, `reverse`, `materialize`, `hex`,
+/// `UUIDNumToString`, `IPv6NumToString` and `IPv4NumToString` (26.9's
+/// `src/Functions`). `tuple` is left alone: `tuple(Nullable)` is not
+/// `Nullable`.
+const INJECTIVE_UNARY: &[&str] = &[
+    "toString",
+    "negate",
+    "bitNot",
+    "reverse",
+    "materialize",
+    "hex",
+    "UUIDNumToString",
+    "IPv6NumToString",
+    "IPv4NumToString",
+];
+
+/// The argument of `e` when `e` is a call of an injective one-argument
+/// function (`toString(x)` → `x`).
+fn injective_argument(e: &Expr) -> Option<Expr> {
+    let Expr::Function(f) = e else {
+        return None;
+    };
+    if f.over.is_some() || f.filter.is_some() || !matches!(f.parameters, FunctionArguments::None) {
+        return None;
+    }
+    let name = f.name.to_string();
+    let known = functions::resolve(name.trim_matches('"'))?;
+    if known.aggregate || !INJECTIVE_UNARY.contains(&known.canonical.as_str()) {
+        return None;
+    }
+    let FunctionArguments::List(list) = &f.args else {
+        return None;
+    };
+    if list.duplicate_treatment.is_some() || !list.clauses.is_empty() {
+        return None;
+    }
+    match list.args.as_slice() {
+        [FunctionArg::Unnamed(FunctionArgExpr::Expr(x))] => Some(x.clone()),
+        _ => None,
     }
 }
 
