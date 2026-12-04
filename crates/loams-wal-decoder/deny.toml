@@ -69,9 +69,9 @@ ignore = [
     # through sqlx-core 0.8 and tokio-tungstenite 0.24; remove when they move to 1.x.
     { id = "RUSTSEC-2026-0414", reason = "pulldown-cmark wikilink event growth: not reachable; loams-agentd-proto parses with Parser::new, so ENABLE_WIKILINKS is off; remove with the bump to 0.13.5 on or after 2026-11-04" },
     { id = "RUSTSEC-2026-0385", reason = "ctutils constant-time mask and u128 comparison branches: the fixed 0.4.4 is from 2026-10-23, under the 14-day rule; Loams ships only 64-bit targets; bump on or after 2026-11-06" },
-    { id = "RUSTSEC-2026-0391", reason = "zstd stream context reuse leaks an abandoned stream's data, via arrow-ipc 58 (datafusion, lance in loams-collection) and loams-hot: the fixed zstd 0.14.3 is under the 14-day rule and arrow-ipc 58 pins zstd 0.13; revisit 2026-11-10" },
-    { id = "RUSTSEC-2026-0398", reason = "zstd-safe Seekable::decompress length past capacity, via zstd 0.13/0.14 (arrow-ipc 58, loams-hot); no Loams code uses the seekable format; the fixed zstd-safe 8.2.0 is under the 14-day rule; revisit 2026-11-10" },
-    { id = "RUSTSEC-2026-0403", reason = "zstd-safe uninitialized memory when a legacy (v0.4-v0.7) frame fails to stream-decompress, via zstd 0.13/0.14 (arrow-ipc 58, loams-hot): the fixed zstd-safe 8.2.0 is under the 14-day rule; revisit 2026-11-10" },
+    { id = "RUSTSEC-2026-0391", reason = "zstd stream context reuse leaks an abandoned stream's data, via zstd 0.13.3 only (arrow-ipc 58 pins it; datafusion, lance in loams-collection); no 0.13.x fix; remove with arrow 59" },
+    { id = "RUSTSEC-2026-0398", reason = "zstd-safe 7.3.0 Seekable::decompress length past capacity, via zstd 0.13.3 (arrow-ipc 58); no Loams code uses the seekable format; remove with arrow 59" },
+    { id = "RUSTSEC-2026-0403", reason = "zstd-safe 7.3.0 uninitialized memory when a legacy (v0.4-v0.7) frame fails to stream-decompress, via zstd 0.13.3 (arrow-ipc 58): no 7.x fix; remove with arrow 59" },
     { id = "RUSTSEC-2026-0410", reason = "zstd-sys wasm32 allocator shim, via zstd 0.13/0.14 (arrow-ipc 58, loams-hot): reachable only on wasm32, and Loams builds zstd for native targets only; the fixed zstd-sys 2.1.2 is under the 14-day rule; revisit 2026-11-10" },
     { id = "RUSTSEC-2026-0381", reason = "webpki-roots 0.26.11 re-exports webpki-roots 1.0.10, which drops the distrusted emSign roots; the 0.26 shim carries no certificates" },
 ]
