@@ -1,0 +1,100 @@
+// Licensed to the Apache Software Foundation (ASF) under one
+// or more contributor license agreements.  See the NOTICE file
+// distributed with this work for additional information
+// regarding copyright ownership.  The ASF licenses this file
+// to you under the Apache License, Version 2.0 (the
+// "License"); you may not use this file except in compliance
+// with the License.  You may obtain a copy of the License at
+//
+//   http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing,
+// software distributed under the License is distributed on an
+// "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+// KIND, either express or implied.  See the License for the
+// specific language governing permissions and limitations
+// under the License.
+
+// a2a_jwt exercises trusted-issuer (JWKS) tokens; both the legacy verifier and
+// the server's ported trusted-issuer path verify them.
+mod a2a_jwt;
+mod cg;
+// Raw TCP framing (connect, hand-crafted frames, root register) for the
+// server suites that send what the SDK cannot.
+pub(crate) mod raw_tcp;
+// Legacy login codes (LOGIN_USER / LOGIN_WITH_PAT) have no the server handler;
+// they must evict typed (MalformedLogin), not stall or reply empty-ok.
+mod legacy_login_vsr;
+// A non-replicated code no read serves (unknown, or table-listed without an
+// arm) must deny typed (InvalidCommand) at the read gate, and an undeclared
+// operation byte at the funnel, not stall or reply empty-ok.
+mod unknown_code_vsr;
+// A read held for the metadata frontier runs off the connection drain, so a
+// frame pipelined behind it gets its reply first.
+mod pipelined_frames_vsr;
+// A failed credential login must report the credential failure, not the
+// payload shape it fell through to.
+mod login_credentials_vsr;
+// Poll addressing + timestamp semantics: typed PartitionNotFound on a bad
+// partition id, at-or-after timestamp polls.
+mod poll_semantics_vsr;
+// Create-topic static bounds deny typed before consensus.
+mod topic_admission_vsr;
+// Stats aggregates the cross-shard connected-client count, not a hardcoded 0.
+mod stats_vsr;
+// /metrics carries per-topic size and message count.
+mod topic_metrics_vsr;
+// Shared HTTP transport plumbing (session + verb helpers) for the raw-HTTP
+// server suites below.
+pub(crate) mod http_client;
+// Raw-HTTP data-plane contract against the server's shard-0 listener.
+mod http_vsr;
+// Raw-HTTP wire-contract residue against the server (status codes + typed error
+// bodies); the RBAC matrix lives in permissions_scenario.
+mod http_rbac;
+// End-to-end HTTPS: the server serves the REST listener over TLS and negotiates
+// HTTP/2 via ALPN.
+mod http_tls;
+// The iggy-view response header: on authenticated success and redirect
+// responses only, never on errors or /ping, relayed from the primary.
+mod http_view_header;
+// An unqualified REST read must not answer below what the same caller was told
+// committed, on the node that accepted the write and has not applied it yet.
+mod http_read_your_writes;
+// Binary GetClusterMetadata must serve the real roster from a VSR cluster.
+mod cluster_metadata_vsr;
+// A declared node.advertised_address outranks the bind address a
+// cluster-disabled server would otherwise publish.
+mod cluster_metadata_advertised;
+// Listeners bound to :0 must publish the OS-chosen ports through the runtime
+// config dump and both cluster-metadata spines.
+mod port_discovery;
+// A metadata view change must persist the advanced view and recover it from disk
+// across a replica restart.
+mod cluster_view_durability_vsr;
+// A partition view change must persist the advanced view in that group's own
+// superblock and recover it from disk across a replica restart.
+mod partition_view_durability_vsr;
+// 80-case race matrix with hardcoded HTTP variants (test_matrix bypasses
+// the harness transport filter).
+mod concurrent_addition;
+// The node-wide cap on client sockets closes a socket past it at accept.
+mod connections_limit_vsr;
+mod consumer_offset_quota_vsr;
+// A write that runs out of file descriptors flushes, then exits with status 4.
+mod descriptor_exhaustion_vsr;
+mod general;
+mod partitions_limit_vsr;
+// The expired-token cleaner deletes under the reserved client id, and later
+// writes must still commit behind that delete.
+mod personal_access_token_cleaner_vsr;
+// The per-shard segment cleaner deletes expired / oversize segments from disk.
+mod message_cleanup;
+mod message_retrieval;
+// Server restarts, consumer-group barriers, and DeleteSegments maintenance.
+// The full restart matrix (consumer variants included) runs under the server:
+// a restarted replica rejoins via the view probe + journal repair.
+mod delete_segments;
+pub(crate) mod scenarios;
+mod specific;
+mod telemetry;

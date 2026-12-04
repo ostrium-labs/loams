@@ -45,6 +45,7 @@ healthcheck, except `loams-gateway` and `loams-temporal`, which have no client m
 | `loams-pg-control` | `loams` with features `postgres,tikv` and the standalone `docker-compose` CLI: `pg-control` and `pg-runner` (`--profile postgres-control`; from 0.1.0) |
 | `loams-gateway` | `loams-gateway` with features `spark,temporal` (preview): the Postgres front door, managed RisingWave behind Loams auth, Spark Connect and Temporal modules; compose's `engine-gateway`. It has no healthcheck; use the admin port's `/healthz` |
 | `loams-temporal` | the Temporal gateway (preview, design 74): the standalone `loams-temporal` binary, run by `compose.compute.yaml`'s profile `temporal-gateway` (below; from 0.1.3) |
+| `loams-iggy` | `iggy-server`, the `iggy` CLI and `iggy-gateway-kafka` from `vendor/iggy` (Apache Iggy with the Kafka gateway, design §32 §5.10): the one image pair the `kafka` profile runs. Built from `vendor/iggy` as its context; Apache-2.0, not an ASF release |
 
 ```sh
 deploy/release/build.sh loams                        # both platforms, local manifest list

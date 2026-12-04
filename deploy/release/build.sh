@@ -7,8 +7,9 @@
 #   deploy/release/build.sh [options] [image...]
 #
 #   image            loams, loams-fabric, loams-agentd, loams-pg-control,
-#                    loams-gateway, loams-temporal [default: all six]; managed Spark's
-#                    (preview, opt in): loams-spark-proxy, loams-sail, loams-spark
+#                    loams-gateway, loams-temporal, loams-iggy [default: the first
+#                    six]; managed Spark's (preview, opt in): loams-spark-proxy,
+#                    loams-sail, loams-spark
 #   --version V      the version tag [default: the tag on HEAD, else 0.0.0-dev.<sha>]
 #   --registry R     [default: ghcr.io/ostrium-labs, or $LOAMS_REGISTRY]
 #   --platforms P    comma-separated [default: linux/amd64,linux/arm64]
@@ -46,7 +47,7 @@ while (($#)); do
     --jobs) jobs="${2:?--jobs needs a value}"; shift 2 ;;
     --arch-tag) arch_tag=1; shift ;;
     -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    loams|loams-fabric|loams-agentd|loams-pg-control|loams-gateway|loams-temporal|loams-spark-proxy|loams-sail|loams-spark) images+=("$1"); shift ;;
+    loams|loams-fabric|loams-agentd|loams-pg-control|loams-gateway|loams-temporal|loams-iggy|loams-spark-proxy|loams-sail|loams-spark) images+=("$1"); shift ;;
     *) die "unknown argument: $1" ;;
   esac
 done
@@ -92,13 +93,17 @@ for image in "${images[@]}"; do
   file="$root/deploy/release/Containerfile.$image"
   [[ -f "$file" ]] || die "no $file"
   ref="$registry/$image"
+  # vendor/iggy is its own source tree: give the image that context so
+  # cargo-chef does not hash the whole Loams repository.
+  context="$root"
+  [[ "$image" == loams-iggy ]] && context="$root/vendor/iggy"
   echo "build.sh: $ref:{${tags[*]}} for $platforms ($engine)"
   case "$engine" in
     podman)
       # A manifest list per image; --format docker keeps the HEALTHCHECK.
       podman manifest rm "$ref:${tags[0]}" >/dev/null 2>&1 || true
       podman build --format docker --platform "$platforms" --manifest "$ref:${tags[0]}" \
-        "${build_args[@]}" -f "$file" "$root"
+        "${build_args[@]}" -f "$file" "$context"
       for t in "${tags[@]:1}"; do podman tag "$ref:${tags[0]}" "$ref:$t"; done
       if ((push)); then
         for t in "${tags[@]}"; do
@@ -115,7 +120,7 @@ for image in "${images[@]}"; do
       tag_args=()
       for t in "${tags[@]}"; do tag_args+=(-t "$ref:$t"); done
       docker buildx build --platform "$platforms" "${build_args[@]}" \
-        "${tag_args[@]}" "${out[@]}" -f "$file" "$root"
+        "${tag_args[@]}" "${out[@]}" -f "$file" "$context"
       ;;
   esac
 done

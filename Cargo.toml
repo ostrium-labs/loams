@@ -6,7 +6,12 @@ members = ["crates/*", "bench/git-wal", "bench/gateway", "bench/all/loadgen", "b
 # loams-wal-decoder is a workspace of its own: it links the Neon fork's
 # crates, whose dependency tree stays out of this lockfile and licence check
 # (PG2 ruling R31.3, owner ruling 2026-10-08).
-exclude = ["crates/loams-wal-decoder"]
+#
+# vendor/iggy is Apache Iggy with the Kafka gateway (D1796-D1798), imported by
+# `git subtree` with its own Cargo.toml, Cargo.lock, toolchain and licence
+# check. Keeping it out of this workspace keeps its io_uring/compio tree and
+# 190-commit divergence from upstream out of the engine's lockfile and build.
+exclude = ["crates/loams-wal-decoder", "vendor/iggy"]
 
 [workspace.package]
 version = "0.1.4"

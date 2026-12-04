@@ -1,0 +1,93 @@
+# syntax=docker/dockerfile:1.7
+# Loams' Kafka-compatible event log (ghcr.io/ostrium-labs/loams-iggy):
+# iggy-server, the iggy CLI and iggy-gateway-kafka from vendor/iggy, so the
+# server and the Kafka gateway always move as one tested pair (Iggy's wire
+# protocol is pre-1.0; D1796-D1798). Built by deploy/release/build.sh with
+# vendor/iggy as the context. The default command runs iggy-server; the
+# `kafka` compose profile runs the gateway from the same image.
+#
+# vendor/iggy is Apache Iggy (Apache-2.0). It is not an Apache Software
+# Foundation release; vendor/iggy/PROVENANCE.md records the import.
+ARG RUST_VERSION=1.99.1
+
+FROM lukemathwalker/cargo-chef:latest-rust-${RUST_VERSION}-trixie AS chef
+WORKDIR /app
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
+    curl \
+    libhwloc-dev \
+    libudev-dev \
+    libssl-dev \
+    pkg-config \
+    xz-utils \
+    && rm -rf /var/lib/apt/lists/*
+
+# The web UI iggy-server embeds (core/server/build.rs). Debian's own Node
+# cannot load the TypeScript Vite config; the official image's Node can.
+FROM node:24-trixie-slim AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build:static
+
+FROM chef AS planner
+COPY . .
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS builder
+# Dependencies first: this layer is keyed on recipe.json only, so a source
+# change in Loams' vendored tree reuses it from the registry cache.
+COPY --from=planner /app/recipe.json recipe.json
+RUN cargo chef cook --release --locked --recipe-path recipe.json \
+    -p server -p iggy-cli -p iggy-gateway-kafka
+
+COPY . .
+COPY --from=web /web/build/static /app/web/build/static
+COPY --from=web /web/node_modules /app/web/node_modules
+# third-party-licenses.sh renders the web's npm licenses with Node, npm and npx.
+COPY --from=web /usr/local/bin/node /usr/local/bin/node
+COPY --from=web /usr/local/lib/node_modules /usr/local/lib/node_modules
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && \
+    ln -s ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx
+RUN cargo build --release --locked \
+    --bin iggy-server --bin iggy --bin iggy-gateway-kafka && \
+    cp target/release/iggy-server target/release/iggy target/release/iggy-gateway-kafka /app/
+
+# Apache License 2.0 section 4: convenience binaries carry the license text
+# of bundled code.
+RUN TARGET="$(uname -m)-unknown-linux-musl" && \
+    curl -sSfL --retry 5 --retry-all-errors \
+      "https://github.com/EmbarkStudios/cargo-about/releases/download/0.9.0/cargo-about-0.9.0-${TARGET}.tar.gz" \
+      | tar -xz -C /usr/local/bin --strip-components=1 "cargo-about-0.9.0-${TARGET}/cargo-about" && \
+    ./scripts/ci/third-party-licenses.sh --generate \
+      --manifest core/server/Cargo.toml \
+      --manifest core/cli/Cargo.toml \
+      --manifest gateways/kafka/Cargo.toml \
+      --manifest web \
+      --output /app/LICENSE-binary
+
+FROM debian:trixie-slim AS runtime
+ARG VERSION=0.0.0-dev
+ARG REVISION=unknown
+LABEL org.opencontainers.image.title="loams-iggy" \
+      org.opencontainers.image.description="iggy-server, the iggy CLI and iggy-gateway-kafka for Loams' Kafka profile, built from vendor/iggy. Includes Apache Iggy; not an Apache Software Foundation release." \
+      org.opencontainers.image.source="https://github.com/ostrium-labs/loams" \
+      org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.version="${VERSION}" \
+      org.opencontainers.image.revision="${REVISION}"
+WORKDIR /app
+# netcat-openbsd: the gateway's healthcheck is a TCP probe.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    ca-certificates \
+    libhwloc15 \
+    libudev1 \
+    netcat-openbsd \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=builder /app/iggy-server /usr/local/bin/iggy-server
+COPY --from=builder /app/iggy /usr/local/bin/iggy
+COPY --from=builder /app/iggy-gateway-kafka /usr/local/bin/iggy-gateway-kafka
+COPY --from=builder /app/LICENSE-binary /usr/share/doc/loams-iggy/LICENSE-binary
+COPY LICENSE NOTICE PROVENANCE.md /usr/share/doc/loams-iggy/
+
+CMD ["/usr/local/bin/iggy-server"]

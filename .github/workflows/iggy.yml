@@ -1,0 +1,171 @@
+name: Kafka gateway (vendored Iggy)
+
+# vendor/iggy is Apache Iggy with the Kafka wire gateway (design §32 §5.10,
+# D1796-D1798). It is its own Cargo workspace, so the root ci.yml does not see
+# it: this workflow runs the gateway's lean required check and, nightly, the
+# full client matrix and oracle comparison. vendor/iggy/.github/ is inert.
+on:
+  push:
+    branches: [main, dev]
+    paths:
+      - "vendor/iggy/**"
+      - "crates/loams-iggy-sink/**"
+      - ".github/workflows/iggy.yml"
+      - "deploy/release/Containerfile.loams-iggy"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "vendor/iggy/**"
+      - "crates/loams-iggy-sink/**"
+      - ".github/workflows/iggy.yml"
+      - "deploy/release/Containerfile.loams-iggy"
+  schedule:
+    # Nightly full matrix and oracle comparison on the default branch.
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iggy-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: 0
+  IGGY_CI_BUILD: "true"
+
+jobs:
+  gateway:
+    name: "Gateway: lint and test"
+    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: protoc
+        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev
+
+      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
+        if: runner.environment == 'github-hosted'
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev' }}
+          workspaces: vendor/iggy -> target
+
+      - uses: taiki-e/install-action@badb8c3638e0b773c6c17a6025c2306a8f1c4303 # nextest, 2026-10-02
+        with:
+          tool: cargo-nextest
+
+      - name: Setup Java (host javac for the real-client probes)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Format
+        working-directory: vendor/iggy
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (gateway)
+        working-directory: vendor/iggy
+        run: cargo clippy --locked -p iggy-gateway-kafka --all-targets -- -D warnings
+
+      - name: Build iggy-server
+        working-directory: vendor/iggy
+        run: cargo build --locked -p server --bin iggy-server
+
+      - name: Wire fixtures
+        working-directory: vendor/iggy
+        run: ./gateways/kafka/scripts/ci-wire-fixtures.sh generate
+
+      - name: Free disk for the nightly client matrix
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        shell: bash
+        run: |
+          # RisingWave's image alone unpacks to about 7.6 GB; Flink and Connect add 2 GB more.
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Pull client images
+        working-directory: vendor/iggy
+        shell: bash
+        run: |
+          # The suites run containers with --pull never; read every pinned
+          # image tag out of the test sources so a bump cannot desync.
+          images=$(grep -rhoP '^(pub )?const [A-Z0-9_]*_IMAGE: &str = "\K[^"]+' gateways/kafka/tests | sort -u)
+          for image in $images; do
+            timeout 600 docker pull -q "$image"
+          done
+          if [[ "$GITHUB_EVENT_NAME" == schedule || "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            # The client matrix's nightly clients (Vector, Fluent Bit, RisingWave,
+            # Flink, Connect with Debezium): `*_NIGHTLY` constants.
+            nightly=$(grep -rhoP '^pub const [A-Z0-9_]*_NIGHTLY: &str = "\K[^"]+' gateways/kafka/tests | sort -u)
+            for image in $nightly; do
+              timeout 900 docker pull -q "$image"
+            done
+            echo "KAFKA_CLIENT_MATRIX_FULL=1" >> "$GITHUB_ENV"
+          fi
+
+      - name: Test (gateway)
+        working-directory: vendor/iggy
+        env:
+          KAFKA_FIXTURES_REQUIRED: "1"
+          KAFKA_E2E_REQUIRED: "1"
+          KAFKA_ORACLE_REPORT: ${{ runner.temp }}/oracle-report.txt
+          KAFKA_CLIENT_MATRIX_DIR: ${{ runner.temp }}/client-matrix
+        run: cargo nextest run --locked -p iggy-gateway-kafka --profile ci --no-fail-fast
+
+      - name: Oracle report
+        if: always()
+        shell: bash
+        run: |
+          report="$RUNNER_TEMP/oracle-report.txt"
+          {
+            echo "### Gateway vs oracles"
+            echo
+            echo '```text'
+            if [[ -s "$report" ]]; then cat "$report"; else echo "(no report: the oracle suite did not finish)"; fi
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Client matrix
+        if: always()
+        shell: bash
+        run: |
+          dir="$RUNNER_TEMP/client-matrix"
+          {
+            echo "### Client compatibility matrix"
+            echo
+            if compgen -G "$dir/*.md" > /dev/null; then
+              for file in "$dir"/smoke.md "$dir"/nightly-*.md; do
+                [[ -f "$file" ]] && { cat "$file"; echo; }
+              done
+            else
+              echo "(no matrix: the client matrix did not finish)"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the client matrix
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: iggy-client-matrix
+          path: ${{ runner.temp }}/client-matrix
+          if-no-files-found: ignore
+          retention-days: 30
+
+  required:
+    name: Kafka gateway required
+    needs: [gateway]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - shell: bash
+        env:
+          GATEWAY: ${{ needs.gateway.result }}
+        run: |
+          echo "gateway=$GATEWAY"
+          [[ "$GATEWAY" == success ]] || exit 1
