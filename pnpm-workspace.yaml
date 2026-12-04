@@ -30,7 +30,7 @@ catalog:
   '@connectrpc/connect-query': 2.3.1
   zod: 4.6.7
   echarts: 6.1.0
-  '@xyflow/react': 12.12.0
+  '@xyflow/react': 13.0.1
   tailwindcss: 4.3.3
   '@tailwindcss/vite': 4.3.3
   # Studio's file viewer and diff panel (SD1 Tasks 20, 21; rulings T0-4, T0-5):

@@ -8,7 +8,7 @@
     "@loams-core/data": "workspace:*",
     "@loams-core/chart-specs": "workspace:*",
     "cordis": "^4.0.0-rc.11",
-    "flint-chart": "~0.5.1",
+    "flint-chart": "~1.1.0",
     "@loams-core/types": "workspace:*"
   },
   "scripts": {
