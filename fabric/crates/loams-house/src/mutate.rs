@@ -513,6 +513,8 @@ async fn count(
                 input: None,
                 output: Output::Blocks,
                 database: Some(database.to_string()),
+                tables: Vec::new(),
+                inline: Vec::new(),
             })
             .await?;
         String::from_utf8_lossy(&out.bytes)

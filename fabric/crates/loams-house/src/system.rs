@@ -402,6 +402,8 @@ pub async fn shape(lease: &mut WorkerLease, table: &str) -> Result<Vec<ShapeColu
         input: None,
         output: Output::Blocks,
         database: None,
+        tables: Vec::new(),
+        inline: Vec::new(),
     };
     let collected = lease.run(execute).await?;
     let text = String::from_utf8_lossy(&collected.bytes);

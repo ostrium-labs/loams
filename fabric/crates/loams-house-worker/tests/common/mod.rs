@@ -61,6 +61,8 @@ pub fn statement(sql: &str, format: &str) -> Execute {
         input: None,
         output: Output::Blocks,
         database: None,
+        tables: Vec::new(),
+        inline: Vec::new(),
     }
 }
 

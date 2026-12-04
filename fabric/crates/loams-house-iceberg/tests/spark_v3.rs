@@ -23,7 +23,7 @@ use common::{context, local};
 use datafusion::arrow::array::{Array, AsArray, RecordBatch};
 use datafusion::arrow::compute::{cast, concat_batches};
 use datafusion::arrow::datatypes::{DataType, Int64Type};
-use loams_house_iceberg::{TablePin, provider};
+use loams_house_iceberg::{PinExt, TablePin, provider};
 use loams_house_sql::Registry;
 
 /// The warehouse's namespace directory (`<warehouse>/v3`).
@@ -60,9 +60,13 @@ fn pin(table: &str) -> TablePin {
         .unwrap_or_else(|| panic!("{table}: no metadata file"))
         .1;
     let bytes = std::fs::read(&newest).unwrap();
-    let mut pin =
-        TablePin::from_metadata_json("v3", table, &format!("file://{}", newest.display()), &bytes)
-            .unwrap();
+    let mut pin = <TablePin as PinExt>::from_metadata_json(
+        "v3",
+        table,
+        &format!("file://{}", newest.display()),
+        &bytes,
+    )
+    .unwrap();
     assert!(
         pin.external,
         "{table}: Spark's table has no House properties"

@@ -167,6 +167,8 @@ fn execute(
         } else {
             st.database.clone()
         }),
+        tables: Vec::new(),
+        inline: Vec::new(),
     }
 }
 

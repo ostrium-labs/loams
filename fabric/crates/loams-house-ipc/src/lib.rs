@@ -1,10 +1,12 @@
-//! `hsw1`: the frames between the Loams House front and its chDB workers
-//! (design §49 §4.2, HS1 Task 2).
+//! `hsw1`: the frames between the Loams House front and its workers (design
+//! §49 §4.2, HS1 Task 2; version 2, D1578, plan HE1 Task 39).
 //!
-//! The front (`loams-fabric house`, which links no libchdb) and the worker
-//! (`loams-house-worker`, the only binary that does) talk over one Unix-domain
-//! socket per worker. The worker inherits its end as fd 3. This crate is the whole
-//! contract between them, and it carries no libchdb, so the front can depend on it.
+//! The front (`loams-fabric house`, which links no libchdb) and its workers talk
+//! over one Unix-domain socket per worker. A chDB worker (`loams-house-worker`,
+//! the only binary that links libchdb) inherits its end as fd 3; a Rust worker
+//! (`loams-house-rworker`, plan HE1 Task 39) as fd 0 as well (R39.4). This crate
+//! is the whole contract between them, and it carries neither libchdb nor
+//! DataFusion, so the front can depend on it.
 //!
 //! # The wire
 //!
@@ -33,6 +35,16 @@
 //!         <------------------------------- Execute …
 //! ```
 //!
+//! # Version 2 (D1578)
+//!
+//! A Rust worker says so in [`Ready::engine`]. It answers [`Frame::Resolve`]
+//! (what a statement reads and calls, from the engine's own front end) with
+//! [`Frame::Resolved`] in place of `Analyze`'s `EXPLAIN AST`, and its
+//! `Execute` carries the statement's tables as read pins
+//! ([`Execute::tables`], [`pin::TablePin`]) and the `system` tables the front
+//! fills ([`Execute::inline`]) in place of view DDL. A chDB worker answers
+//! `Resolve` with an error and refuses an `Execute` that carries pins.
+//!
 //! Every request (`Bind`, `Execute`) ends in exactly one terminal frame: `Done`
 //! (success) or `Error` (failure). A successful `Execute` sends `Stats` just before
 //! its `Done`. There is **no `Cancel` frame**: cancelling is `SIGKILL` of the
@@ -47,7 +59,10 @@ use bytes::Bytes;
 use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 
+pub mod pin;
 pub mod policy;
+
+pub use pin::{ChColumn, ChTableInfo, InlineTable, ReadMode, TablePin};
 
 /// Whether this build has the test-only hooks (`test-hooks`): `Frame::Abort`,
 /// `Frame::Probe`, and the worker's `--test-open-acl` (HS1 ruling R-ACL.1), which
@@ -57,8 +72,10 @@ pub const TEST_HOOKS: bool = cfg!(feature = "test-hooks");
 /// The protocol's name, for logs and the `Ready` check.
 pub const PROTOCOL_NAME: &str = "hsw1";
 
-/// The version byte every frame carries: `hsw1` is version 1.
-pub const PROTOCOL_VERSION: u8 = 1;
+/// The version byte every frame carries: 2 since the Rust worker's read pins
+/// and `Resolve` (D1578, plan HE1 Task 39). A front and its workers are built
+/// together, so a worker of another version is refused at `Ready`.
+pub const PROTOCOL_VERSION: u8 = 2;
 
 /// The largest frame body, version byte included: 16 MiB. Bigger engine blocks
 /// are split into [`Chunk`]s of at most [`CHUNK_BYTES`].
@@ -179,6 +196,13 @@ pub enum Frame {
     Analyze(Analyze),
     /// worker → front: what `Analyze` found. Terminal.
     Analyzed(Analysis),
+    /// front → Rust worker (hsw1 v2, D1578): what a statement reads and calls,
+    /// from the engine's own front end, in place of `Analyze`'s `EXPLAIN AST`:
+    /// the front pins the tables and holds the functions to the security list.
+    /// Nothing runs. Answered by `Resolved` or `Error`.
+    Resolve(Resolve),
+    /// Rust worker → front: what `Resolve` found. Terminal.
+    Resolved(Resolution),
     /// front → worker, tests only: `abort()` now. What
     /// `crash_does_not_reach_the_front` uses to crash a worker on demand. Last, so
     /// a worker built without it fails to decode it and exits, which is also a crash.
@@ -232,6 +256,8 @@ impl Frame {
             Self::Classified(_) => "Classified",
             Self::Analyze(_) => "Analyze",
             Self::Analyzed(_) => "Analyzed",
+            Self::Resolve(_) => "Resolve",
+            Self::Resolved(_) => "Resolved",
             #[cfg(feature = "test-hooks")]
             Self::Abort => "Abort",
             #[cfg(feature = "test-hooks")]
@@ -288,6 +314,35 @@ pub struct Ready {
     /// front's read views name (HS1 Task 11); `None` when it reads no bucket
     /// (an in-process worker).
     pub s3_endpoint: Option<String>,
+    /// Which engine the worker runs (hsw1 v2): a pool of one kind refuses a
+    /// worker of the other.
+    pub engine: EngineKind,
+}
+
+/// The engine a worker runs (D1577, D1578).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum EngineKind {
+    /// chDB (`loams-house-worker`): reads, writes, DDL.
+    #[default]
+    Chdb,
+    /// The Loams House Rust engine (`loams-house-rworker`): reads in HE1.
+    Rust,
+}
+
+impl EngineKind {
+    /// `chdb` or `rust`.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Chdb => "chdb",
+            Self::Rust => "rust",
+        }
+    }
+}
+
+impl std::fmt::Display for EngineKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(self.as_str())
+    }
 }
 
 /// ClickHouse's class of a statement (`chdb_query_class`).
@@ -337,6 +392,45 @@ pub struct Analysis {
     /// `EXPLAIN QUERY TREE run_passes = 0` of the statement, the same way, when it
     /// is a query (`EXPLAIN QUERY TREE` takes nothing else).
     pub query_tree: Option<String>,
+}
+
+/// A statement for a Rust worker to resolve (hsw1 v2): its text, its query
+/// parameters, and the current database its unqualified names are in.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Resolve {
+    /// The statement, as the worker will run it.
+    pub sql: String,
+    /// `param_<name>` values.
+    pub params: Vec<(String, String)>,
+    /// The statement's current database.
+    pub database: String,
+}
+
+/// A table a statement reads, as the Rust engine resolved it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResolvedTable {
+    /// The name's parts, unquoted: `[db, t]` or `[t]` (in the current
+    /// database).
+    pub name: Vec<String>,
+    /// Whether it is read with `FINAL`.
+    pub final_: bool,
+}
+
+/// What `Resolve` found (hsw1 v2, D1578): the Rust engine's own reading of the
+/// statement (plan HE1 Task 22's `Resolution`).
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Resolution {
+    /// The tables it reads, in the order they appear.
+    pub tables: Vec<ResolvedTable>,
+    /// The ClickHouse functions it calls, by canonical name.
+    pub functions: Vec<String>,
+    /// The table functions it calls.
+    pub table_functions: Vec<String>,
+    /// A metadata statement (`DESCRIBE`, `SHOW CREATE`, `EXISTS`) rather than
+    /// a query.
+    pub meta: bool,
+    /// The statement's own `SETTINGS`, as written.
+    pub settings: Vec<(String, String)>,
 }
 
 /// Binds a worker to one namespace for the rest of its life (§49 §10.1).
@@ -390,6 +484,13 @@ pub struct Execute {
     /// set on its user connection before it runs (HS1 Task 11): unqualified
     /// names resolve to the read views there. `None` leaves the connection's.
     pub database: Option<String>,
+    /// hsw1 v2 (D1578): the lake tables a Rust worker reads, pinned, in place
+    /// of [`Execute::views`]. Always empty for a chDB worker.
+    pub tables: Vec<TablePin>,
+    /// hsw1 v2: the `system` tables the front fills, for a Rust worker
+    /// (plan HE1 Task 38's `TablePin::Inline`, R39.2). Always empty for a chDB
+    /// worker.
+    pub inline: Vec<InlineTable>,
 }
 
 /// How a result's blocks are written into `Chunk` frames.

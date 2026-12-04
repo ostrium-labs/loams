@@ -2301,6 +2301,8 @@ async fn prepare(
         }
         None => classify(&plan.sql)?,
     };
+        tables: Vec::new(),
+        inline: Vec::new(),
     // Audited with what it is before GET's and a read-only user's rule
     // (`164`, as ClickHouse) and the identity's scopes (`497`, HS1 Task 20)
     // decide.

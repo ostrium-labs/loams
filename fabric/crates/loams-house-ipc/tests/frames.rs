@@ -3,9 +3,10 @@
 
 use bytes::Bytes;
 use loams_house_ipc::{
-    Analysis, Analyze, Bind, Chunk, Classification, CodecError, EngineError, Execute, Frame,
-    FrameCodec, InputSpec, Limits, MAX_FRAME_BYTES, Output, PROTOCOL_VERSION, Progress, QueryClass,
-    Ready, SessionRef,
+    Analysis, Analyze, Bind, ChColumn, ChTableInfo, Chunk, Classification, CodecError, EngineError,
+    EngineKind, Execute, Frame, FrameCodec, InlineTable, InputSpec, Limits, MAX_FRAME_BYTES,
+    Output, PROTOCOL_VERSION, Progress, QueryClass, ReadMode, Ready, Resolution, Resolve,
+    ResolvedTable, SessionRef, TablePin,
 };
 use proptest::collection::vec;
 use proptest::option;
@@ -90,6 +91,56 @@ fn limits() -> impl Strategy<Value = Limits> {
         )
 }
 
+/// A read pin (hsw1 v2), with empty strings among the texts: postcard must
+/// carry every field, the empty ones included (R39.1).
+fn pin() -> impl Strategy<Value = TablePin> {
+    let column = (text(), text(), text(), text()).prop_map(
+        |(name, ch_type, default_kind, default_expression)| ChColumn {
+            name,
+            ch_type,
+            default_kind,
+            default_expression,
+        },
+    );
+    (
+        (text(), text(), text(), text(), option::of(any::<i64>())),
+        (vec(column, 0..4), text(), text(), text(), text(), text()),
+        prop_oneof![
+            Just(ReadMode::Plain),
+            Just(ReadMode::Final),
+            Just(ReadMode::Sequenced)
+        ],
+        any::<bool>(),
+        any::<bool>(),
+    )
+        .prop_map(
+            |(
+                (db, name, location, metadata_file, snapshot_id),
+                (columns, engine, order_by, primary_key, partition_by, ttl),
+                mode,
+                external,
+                lineage,
+            )| TablePin {
+                db,
+                name,
+                location,
+                metadata_file,
+                snapshot_id,
+                ch: ChTableInfo {
+                    columns,
+                    engine,
+                    order_by,
+                    primary_key,
+                    partition_by,
+                    ttl,
+                },
+                mode,
+                external,
+                lineage,
+            },
+        )
+}
+
 fn execute() -> impl Strategy<Value = Execute> {
     (
         text(),
@@ -112,6 +163,13 @@ fn execute() -> impl Strategy<Value = Execute> {
             Some(max_buffered_bytes) => Output::Document { max_buffered_bytes },
         }),
         option::of(text()),
+        (
+            vec(pin(), 0..3),
+            vec(
+                (text(), blob()).prop_map(|(name, arrow_ipc)| InlineTable { name, arrow_ipc }),
+                0..2,
+            ),
+        ),
     )
         .prop_map(
             |(
@@ -126,6 +184,7 @@ fn execute() -> impl Strategy<Value = Execute> {
                 input,
                 output,
                 database,
+                (tables, inline),
             )| {
                 Execute {
                     query_id,
@@ -139,6 +198,8 @@ fn execute() -> impl Strategy<Value = Execute> {
                     input,
                     output,
                     database,
+                    tables,
+                    inline,
                 }
             },
         )
@@ -153,9 +214,19 @@ fn frame() -> impl Strategy<Value = Frame> {
         any::<u32>(),
         vec(text(), 0..4),
         option::of(text()),
+        prop_oneof![Just(EngineKind::Chdb), Just(EngineKind::Rust)],
     )
         .prop_map(
-            |(protocol, pid, chdb_version, clickhouse_version, boot_ms, settings, s3_endpoint)| {
+            |(
+                protocol,
+                pid,
+                chdb_version,
+                clickhouse_version,
+                boot_ms,
+                settings,
+                s3_endpoint,
+                engine,
+            )| {
                 Frame::Ready(Ready {
                     protocol,
                     pid,
@@ -164,9 +235,30 @@ fn frame() -> impl Strategy<Value = Frame> {
                     boot_ms,
                     settings,
                     s3_endpoint,
+                    engine,
                 })
             },
         );
+    let resolved = (
+        vec(
+            (vec(text(), 1..3), any::<bool>())
+                .prop_map(|(name, final_)| ResolvedTable { name, final_ }),
+            0..3,
+        ),
+        vec(text(), 0..3),
+        vec(text(), 0..2),
+        any::<bool>(),
+        pairs(),
+    )
+        .prop_map(|(tables, functions, table_functions, meta, settings)| {
+            Frame::Resolved(Resolution {
+                tables,
+                functions,
+                table_functions,
+                meta,
+                settings,
+            })
+        });
     let bind = (text(), text(), pairs(), option::of(text()), any::<u64>()).prop_map(
         |(namespace, isolation_class, settings, proxy_endpoint, temp_dir_quota_bytes)| {
             Frame::Bind(Bind {
@@ -230,6 +322,12 @@ fn frame() -> impl Strategy<Value = Frame> {
                     query_tree,
                 })
             }),
+        (text(), pairs(), text()).prop_map(|(sql, params, database)| Frame::Resolve(Resolve {
+            sql,
+            params,
+            database
+        })),
+        resolved,
     ]
 }
 
@@ -275,7 +373,7 @@ fn the_wire_starts_with_a_length_then_the_version() {
         "the prefix counts the body, not itself"
     );
     assert_eq!(wire[4], PROTOCOL_VERSION, "the version byte leads the body");
-    assert_eq!(PROTOCOL_VERSION, 1, "hsw1");
+    assert_eq!(PROTOCOL_VERSION, 2, "hsw1 v2 (D1578)");
 }
 
 #[test]
@@ -398,4 +496,71 @@ fn fatal_needs_both_the_code_and_the_text() {
         ..fatal
     };
     assert!(!faked.is_fatal(), "the text alone is not a crash");
+}
+
+#[test]
+fn version_1_frames_are_refused() {
+    // hsw1 v2 (D1578): a front and a worker of different builds never guess.
+    assert_eq!(PROTOCOL_VERSION, 2);
+    let mut wire = FrameCodec::encode(&Frame::Done).expect("encodes");
+    wire[4] = 1;
+    let err = FrameCodec::read(&mut wire.as_slice()).expect_err("v1 is refused");
+    assert!(matches!(err, CodecError::UnknownVersion(1)), "{err}");
+}
+
+#[test]
+fn a_pin_with_empty_fields_survives_postcard() {
+    // R39.1: the House's `loams.ch.types` JSON leaves defaults out, but the wire
+    // writes every field; a skipped one would shift the next.
+    let pin = TablePin {
+        db: "default".into(),
+        name: "t".into(),
+        location: "s3://local/ns/2/house/default/t".into(),
+        metadata_file: "s3://local/ns/2/house/default/t/metadata/1.metadata.json".into(),
+        snapshot_id: None,
+        ch: ChTableInfo {
+            columns: vec![
+                ChColumn {
+                    name: "k".into(),
+                    ch_type: "UInt64".into(),
+                    ..ChColumn::default()
+                },
+                ChColumn {
+                    name: "a".into(),
+                    ch_type: "UInt64".into(),
+                    default_kind: "ALIAS".into(),
+                    default_expression: "k + 1".into(),
+                },
+            ],
+            engine: "MergeTree".into(),
+            ..ChTableInfo::default()
+        },
+        mode: ReadMode::Plain,
+        external: false,
+        lineage: false,
+    };
+    let frame = Frame::Execute(Execute {
+        query_id: "q".into(),
+        session: None,
+        settings: Vec::new(),
+        views: Vec::new(),
+        sql: "SELECT 1".into(),
+        format: "TSV".into(),
+        params: Vec::new(),
+        limits: Limits::default(),
+        input: None,
+        output: Output::Blocks,
+        database: Some("default".into()),
+        tables: vec![pin],
+        inline: Vec::new(),
+    });
+    let wire = FrameCodec::encode(&frame).expect("encodes");
+    assert_eq!(
+        FrameCodec::read(&mut wire.as_slice()).expect("decodes"),
+        Some(frame)
+    );
+    // And the catalog's JSON, which omits empty defaults, still reads.
+    let columns: Vec<ChColumn> =
+        serde_json::from_str(r#"[{"name":"k","type":"UInt64"}]"#).expect("json");
+    assert_eq!(columns[0].default_kind, "");
 }

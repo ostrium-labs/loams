@@ -27,7 +27,7 @@ use loams_house::http::{HouseHandle, serve_with_lake};
 use loams_house::{ProcessLauncher, WorkerPool};
 use loams_house_cache::{HouseCache, OneStore, StoreOptions, Upstream};
 use loams_house_engine::Engine;
-use loams_house_iceberg::TablePin;
+use loams_house_iceberg::{PinExt, TablePin};
 use loams_house_lake::TableIdent;
 use loams_store::Store;
 
@@ -120,8 +120,13 @@ async fn engine_over(house: &Lakehouse, tables: &[&str]) -> Engine {
             .await
             .unwrap_or_else(|e| panic!("{table}: {e}"));
         let bytes = std::fs::read(house.bucket.join(key(&loaded.metadata_location))).unwrap();
-        let pin = TablePin::from_metadata_json("default", table, &loaded.metadata_location, &bytes)
-            .unwrap();
+        let pin = <TablePin as PinExt>::from_metadata_json(
+            "default",
+            table,
+            &loaded.metadata_location,
+            &bytes,
+        )
+        .unwrap();
         assert!(!pin.external, "{table} carries the House's properties");
         let provider = loams_house_iceberg::provider(&pin, store.clone(), engine.registry())
             .await

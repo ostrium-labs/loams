@@ -8,7 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use datafusion::object_store::local::LocalFileSystem;
-use loams_house_iceberg::TablePin;
+use loams_house_iceberg::{PinExt, TablePin};
 use loams_house_types::ChError;
 
 use crate::Engine;
@@ -57,7 +57,7 @@ pub fn pins(dir: &Path) -> Result<Vec<TablePin>, ChError> {
             let (Some(db_name), Some(table_name)) = (name(&db), name(&table)) else {
                 continue;
             };
-            let mut pin = TablePin::from_metadata_json(
+            let mut pin = <TablePin as PinExt>::from_metadata_json(
                 &db_name,
                 &table_name,
                 &format!("file://{}", file.display()),

@@ -936,6 +936,8 @@ pub struct Observer {
 impl Observer {
     /// A statement arrived on `surface` with `query_id`; `parent` is the
     /// caller's trace (`traceparent`).
+                    tables: Vec::new(),
+                    inline: Vec::new(),
     pub fn begin(
         self: &Arc<Self>,
         surface: &'static str,

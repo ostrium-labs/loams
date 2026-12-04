@@ -6063,6 +6063,7 @@ dependencies = [
  "loams-house-lake",
  "loams-house-sql",
  "loams-house-types",
+ "object_store 0.13.2",
  "serde_json",
  "tokio",
 ]
@@ -6107,6 +6108,7 @@ dependencies = [
  "datafusion",
  "futures",
  "iceberg 0.10.1 (git+https://github.com/apache/iceberg-rust?rev=000e791d5229d9d136cda2b41fa0d7563fa58e1e)",
+ "loams-house-ipc",
  "loams-house-lake",
  "loams-house-sql",
  "loams-house-types",
@@ -6124,6 +6126,7 @@ dependencies = [
  "postcard",
  "proptest",
  "serde",
+ "serde_json",
  "thiserror",
  "tokio",
 ]

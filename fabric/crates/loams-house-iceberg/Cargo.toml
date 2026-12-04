@@ -26,8 +26,11 @@ iceberg-engine.workspace = true
 async-trait.workspace = true
 typetag = "0.2"
 futures.workspace = true
-# `TablePin` is serialisable: Task 39 sends it in hsw1 v2; the House's
-# `loams.ch.types` property is JSON. MIT OR Apache-2.0.
+# `TablePin` is `loams-house-ipc`'s: the front sends it in hsw1 v2 (plan HE1
+# Task 39, R39.1). The contract crate has neither libchdb nor DataFusion.
+loams-house-ipc = { path = "../loams-house-ipc" }
+# The House's `loams.ch.types` property is JSON; the store's iceberg `Storage`
+# is `typetag`-registered (R26.2). MIT OR Apache-2.0.
 serde.workspace = true
 serde_json.workspace = true
 bytes.workspace = true
