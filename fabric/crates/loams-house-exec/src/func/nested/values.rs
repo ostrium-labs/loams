@@ -11,11 +11,31 @@ use datafusion::arrow::array::{
 use datafusion::arrow::buffer::{NullBuffer, OffsetBuffer, ScalarBuffer};
 use datafusion::arrow::compute::{cast, concat, take};
 use datafusion::arrow::datatypes::{DataType, FieldRef};
+use datafusion::common::ScalarValue;
 use loams_house_types::arrow::data_type;
 use loams_house_types::default::default_array;
 use loams_house_types::{ChError, ChType};
 
 use super::arrow_err;
+
+/// Row `i` of `a` as a scalar of exactly `a`'s type. DataFusion's
+/// `ScalarValue::try_from_array` rebuilds a list's item field from its name
+/// and nullability only, dropping the `loams.ch.type` metadata, and DataFusion
+/// then refuses the value: its type is not the one `return_field_from_args`
+/// promised. A one-row slice keeps every nested field as it is.
+pub fn scalar_at(a: &ArrayRef, i: usize) -> datafusion::common::Result<ScalarValue> {
+    let row = a.slice(i, 1);
+    Ok(match a.data_type() {
+        DataType::List(_) => ScalarValue::List(Arc::new(row.as_list::<i32>().clone())),
+        DataType::LargeList(_) => ScalarValue::LargeList(Arc::new(row.as_list::<i64>().clone())),
+        DataType::FixedSizeList(..) => {
+            ScalarValue::FixedSizeList(Arc::new(row.as_fixed_size_list().clone()))
+        }
+        DataType::Map(..) => ScalarValue::Map(Arc::new(row.as_map().clone())),
+        DataType::Struct(_) => ScalarValue::Struct(Arc::new(row.as_struct().clone())),
+        _ => ScalarValue::try_from_array(a, i)?,
+    })
+}
 
 /// `a` laid out in exactly `to`: the same values, with `to`'s nested field
 /// names, nullability and metadata, converting values where the types
