@@ -1052,7 +1052,48 @@ pub fn engine_routes(seed: &Value) -> Result<Vec<Route>> {
                     200,
                     cancelled,
                 ));
+                r.push(Route::json(
+                    "GET",
+                    "/v1/namespaces/{namespace}/engines/{instance}/jobs/{job}",
+                    format!("{base}/jobs/{jid}"),
+                    200,
+                    j.clone(),
+                ));
+                // `text/plain` in the contract: an empty log, no JSON body.
+                r.push(Route {
+                    status: 200,
+                    ..Route::empty(
+                        "GET",
+                        "/v1/namespaces/{namespace}/engines/{instance}/jobs/{job}/logs",
+                        format!("{base}/jobs/{jid}/logs"),
+                    )
+                });
             }
+            r.push(Route::json(
+                "GET",
+                "/v1/namespaces/{namespace}/engines/{instance}/schedules",
+                format!("{base}/schedules"),
+                200,
+                json!({ "schedules": [] }),
+            ));
+            r.push(Route::json(
+                "POST",
+                "/v1/namespaces/{namespace}/engines/{instance}/schedules",
+                format!("{base}/schedules"),
+                201,
+                json!({
+                    "id": "sch_created01",
+                    "cron": "0 * * * *",
+                    "job": { "name": "hourly", "kind": "sql", "entrypoint": "SELECT 1" },
+                    "created_at": inst["updated_at"].clone(),
+                    "next_run_at": null,
+                }),
+            ));
+            r.push(Route::empty(
+                "DELETE",
+                "/v1/namespaces/{namespace}/engines/{instance}/schedules/{schedule}",
+                format!("{base}/schedules/sch_created01"),
+            ));
             r.push(Route::json(
                 "GET",
                 "/v1/namespaces/{namespace}/engines/{instance}/jobs",
