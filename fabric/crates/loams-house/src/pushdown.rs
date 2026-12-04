@@ -423,28 +423,40 @@ mod tests {
     fn point_lookups_push_the_key() {
         assert_eq!(
             f("SELECT v, s FROM kv WHERE id = 424242"),
-            vec!["__loams_src.`id` = toDecimal128('424242', 0)"]
+            vec!["__loams_src.id = toDecimal128('424242', 0)"]
         );
         assert_eq!(
             f("select * from db.kv as k prewhere k.id = 7 where 3 < v format JSON"),
             vec![
-                "__loams_src.`id` = toDecimal128('7', 0)",
-                "__loams_src.`v` > toDecimal128('3', 0)"
+                "__loams_src.id = toDecimal128('7', 0)",
+                "__loams_src.v > toDecimal128('3', 0)"
             ]
         );
         assert_eq!(
             f("SELECT count() FROM kv WHERE id IN (1, 2, 3) AND s = 'x' AND id BETWEEN 1 AND 9"),
             vec![
-                "__loams_src.`id` IN (toDecimal128('1', 0), toDecimal128('2', 0), toDecimal128('3', 0))",
-                "__loams_src.`id` BETWEEN toDecimal128('1', 0) AND toDecimal128('9', 0)"
+                "__loams_src.id IN (toDecimal128('1', 0), toDecimal128('2', 0), toDecimal128('3', 0))",
+                "__loams_src.id BETWEEN toDecimal128('1', 0) AND toDecimal128('9', 0)"
             ]
         );
         assert_eq!(
             f("SELECT 1 FROM kv WHERE (id >= 10) AND `id` <= 20 ORDER BY id LIMIT 3"),
             vec![
-                "__loams_src.`id` >= toDecimal128('10', 0)",
-                "__loams_src.`id` <= toDecimal128('20', 0)"
+                "__loams_src.id >= toDecimal128('10', 0)",
+                "__loams_src.id <= toDecimal128('20', 0)"
             ]
+        );
+        // The stored column is named as ClickHouse prints a name
+        // (`ddl::quote_name`): bare when plain, backquoted otherwise.
+        assert_eq!(
+            key_filters(
+                "SELECT 1 FROM kv WHERE `index` = 3",
+                "db",
+                "kv",
+                "db",
+                &["index"]
+            ),
+            vec!["__loams_src.`index` = toDecimal128('3', 0)"]
         );
     }
 
@@ -475,7 +487,7 @@ mod tests {
         // others are.
         assert_eq!(
             f("SELECT v FROM kv WHERE s = 'a' AND id = 5 AND t = 4"),
-            vec!["__loams_src.`id` = toDecimal128('5', 0)"]
+            vec!["__loams_src.id = toDecimal128('5', 0)"]
         );
         assert!(key_filters("SELECT v FROM kv WHERE id = 1", "db", "kv", "db", &[]).is_empty());
     }
