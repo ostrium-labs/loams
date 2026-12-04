@@ -10,7 +10,7 @@
     "@loams-core/charts": "workspace:*",
     "@loams-core/chart-specs": "workspace:*",
     "@loams-core/store": "workspace:*",
-    "@modelcontextprotocol/sdk": "^1.0.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "cordis": "^4.0.0-rc.11",
     "uuid": "^14.0.3",
     "@loams-core/types": "workspace:*"

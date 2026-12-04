@@ -9,7 +9,7 @@
     "build": "pnpm --filter @loams-plugins/root build"
   },
   "dependencies": {
-    "@connectrpc/connect": "2.2.0",
+    "@connectrpc/connect": "2.3.0",
     "@cordisjs/plugin-logger-console": "^1.0.0",
     "@loams-core/bi-rpc": "workspace:*",
     "@loams-core/host": "workspace:*",
@@ -32,6 +32,6 @@
     "@loams-plugins/plugin-zulip-adapter": "workspace:*",
     "@loams-core/types": "workspace:*",
     "cordis": "^4.0.0-rc.11",
-    "msw": "3.0.3"
+    "msw": "3.0.6"
   }
 }

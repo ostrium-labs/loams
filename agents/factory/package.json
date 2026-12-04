@@ -20,9 +20,9 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@mastra/core": "1.78.0",
-    "@mastra/mcp": "2.4.1",
-    "@mastra/pg": "1.31.2",
+    "@mastra/core": "1.83.0",
+    "@mastra/mcp": "2.9.0",
+    "@mastra/pg": "1.36.0",
     "smol-toml": "1.9.1",
     "zod": "catalog:"
   },

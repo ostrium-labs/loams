@@ -27,10 +27,10 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "@bufbuild/protobuf": "2.16.0"
+    "@bufbuild/protobuf": "2.17.0"
   },
   "devDependencies": {
-    "@connectrpc/connect": "2.2.0",
+    "@connectrpc/connect": "2.3.0",
     "typescript": "5.9.3"
   }
 }
