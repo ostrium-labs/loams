@@ -11,9 +11,9 @@
 //! subqueries in the order ClickHouse's analyzer meets them ([`subquery_numbers`]).
 
 use datafusion::sql::sqlparser::ast::{
-    AccessExpr, BinaryOperator, CastKind, DateTimeField, Expr, Function, FunctionArg,
-    FunctionArgExpr, FunctionArguments, Ident, LambdaFunction, OneOrManyWithParens, Subscript,
-    UnaryOperator, Value, WindowType,
+    AccessExpr, BinaryOperator, CastKind, CeilFloorKind, DateTimeField, Expr, Function,
+    FunctionArg, FunctionArgExpr, FunctionArguments, Ident, LambdaFunction, OneOrManyWithParens,
+    Subscript, UnaryOperator, Value, WindowType,
 };
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
@@ -570,6 +570,23 @@ fn write(e: &Expr, out: &mut String) {
             args.extend(trim_what.as_deref());
             args.extend(trim_characters.iter().flatten());
             call(out, crate::guard::trim_function(trim_where.as_ref()), &args);
+        }
+        // `floor(x[, n])` and `ceil(x[, n])`, which sqlparser reads as its own
+        // forms (sqlparser does not keep the written case; ClickHouse's
+        // column names the function as written, here always lowercase).
+        Expr::Ceil { expr, field } | Expr::Floor { expr, field } => {
+            let name = if matches!(e, Expr::Ceil { .. }) {
+                "ceil"
+            } else {
+                "floor"
+            };
+            match field {
+                CeilFloorKind::Scale(scale) => {
+                    let scale = Expr::Value(scale.clone());
+                    call(out, name, &[expr, &scale]);
+                }
+                CeilFloorKind::DateTimeField(_) => call(out, name, &[expr]),
+            }
         }
         // `{'k': v}` is ClickHouse's `map('k', v)` (plan HE1 Task 32).
         Expr::Dictionary(fields) => {

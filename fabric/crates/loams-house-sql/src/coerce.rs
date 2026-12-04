@@ -831,26 +831,12 @@ impl HouseTypes<'_> {
             .into_iter()
             .map(|a| self.settle(a))
             .collect::<Result<Vec<_>>>()?;
-        if name == "coalesce" {
-            // Arguments after the first that cannot be NULL are never read.
-            let mut keep = Vec::new();
-            for a in args {
-                let stop = !self.ch_type(&a)?.is_nullable();
-                keep.push(a);
-                if stop {
-                    break;
-                }
-            }
-            let any_not_null = keep
-                .iter()
-                .map(|a| self.ch_type(a).map(|t| !t.is_nullable()))
-                .collect::<Result<Vec<_>>>()?
-                .into_iter()
-                .any(|b| b);
-            let (keep, t) = self.to_supertype(keep, &[])?;
-            let _ = (t, any_not_null);
-            args = keep;
-        } else if let Some(positions) = supertype_arguments(&name, args.len()) {
+        // `coalesce` types itself (HE1 Task 33, R33.5): an argument after the
+        // first that cannot be `NULL` is never read, and the result is
+        // `Nullable` only when every argument read is. Casting the arguments
+        // to their supertype here first made `coalesce(NULL, 'x')`
+        // `Nullable(String)`; ClickHouse answers `String`.
+        if let Some(positions) = supertype_arguments(&name, args.len()) {
             let picked: Vec<Expr> = positions.iter().map(|i| args[*i].clone()).collect();
             let (converted, _) = self.to_supertype(picked, &[])?;
             for (i, e) in positions.into_iter().zip(converted) {
