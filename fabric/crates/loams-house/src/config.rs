@@ -165,6 +165,11 @@ pub struct HouseConfig {
     /// `house-cache`'s counters for `/metrics` (HS1 Task 23), when the front
     /// has one.
     pub cache_metrics: Option<std::sync::Arc<dyn crate::metrics::CacheMetrics>>,
+    /// Which engine answers reads (`[house] query_engine`, `--query-engine`;
+    /// D1577, plan HE1 Task 39, R39.3): `chdb` unless a namespace's own
+    /// property says otherwise ([`crate::engines`]). Anything else needs a
+    /// pool of Rust workers.
+    pub query_engine: crate::engines::QueryEngine,
 }
 
 /// The House's link to the engine's stream API (HS1 Task 16, `[house.engine]`).
@@ -238,6 +243,7 @@ impl Default for HouseConfig {
             operator_log: None,
             query_log_interval: crate::querylog::DEFAULT_FLUSH_INTERVAL,
             query_log_retention: crate::querylog::DEFAULT_RETENTION,
+            query_engine: crate::engines::QueryEngine::Chdb,
             cache_metrics: None,
             default_buffer_size: 1024 * 1024,
             max_query_size: 256 * 1024,
@@ -519,6 +525,10 @@ pub struct HouseSection {
     pub workers: Option<String>,
     /// `--sandbox`: `netns`, `pods` or `none` (HS1 R6.8).
     pub sandbox: Option<String>,
+    /// `--query-engine`: `chdb`, `rust`, `prefer-rust` or `shadow` (D1577,
+    /// plan HE1 Task 39). `engine` is `[house.engine]`'s, the Loams engine
+    /// that pipes read (R39.3).
+    pub query_engine: Option<String>,
     /// `--data-dir`: the spool, the workers' private directories and, with
     /// `--single-node`, the local catalog, bucket and key.
     pub data_dir: Option<PathBuf>,
@@ -869,6 +879,9 @@ impl LimitsSection {
 pub struct PoolSection {
     /// The `loams-house-worker` binary; `--worker-binary`.
     pub worker_binary: Option<PathBuf>,
+    /// The `loams-house-rworker` binary (the Rust engine's workers, plan HE1
+    /// Task 39); `--rworker-binary`.
+    pub rworker_binary: Option<PathBuf>,
     /// [`PoolConfig::min_idle_workers`].
     pub min_idle_workers: Option<usize>,
     /// [`PoolConfig::max_workers`].

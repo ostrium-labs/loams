@@ -166,6 +166,14 @@ pub struct HouseArgs {
     /// The loams-house-worker binary [default: beside this binary].
     #[arg(long)]
     pub worker_binary: Option<PathBuf>,
+    /// Which engine answers reads: chdb, rust, prefer-rust or shadow (D1577;
+    /// the Rust engine is in development, never a default) [default: chdb].
+    #[arg(long)]
+    pub query_engine: Option<String>,
+    /// The loams-house-rworker binary, the Rust engine's workers (plan HE1
+    /// Task 39) [default: beside this binary, when --query-engine needs it].
+    #[arg(long)]
+    pub rworker_binary: Option<PathBuf>,
     /// A delegated cgroup v2 directory this process owns; each worker gets a
     /// child with its limits.
     #[arg(long)]

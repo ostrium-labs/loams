@@ -921,6 +921,7 @@ pub const QUERY_LOG_COLUMNS: &[(&str, &str)] = &[
     ("ProfileEvents", "Map(String, UInt64)"),
     ("loams_principal", "String"),
     ("loams_surface", "String"),
+    ("loams_engine", "String"),
 ];
 
 /// `system.query_log` (HS1 Task 23): the namespace's `_house.query_log` (the
@@ -1031,6 +1032,7 @@ async fn query_log_view(ctx: ReadContext<'_>) -> Result<String, HouseError> {
         ),
         typed("__loams_principal", "loams_principal"),
         typed("__loams_surface", "loams_surface"),
+        typed("__loams_engine", "loams_engine"),
     ];
     Ok(format!(
         "SELECT {}\nFROM ({}){filter}",

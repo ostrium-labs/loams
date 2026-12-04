@@ -633,3 +633,63 @@ fn principals_link_key_and_audit_resolve() {
         .is_err()
     );
 }
+
+/// The query engine (D1577, plan HE1 Task 39): `chdb` by default with no Rust
+/// pool; `--query-engine` or `[house] query_engine` choose another, and the
+/// Rust workers' binary is named or found beside this one (R39.3).
+#[test]
+fn query_engine_resolves() {
+    use loams_house::engines::QueryEngine;
+    let dir = scratch("query-engine");
+    let data = dir.to_str().expect("utf-8");
+    let plain = resolve(&["--single-node", "--data-dir", data], "").expect("resolves");
+    assert_eq!(plain.http.query_engine, QueryEngine::Chdb);
+    assert_eq!(plain.rworker_binary, None, "no Rust pool by default");
+
+    let rust = resolve(
+        &[
+            "--single-node",
+            "--data-dir",
+            data,
+            "--query-engine",
+            "rust",
+            "--rworker-binary",
+            "/opt/loams/loams-house-rworker",
+        ],
+        "",
+    )
+    .expect("resolves");
+    assert_eq!(rust.http.query_engine, QueryEngine::Rust);
+    assert_eq!(
+        rust.rworker_binary,
+        Some(PathBuf::from("/opt/loams/loams-house-rworker"))
+    );
+
+    let file = resolve(
+        &["--single-node", "--data-dir", data],
+        "[house]\nquery_engine = \"prefer-rust\"\n",
+    )
+    .expect("resolves");
+    assert_eq!(file.http.query_engine, QueryEngine::PreferRust);
+    assert_eq!(
+        file.rworker_binary.as_deref().and_then(Path::file_name),
+        Some(std::ffi::OsStr::new(house::RWORKER_BINARY)),
+        "beside this binary"
+    );
+
+    let wrong = resolve(
+        &[
+            "--single-node",
+            "--data-dir",
+            data,
+            "--query-engine",
+            "datafusion",
+        ],
+        "",
+    )
+    .expect_err("refused");
+    assert!(
+        wrong.contains("expected chdb, rust, prefer-rust or shadow"),
+        "{wrong}"
+    );
+}

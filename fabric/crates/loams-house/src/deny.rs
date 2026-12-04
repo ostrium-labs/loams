@@ -1095,6 +1095,41 @@ pub fn check(tree: &QueryTree) -> Result<(), ChError> {
 /// round 1): the AST opens with a statement root as chDB prints it in TSV — the
 /// bare label, or the label and its `(children n)` with those children on the
 /// lines after it — and a query tree opens with its `QUERY` or `UNION` node.
+/// The deny list over the Rust engine's own reading of a statement (hsw1 v2's
+/// `Resolved`, D1578; plan HE1 Task 39): its functions, table functions and
+/// `system` tables are held to the same lists as chDB's trees (`344`), and a
+/// denied setting in its `SETTINGS` clause is `164`. The engine refuses
+/// everything outside its profile itself (`48`, D1558).
+///
+/// # Errors
+///
+/// The first refusal.
+pub fn check_resolution(resolution: &loams_house_ipc::Resolution) -> Result<(), ChError> {
+    for name in &resolution.functions {
+        check_function(name)?;
+    }
+    for name in &resolution.table_functions {
+        if listed(INSERT_ONLY_TABLE_FUNCTIONS, name) || !listed(ALLOWED_TABLE_FUNCTIONS, name) {
+            return Err(disabled(format!(
+                "Table function {name} is disabled on the House: it reads outside the \
+                 namespace's tables (allowed: {})",
+                ALLOWED_TABLE_FUNCTIONS.join(", ")
+            )));
+        }
+    }
+    for table in &resolution.tables {
+        check_identifier(&table.name.join("."))?;
+    }
+    if let Some((name, _)) = resolution
+        .settings
+        .iter()
+        .find(|(name, _)| is_denied_setting(name))
+    {
+        return Err(setting_refused(name));
+    }
+    Ok(())
+}
+
 fn check_shape(tree: &QueryTree) -> Result<(), ChError> {
     let unreadable = || {
         disabled(

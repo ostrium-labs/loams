@@ -58,6 +58,10 @@ pub const DEFAULT_DATA_DIR: &str = "loams-house-data";
 /// The worker binary's file name, looked up beside `loams-fabric` by default.
 pub const WORKER_BINARY: &str = "loams-house-worker";
 
+/// The Rust engine's worker binary (plan HE1 Task 39, D1578), looked up beside
+/// `loams-fabric` when `--query-engine` needs it.
+pub const RWORKER_BINARY: &str = "loams-house-rworker";
+
 /// The user `--single-node` creates when no user is configured (§49 §17's
 /// "generated local key"; HS1 Task 20 replaces it with the local engine's tokens
 /// where the desktop runs one).
@@ -106,6 +110,9 @@ pub struct HouseSettings {
     pub store: Option<String>,
     /// The worker binary (`--workers=process`).
     pub worker_binary: PathBuf,
+    /// The Rust engine's worker binary, when `--query-engine` is not `chdb`
+    /// (D1577, plan HE1 Task 39).
+    pub rworker_binary: Option<PathBuf>,
     /// The memory each worker is sized for, when configured.
     pub worker_memory_limit: Option<u64>,
     /// The delegated cgroup workers get children of.
@@ -276,6 +283,36 @@ pub fn resolve(args: &HouseArgs, file: HouseFile) -> Result<HouseSettings, House
         Some(path) => path,
         None => beside_this_binary(WORKER_BINARY)?,
     };
+    // The engine reads run on (D1577): chDB unless asked; the Rust engine's
+    // workers are process workers of their own (plan HE1 Task 39).
+    let query_engine: loams_house::engines::QueryEngine = match args
+        .query_engine
+        .as_deref()
+        .or(house.query_engine.as_deref())
+    {
+        Some(text) => text
+            .parse()
+            .map_err(|why| bad(format!("--query-engine: {why}")))?,
+        None => loams_house::engines::QueryEngine::Chdb,
+    };
+    http.query_engine = query_engine;
+    // A named binary starts the Rust pool even when the House's default is
+    // chDB, so a namespace's own `loams.house.query_engine` can choose it.
+    let named_rworker = args.rworker_binary.clone().or(house.pool.rworker_binary);
+    let rworker_binary = if query_engine.needs_rust() || named_rworker.is_some() {
+        if workers != WorkersMode::Process {
+            return Err(bad(format!(
+                "--query-engine {query_engine}: the Rust engine runs in process workers \
+                 (--workers=process)"
+            )));
+        }
+        Some(match named_rworker {
+            Some(path) => path,
+            None => beside_this_binary(RWORKER_BINARY)?,
+        })
+    } else {
+        None
+    };
     let local_key = (single_node && http.users.is_empty()).then(|| {
         args.local_key_file
             .clone()
@@ -374,6 +411,7 @@ pub fn resolve(args: &HouseArgs, file: HouseFile) -> Result<HouseSettings, House
         catalog,
         store,
         worker_binary,
+        rworker_binary,
         worker_memory_limit: house.pool.worker_memory_limit,
         cgroup_root: args.cgroup_root.clone().or(house.pool.cgroup_root),
         local_key,
@@ -391,6 +429,8 @@ pub fn resolve(args: &HouseArgs, file: HouseFile) -> Result<HouseSettings, House
 pub struct Running {
     handle: HouseHandle,
     pool: WorkerPool,
+    /// The Rust engine's workers, when the House runs reads on them.
+    rust_pool: Option<WorkerPool>,
 }
 
 impl Running {
@@ -417,6 +457,11 @@ impl Running {
     /// The worker pool.
     pub fn pool(&self) -> &WorkerPool {
         &self.pool
+    }
+
+    /// The Rust engine's worker pool, when there is one (plan HE1 Task 39).
+    pub fn rust_pool(&self) -> Option<&WorkerPool> {
+        self.rust_pool.as_ref()
     }
 
     /// Stops accepting connections; the pool's workers die with it.
@@ -507,13 +552,59 @@ pub async fn start(mut settings: HouseSettings) -> Result<Running, HouseError> {
         settings.http.cache_metrics = Some(Arc::new(cache.clone()));
     }
     let lake = lake(&settings, cache.as_ref()).await?;
+    let rust_launcher = rust_launcher(&settings, cache.clone())?;
     let launcher = launcher(&settings, cache)?;
     let pool = WorkerPool::start(settings.pool.clone(), launcher).await?;
-    let handle = match lake {
-        Some(lake) => loams_house::serve_with_lake(settings.http, pool.clone(), lake).await?,
-        None => loams_house::serve(settings.http, pool.clone()).await?,
+    let rust_pool = match rust_launcher {
+        Some(launcher) => Some(
+            WorkerPool::start(
+                PoolConfig {
+                    engine: loams_house::engines::EngineKind::Rust,
+                    ..settings.pool.clone()
+                },
+                launcher,
+            )
+            .await?,
+        ),
+        None => None,
     };
-    Ok(Running { handle, pool })
+    let handle =
+        loams_house::serve_with_engines(settings.http, pool.clone(), rust_pool.clone(), lake)
+            .await?;
+    Ok(Running {
+        handle,
+        pool,
+        rust_pool,
+    })
+}
+
+/// The Rust engine's workers (plan HE1 Task 39, D1578), when the House's
+/// query engine needs them: `loams-house-rworker` in process workers that
+/// read the bucket through `house-cache`, as chDB's do, without L3 until HE1
+/// Task 40 (R39.5).
+fn rust_launcher(
+    settings: &HouseSettings,
+    cache: Option<HouseCache>,
+) -> Result<Option<Arc<dyn Launcher>>, HouseError> {
+    let Some(binary) = &settings.rworker_binary else {
+        return Ok(None);
+    };
+    if !binary.is_file() {
+        return Err(bad(format!(
+            "the Rust worker binary {} does not exist (--rworker-binary, or install \
+             {RWORKER_BINARY} beside loams-fabric)",
+            binary.display()
+        )));
+    }
+    let mut launcher = ProcessLauncher::rust(binary, settings.data_dir.join("rworkers"))
+        .with_max_execution_time(settings.http.session_limits.max_execution_time_s.ceil() as u64);
+    if let Some(bytes) = settings.worker_memory_limit {
+        launcher = launcher.with_memory_limit(bytes);
+    }
+    if let Some(cache) = cache {
+        launcher = launcher.with_forward_target(Arc::new(cache));
+    }
+    Ok(Some(Arc::new(launcher)))
 }
 
 /// What [`start`] resolved but does not serve yet, one line each, for stderr.

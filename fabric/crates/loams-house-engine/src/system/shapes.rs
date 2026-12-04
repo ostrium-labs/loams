@@ -342,6 +342,7 @@ pub const QUERY_LOG: Shape = &[
     ("ProfileEvents", "Map(String, UInt64)"),
     ("loams_principal", "String"),
     ("loams_surface", "String"),
+    ("loams_engine", "String"),
 ];
 
 /// `ALIAS` columns: (table, column, the column it aliases).

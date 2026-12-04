@@ -103,7 +103,15 @@ pub const COLUMNS: &[(&str, &str)] = &[
     ("result_bytes", "Int64"),
     ("memory_usage", "Int64"),
     ("cpu_time_us", "Nullable(Int64)"),
+    // Which engine answered (D1577, plan HE1 Task 39): `rust`, `chdb` or
+    // `chdb-fallback`. Added to an older namespace's table at its next flush
+    // ([`ENGINE_COLUMN`]).
+    ("loams_engine", "String"),
 ];
+
+/// The query log's engine column, which tables made before plan HE1 Task 39
+/// gain when they are next written ([`QueryLog::table`], R39.7).
+pub const ENGINE_COLUMN: &str = "loams_engine";
 
 /// One statement's row.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -145,6 +153,9 @@ pub struct Entry {
     /// The worker's CPU time, measured by the front; `None` when it could not
     /// be (an in-process worker, or no worker).
     pub cpu_us: Option<u64>,
+    /// Which engine answered (D1577): `rust`, `chdb` or `chdb-fallback`;
+    /// empty when no engine ran it (the front answered it itself).
+    pub engine: String,
 }
 
 impl Entry {
@@ -227,7 +238,12 @@ fn day_of(us: i64) -> i32 {
 
 /// `CREATE TABLE _house.query_log`, as the catalog keeps it.
 pub fn create_sql() -> String {
-    let columns: Vec<String> = COLUMNS
+    create_sql_of(COLUMNS)
+}
+
+/// [`create_sql`] with these columns.
+fn create_sql_of(columns: &[(&str, &str)]) -> String {
+    let columns: Vec<String> = columns
         .iter()
         .map(|(name, ty)| format!("{} {ty}", quote_name(name)))
         .collect();
@@ -303,6 +319,7 @@ pub fn encode(entries: &[Entry]) -> Result<Vec<u8>, HouseError> {
         ("result_bytes", long(&|e| int(e.result_bytes))),
         ("memory_usage", long(&|e| int(e.memory_usage))),
         ("cpu_time_us", Arc::new(cpu.finish())),
+        (ENGINE_COLUMN, text(&|e| &e.engine)),
     ];
     debug_assert_eq!(columns.len(), COLUMNS.len());
     let batch = RecordBatch::try_from_iter(columns).map_err(failed)?;
@@ -345,6 +362,7 @@ pub fn literals(e: &Entry) -> Vec<String> {
         int(e.result_bytes),
         int(e.memory_usage),
         e.cpu_us.map_or_else(|| "NULL".to_string(), int),
+        quote_string(&e.engine),
     ]
 }
 
@@ -531,15 +549,25 @@ impl QueryLog {
         self.metrics().set_query_log_pending(pending.rows() as u64);
     }
 
-    /// The namespace's `_house.query_log`, made the first time.
+    /// The namespace's `_house.query_log`, made the first time; a table made
+    /// before [`ENGINE_COLUMN`] gains it (R39.7).
     pub async fn table(&self, namespace: u64) -> Result<LakeTable, HouseError> {
         if let Some(table) = self
             .lake
             .load(namespace, HOUSE_DATABASE, QUERY_LOG_TABLE)
             .await?
         {
-            return Ok(table);
+            return self.with_engine_column(table).await;
         }
+        self.create(namespace, COLUMNS).await
+    }
+
+    /// Makes `_house.query_log` with `columns`.
+    async fn create(
+        &self,
+        namespace: u64,
+        columns: &[(&str, &str)],
+    ) -> Result<LakeTable, HouseError> {
         self.lake.ensure_root(namespace).await?;
         match self
             .lake
@@ -557,9 +585,9 @@ impl QueryLog {
             Ok(()) | Err(CatalogError::NamespaceExists(_)) => {}
             Err(err) => return Err(err.into()),
         }
-        let text = create_sql();
+        let text = create_sql_of(columns);
         let stmt = ddl::parse_create_table(&text)?;
-        let described: Vec<ddl::Described> = COLUMNS
+        let described: Vec<ddl::Described> = columns
             .iter()
             .map(|(name, ty)| ddl::Described {
                 column: ddl::ChColumn {
@@ -586,6 +614,54 @@ impl QueryLog {
                     "the query log's table was made and is not in the catalog",
                 ))
             })
+    }
+
+    /// `table` with [`ENGINE_COLUMN`]: an optional `String` field added at the
+    /// end of its schema, and its `loams.ch.types` with it, in one commit.
+    async fn with_engine_column(&self, table: LakeTable) -> Result<LakeTable, HouseError> {
+        let schema = table.metadata.current_schema();
+        if schema.field_by_name(ENGINE_COLUMN).is_some() {
+            return Ok(table);
+        }
+        let bad = |why: String| {
+            HouseError::from(ChError::bad_arguments(format!(
+                "the query log's table cannot gain {ENGINE_COLUMN}: {why}"
+            )))
+        };
+        let mut fields: Vec<_> = schema.as_struct().fields().to_vec();
+        fields.push(std::sync::Arc::new(
+            loams_house_lake::spec::NestedField::optional(
+                table.metadata.last_column_id() + 1,
+                ENGINE_COLUMN,
+                loams_house_lake::spec::Type::Primitive(
+                    loams_house_lake::spec::PrimitiveType::String,
+                ),
+            ),
+        ));
+        let evolved = loams_house_lake::spec::Schema::builder()
+            .with_fields(fields)
+            .build()
+            .map_err(|err| bad(err.to_string()))?;
+        let mut columns: Vec<ddl::ChColumn> = serde_json::from_str(
+            table
+                .metadata
+                .properties()
+                .get(ddl::PROP_TYPES)
+                .map_or("[]", String::as_str),
+        )
+        .map_err(|err| bad(err.to_string()))?;
+        columns.push(ddl::ChColumn {
+            name: ENGINE_COLUMN.to_string(),
+            ch_type: "String".to_string(),
+            ..ddl::ChColumn::default()
+        });
+        let properties =
+            std::collections::HashMap::from([(ddl::PROP_TYPES.to_string(), ddl::json(&columns)?)]);
+        Ok(self
+            .lake
+            .catalog()
+            .update_schema(&table, evolved, properties)
+            .await?)
     }
 
     async fn write(&self, namespace: u64, rows: &[Entry]) -> Result<(), HouseError> {
@@ -840,7 +916,8 @@ impl QueryLog {
                  current_database, query, toUnixTimestamp64Micro(query_start_time) AS started, \
                  toUnixTimestamp64Micro(event_time) AS ended, exception_code, exception, type, \
                  read_rows, read_bytes, written_rows, written_bytes, result_rows, result_bytes, \
-                 memory_usage, cpu_time_us FROM {}.{} WHERE {} ORDER BY query_start_time DESC \
+                 memory_usage, cpu_time_us, loams_engine FROM {}.{} WHERE {} ORDER BY \
+                 query_start_time DESC \
                  LIMIT {MAX_READ_ROWS}",
                 quote_name(HOUSE_DATABASE),
                 quote_name(QUERY_LOG_TABLE),
@@ -859,6 +936,8 @@ impl QueryLog {
                     input: None,
                     output: Output::Blocks,
                     database: Some(HOUSE_DATABASE.to_string()),
+                    tables: Vec::new(),
+                    inline: Vec::new(),
                 })
                 .await?;
             parse_rows(&collected.bytes, namespace)
@@ -880,8 +959,8 @@ fn parse_rows(bytes: &[u8], namespace: u64) -> Result<Vec<Entry>, HouseError> {
     for line in text.lines().filter(|l| !l.trim().is_empty()) {
         let row: Vec<serde_json::Value> =
             serde_json::from_str(line).map_err(|err| unreadable(err.to_string()))?;
-        if row.len() != 20 {
-            return Err(unreadable(format!("{} columns, not 20", row.len())));
+        if row.len() != 21 {
+            return Err(unreadable(format!("{} columns, not 21", row.len())));
         }
         let text = |i: usize| row[i].as_str().unwrap_or_default().to_string();
         // 64-bit integers come quoted (`output_format_json_quote_64bit_integers`).
@@ -915,6 +994,7 @@ fn parse_rows(bytes: &[u8], namespace: u64) -> Result<Vec<Entry>, HouseError> {
             result_bytes: count(17),
             memory_usage: count(18),
             cpu_us: (!row[19].is_null()).then(|| count(19)),
+            engine: text(20),
         });
     }
     Ok(out)
@@ -936,8 +1016,6 @@ pub struct Observer {
 impl Observer {
     /// A statement arrived on `surface` with `query_id`; `parent` is the
     /// caller's trace (`traceparent`).
-                    tables: Vec::new(),
-                    inline: Vec::new(),
     pub fn begin(
         self: &Arc<Self>,
         surface: &'static str,
@@ -1128,6 +1206,59 @@ impl Drop for Statement {
 mod tests {
     use super::*;
 
+    /// R39.7: a namespace's log table made before `loams_engine` gains it
+    /// at its next flush, and the flush writes the column.
+    #[tokio::test]
+    async fn an_older_log_table_gains_the_engine_column() {
+        let dir = tempfile::tempdir().expect("tempdir");
+        let url = format!("file://{}", dir.path().display());
+        let store =
+            loams_store::Store::from_url(&url, Vec::<(String, String)>::new()).expect("store");
+        let catalog = Arc::new(crate::catalog::MemCatalog::new(
+            store.clone(),
+            crate::catalog::LakeRoot::local(),
+        ));
+        let lake =
+            Arc::new(Lake::new(catalog, crate::catalog::LakeRoot::local()).with_store(store));
+        let log = QueryLog::new(Arc::clone(&lake), DEFAULT_RETENTION);
+        let old = log
+            .create(2, &COLUMNS[..COLUMNS.len() - 1])
+            .await
+            .expect("the old table");
+        assert!(
+            old.metadata
+                .current_schema()
+                .field_by_name(ENGINE_COLUMN)
+                .is_none()
+        );
+        let mut row = entry(0);
+        row.engine = "rust".to_string();
+        log.record(row);
+        log.flush().await;
+        assert!(log.pending(2).is_empty(), "the row was written");
+        let table = lake
+            .load(2, HOUSE_DATABASE, QUERY_LOG_TABLE)
+            .await
+            .expect("loads")
+            .expect("exists");
+        assert!(
+            table
+                .metadata
+                .current_schema()
+                .field_by_name(ENGINE_COLUMN)
+                .is_some()
+        );
+        assert!(table.metadata.current_snapshot().is_some());
+        let types = &table.metadata.properties()[ddl::PROP_TYPES];
+        assert!(types.contains(ENGINE_COLUMN), "{types}");
+        // A table made now has it from the start.
+        assert!(
+            create_sql().contains("loams_engine String"),
+            "{}",
+            create_sql()
+        );
+    }
+
     fn entry(code: i32) -> Entry {
         Entry {
             namespace: Some(2),
@@ -1208,12 +1339,13 @@ mod tests {
 
     #[test]
     fn rows_parse_from_the_worker() {
-        let line = r#"["q1","alice","","http","Query","default","SELECT 1","1791800430000000","1791800430250000",0,"","QueryFinish","3","10","0","0","1","8","1000",null]"#;
+        let line = r#"["q1","alice","","http","Query","default","SELECT 1","1791800430000000","1791800430250000",0,"","QueryFinish","3","10","0","0","1","8","1000",null,"rust"]"#;
         let rows = parse_rows(line.as_bytes(), 2).expect("parses");
         assert_eq!(rows.len(), 1);
         assert_eq!(rows[0].started_us, 1_791_800_430_000_000);
         assert_eq!(rows[0].read_rows, 3);
         assert_eq!(rows[0].cpu_us, None);
+        assert_eq!(rows[0].engine, "rust");
         assert!(!rows[0].before_start);
     }
 
