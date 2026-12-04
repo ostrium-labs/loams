@@ -614,9 +614,6 @@ mod tests {
             "SYSTEM",
             "INTROSPECTION",
             "CREATE TABLE",
-            "FUNCTION",
-            "DICTIONARY",
-            "dictGet",
             "INSERT",
             "DEFINER",
             "ALL ",
@@ -629,6 +626,14 @@ mod tests {
                 "{absent} must not be granted:\n{grants}"
             );
         }
+        // The control connection's SQL functions (HE1 R14.11) and
+        // dictionaries (R14.12), which the user connection's `readonly`
+        // takes away; nothing else of either kind.
+        let granted =
+            "CREATE FUNCTION, DROP FUNCTION, CREATE DICTIONARY, DROP DICTIONARY, dictGet ON *.*";
+        assert!(grants.contains(granted), "{granted}:\n{grants}");
+        assert_eq!(grants.matches("FUNCTION").count(), 2, "{grants}");
+        assert_eq!(grants.matches("DICTIONARY").count(), 2, "{grants}");
         assert!(users.contains("<max_rows_to_group_by><readonly/></max_rows_to_group_by>"));
         assert!(
             !users.contains("<max_block_size><readonly/>"),
