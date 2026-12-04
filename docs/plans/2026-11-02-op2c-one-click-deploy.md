@@ -20,6 +20,8 @@
 - Background: `docs/design/70-byoc-clouds.md` §9.3 and §12.3, `docs/design/71-app-byoc-free-tiers.md` §9, and `docs/design/84-cost-attribution.md` §6.4 and §10 (D2370).
 - Sibling plans: `docs/plans/2026-11-02-op2a-operator-v2-core.md` and `docs/plans/2026-11-02-op2b-open-marketplace.md`.
 
+**Status (2026-12-04):** Task 7 Azure module and encrypted example implemented in #1685.
+
 ## Interfaces for sibling plans
 
 ### Consumed exactly (defined by the sibling plans; do not redefine)
@@ -394,11 +396,19 @@ tests/deploy/real/, .github/workflows/deploy-real.yml    (Task 20)
 - `cost_items`: `azure/vm/<size>`, `azure/disk/premium-ssd-p6`, `azure/network/public-ipv4`, `azure/keyvault/key`.
 - `workload_identity` is the managed identity's client ID.
 
-- [ ] **Step 1: Write the failing tests.** Carry over `azure-vm`'s (the NSG has no rule; shared keys are off). Add `custom_data_is_k3s_not_compose`, `secrets_created`, `cost_items_small` and `every_resource_tagged`.
-- [ ] **Step 2: Run and confirm they fail.** Run `tofu -chdir=deploy/tofu/modules/azure-k3s test`. Expected: FAIL.
-- [ ] **Step 3: Implement**, as Task 5 step 3.
-- [ ] **Step 4: Run and confirm they pass.** Run `tests/byoc/tofu/run.sh`. Expected: all `ok`.
-- [ ] **Step 5: Commit.** `git commit -m "feat(tofu): azure-k3s home target and copy-paste root"`
+- [x] **Step 1: Write the failing tests.** Carry over `azure-vm`'s (the NSG has no rule; shared keys are off). Add `custom_data_is_k3s_not_compose`, `secrets_created`, `cost_items_small` and `every_resource_tagged`.
+- [x] **Step 2: Run and confirm they fail.** Run `tofu -chdir=deploy/tofu/modules/azure-k3s test`. Expected: FAIL.
+- [x] **Step 3: Implement**, as Task 5 step 3.
+- [x] **Step 4: Run and confirm they pass.** Run `tests/byoc/tofu/run.sh`. Expected: all `ok`.
+- [x] **Step 5: Commit.** `git commit -m "feat(tofu): azure-k3s home target and copy-paste root"`
+
+#### Rulings made during execution
+
+| Task | Ruling | Reason |
+| --- | --- | --- |
+| 7 | Require the operator to supply an SSH public key. | Azure requires a key when password authentication is disabled. The network security group has no added inbound rule. |
+| 7 | Use a 60 GiB Premium SSD OS disk, priced as P6. | The standard k3s footprint fits in the 64 GiB P6 tier. |
+| 7 | Compress cloud-init and enforce Azure's 65,535-byte custom data limit before VM creation. | This leaves room for the rendered home and chart values. |
 
 ### Task 8: `k8s-operator` module (managed Kubernetes homes)
 
