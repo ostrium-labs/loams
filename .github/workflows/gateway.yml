@@ -17,12 +17,14 @@ on:
       - "Cargo.lock"
       - "crates/loams-gateway/**"
       - "deploy/pgdog/compose.yaml"
+      - "deploy/release/engines/**"
       - ".github/workflows/gateway.yml"
   pull_request:
     paths:
       - "Cargo.lock"
       - "crates/loams-gateway/**"
       - "deploy/pgdog/compose.yaml"
+      - "deploy/release/engines/**"
       - ".github/workflows/gateway.yml"
 
 # A newer push to a pull request supersedes the older run. dev and main run to
@@ -57,6 +59,10 @@ jobs:
           docker pull docker.io/library/postgres:17.11
       - name: test
         run: cargo test -p loams-gateway --locked
+      # The compose stack's engine-gateway file has the image's `[spark]`
+      # section (deploy/release/engines/gateway.toml).
+      - name: test (the image's spark module)
+        run: cargo test -p loams-gateway --features spark --locked --test routes
       - name: clippy
         run: cargo clippy -p loams-gateway --all-targets --locked -- -D warnings
       - name: psql through the gateway to the pinned PgDog
