@@ -61,6 +61,9 @@ jobs:
         run: cargo test -p loams-gateway --locked
       # The compose stack's engine-gateway file has the image's `[spark]`
       # section (deploy/release/engines/gateway.toml).
+      # loams-spark's build script generates the Spark Connect protos.
+      - name: protoc (loams-spark)
+        run: command -v protoc || { sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev; }
       - name: test (the image's spark module)
         run: cargo test -p loams-gateway --features spark --locked --test routes
       - name: clippy
