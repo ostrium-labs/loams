@@ -46,11 +46,11 @@ use std::sync::{Arc, LazyLock};
 
 use datafusion::arrow::datatypes::{DataType, Field, TimeUnit};
 use datafusion::common::config::ConfigOptions;
-use datafusion::common::tree_node::{Transformed, TreeNode, TreeNodeRewriter};
+use datafusion::common::tree_node::{Transformed, TreeNode, TreeNodeRecursion, TreeNodeRewriter};
 use datafusion::common::{DFSchema, Result, ScalarValue};
 use datafusion::logical_expr::expr::{
-    AggregateFunction, AggregateFunctionParams, Alias, Between, BinaryExpr, Case, Cast, InList,
-    ScalarFunction, WindowFunction, WindowFunctionParams,
+    AggregateFunction, AggregateFunctionParams, Alias, Between, BinaryExpr, Case, Cast,
+    HigherOrderFunction, InList, Lambda, ScalarFunction, WindowFunction, WindowFunctionParams,
 };
 use datafusion::logical_expr::expr_rewriter::NamePreserver;
 use datafusion::logical_expr::utils::merge_schema;
@@ -971,8 +971,59 @@ struct Rewriter<'a, 'b> {
     types: &'a HouseTypes<'b>,
 }
 
+impl Rewriter<'_, '_> {
+    /// A higher-order function, arguments first: its lambda parameters are
+    /// typed from its other arguments, which this rule may retype (`[2, 1]`
+    /// is `Array(UInt8)` here, `List(Int64)` to the SQL planner). So those
+    /// arguments are rewritten, the lambda variables resolved again from
+    /// their new types, and only then the lambda bodies rewritten. Bottom up,
+    /// a body would keep the planner's types and DataFusion would refuse the
+    /// physical plan ("LambdaVariable field and schema field mismatch").
+    fn higher_order(&self, hof: HigherOrderFunction) -> Result<Expr> {
+        let HigherOrderFunction { func, args } = hof;
+        let args = args
+            .into_iter()
+            .map(|a| match a {
+                Expr::Lambda(_) => Ok(a),
+                other => Ok(other.rewrite(&mut self.types.rewriter())?.data),
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let resolved = Expr::HigherOrderFunction(HigherOrderFunction { func, args })
+            .resolve_lambda_variables(self.types.schema)?
+            .data;
+        let Expr::HigherOrderFunction(HigherOrderFunction { func, args }) = resolved else {
+            return Ok(resolved);
+        };
+        let args = args
+            .into_iter()
+            .map(|a| match a {
+                Expr::Lambda(Lambda { params, body }) => Ok(Expr::Lambda(Lambda {
+                    params,
+                    body: Box::new(body.rewrite(&mut self.types.rewriter())?.data),
+                })),
+                other => Ok(other),
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Expr::HigherOrderFunction(HigherOrderFunction {
+            func,
+            args,
+        }))
+    }
+}
+
 impl TreeNodeRewriter for Rewriter<'_, '_> {
     type Node = Expr;
+
+    fn f_down(&mut self, e: Expr) -> Result<Transformed<Expr>> {
+        match e {
+            Expr::HigherOrderFunction(hof) => Ok(Transformed::new(
+                self.higher_order(hof)?,
+                true,
+                TreeNodeRecursion::Jump,
+            )),
+            other => Ok(Transformed::no(other)),
+        }
+    }
 
     fn f_up(&mut self, e: Expr) -> Result<Transformed<Expr>> {
         let t = self.types;

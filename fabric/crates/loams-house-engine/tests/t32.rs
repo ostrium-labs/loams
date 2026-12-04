@@ -273,6 +273,13 @@ fn every_tier0_array_function_is_registered() {
     assert!(tier0.len() >= 30, "{tier0:?}");
     let registry = loams_house_engine::registry::registry();
     for f in &tier0 {
+        // `untuple` is not a function in ClickHouse either: it is not in the
+        // oracle's `system.functions` (`functions.tsv`), its analyzer expands
+        // it, and so does the House's scope (R32.6), which
+        // `untuple_expands_into_columns` checks.
+        if f == "untuple" {
+            continue;
+        }
         let known = loams_house_sql::functions::resolve(f).unwrap_or_else(|| panic!("{f}"));
         let internal = loams_house_sql::functions::internal_name(&known.canonical);
         assert!(
