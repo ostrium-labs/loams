@@ -1683,34 +1683,34 @@ cargo_alias(
 )
 
 http_archive(
-    name = "arrow-array-58.4.0.crate",
-    sha256 = "ae33dad492b7df00a217563a7b0ef2874df68a0deea1b1a3acf628152f7f7a69",
-    strip_prefix = "arrow-array-58.4.0",
-    urls = ["https://static.crates.io/crates/arrow-array/58.4.0/download"],
+    name = "arrow-array-58.4.2.crate",
+    sha256 = "74304824ded12782d8977cf2bd6069644657e4af32ce27b91137cc3ec32be7e4",
+    strip_prefix = "arrow-array-58.4.2",
+    urls = ["https://static.crates.io/crates/arrow-array/58.4.2/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "arrow-array-58",
-    srcs = [":arrow-array-58.4.0.crate"],
+    srcs = [":arrow-array-58.4.2.crate"],
     crate = "arrow_array",
-    crate_root = "arrow-array-58.4.0.crate/src/lib.rs",
+    crate_root = "arrow-array-58.4.2.crate/src/lib.rs",
     edition = "2024",
     env = {
         "CARGO_BIN_NAME": "arrow_array",
         "CARGO_CRATE_NAME": "arrow_array",
-        "CARGO_MANIFEST_DIR": "arrow-array-58.4.0.crate",
+        "CARGO_MANIFEST_DIR": "arrow-array-58.4.2.crate",
         "CARGO_PKG_AUTHORS": "Apache Arrow <dev@arrow.apache.org>",
         "CARGO_PKG_DESCRIPTION": "Array abstractions for Apache Arrow",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/apache/arrow-rs",
+        "CARGO_PKG_HOMEPAGE": "",
         "CARGO_PKG_NAME": "arrow-array",
         "CARGO_PKG_README": "",
         "CARGO_PKG_REPOSITORY": "https://github.com/apache/arrow-rs",
         "CARGO_PKG_RUST_VERSION": "1.85",
-        "CARGO_PKG_VERSION": "58.4.0",
+        "CARGO_PKG_VERSION": "58.4.2",
         "CARGO_PKG_VERSION_MAJOR": "58",
         "CARGO_PKG_VERSION_MINOR": "4",
-        "CARGO_PKG_VERSION_PATCH": "0",
+        "CARGO_PKG_VERSION_PATCH": "2",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
@@ -1734,34 +1734,34 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "arrow-buffer-58.4.0.crate",
-    sha256 = "b9552f96391c005e6ab449fa941420935e7e062489b12b8b1b08879b2163f5b5",
-    strip_prefix = "arrow-buffer-58.4.0",
-    urls = ["https://static.crates.io/crates/arrow-buffer/58.4.0/download"],
+    name = "arrow-buffer-58.4.2.crate",
+    sha256 = "db1e172d319d6c06c36f6738c448c477202e88d2ee02bf9778391507060aa7f5",
+    strip_prefix = "arrow-buffer-58.4.2",
+    urls = ["https://static.crates.io/crates/arrow-buffer/58.4.2/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "arrow-buffer-58",
-    srcs = [":arrow-buffer-58.4.0.crate"],
+    srcs = [":arrow-buffer-58.4.2.crate"],
     crate = "arrow_buffer",
-    crate_root = "arrow-buffer-58.4.0.crate/src/lib.rs",
+    crate_root = "arrow-buffer-58.4.2.crate/src/lib.rs",
     edition = "2024",
     env = {
         "CARGO_BIN_NAME": "arrow_buffer",
         "CARGO_CRATE_NAME": "arrow_buffer",
-        "CARGO_MANIFEST_DIR": "arrow-buffer-58.4.0.crate",
+        "CARGO_MANIFEST_DIR": "arrow-buffer-58.4.2.crate",
         "CARGO_PKG_AUTHORS": "Apache Arrow <dev@arrow.apache.org>",
         "CARGO_PKG_DESCRIPTION": "Buffer abstractions for Apache Arrow",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/apache/arrow-rs",
+        "CARGO_PKG_HOMEPAGE": "",
         "CARGO_PKG_NAME": "arrow-buffer",
         "CARGO_PKG_README": "",
         "CARGO_PKG_REPOSITORY": "https://github.com/apache/arrow-rs",
         "CARGO_PKG_RUST_VERSION": "1.85",
-        "CARGO_PKG_VERSION": "58.4.0",
+        "CARGO_PKG_VERSION": "58.4.2",
         "CARGO_PKG_VERSION_MAJOR": "58",
         "CARGO_PKG_VERSION_MINOR": "4",
-        "CARGO_PKG_VERSION_PATCH": "0",
+        "CARGO_PKG_VERSION_PATCH": "2",
         "CARGO_PKG_VERSION_PRE": "",
     },
     visibility = [],
@@ -1871,34 +1871,34 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "arrow-data-58.4.0.crate",
-    sha256 = "2b24852db04738907e06c04ea61e42fe7fda962a34513022dc0d0e754fb7976b",
-    strip_prefix = "arrow-data-58.4.0",
-    urls = ["https://static.crates.io/crates/arrow-data/58.4.0/download"],
+    name = "arrow-data-58.4.2.crate",
+    sha256 = "46e5e6926e8f3926795e49792034909be9e38cf16daf06e0754a598ddb65edf9",
+    strip_prefix = "arrow-data-58.4.2",
+    urls = ["https://static.crates.io/crates/arrow-data/58.4.2/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "arrow-data-58",
-    srcs = [":arrow-data-58.4.0.crate"],
+    srcs = [":arrow-data-58.4.2.crate"],
     crate = "arrow_data",
-    crate_root = "arrow-data-58.4.0.crate/src/lib.rs",
+    crate_root = "arrow-data-58.4.2.crate/src/lib.rs",
     edition = "2024",
     env = {
         "CARGO_BIN_NAME": "arrow_data",
         "CARGO_CRATE_NAME": "arrow_data",
-        "CARGO_MANIFEST_DIR": "arrow-data-58.4.0.crate",
+        "CARGO_MANIFEST_DIR": "arrow-data-58.4.2.crate",
         "CARGO_PKG_AUTHORS": "Apache Arrow <dev@arrow.apache.org>",
         "CARGO_PKG_DESCRIPTION": "Array data abstractions for Apache Arrow",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/apache/arrow-rs",
+        "CARGO_PKG_HOMEPAGE": "",
         "CARGO_PKG_NAME": "arrow-data",
         "CARGO_PKG_README": "",
         "CARGO_PKG_REPOSITORY": "https://github.com/apache/arrow-rs",
         "CARGO_PKG_RUST_VERSION": "1.85",
-        "CARGO_PKG_VERSION": "58.4.0",
+        "CARGO_PKG_VERSION": "58.4.2",
         "CARGO_PKG_VERSION_MAJOR": "58",
         "CARGO_PKG_VERSION_MINOR": "4",
-        "CARGO_PKG_VERSION_PATCH": "0",
+        "CARGO_PKG_VERSION_PATCH": "2",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = ["ffi"],
@@ -1998,34 +1998,34 @@ cargo_alias(
 )
 
 http_archive(
-    name = "arrow-ipc-58.4.0.crate",
-    sha256 = "29a908a11fcfb3fb2f6730f4ac15e367bc644e419155e96238f68cf3adde572b",
-    strip_prefix = "arrow-ipc-58.4.0",
-    urls = ["https://static.crates.io/crates/arrow-ipc/58.4.0/download"],
+    name = "arrow-ipc-58.4.2.crate",
+    sha256 = "5f92a5b194d0d0d263e4f72f7ce3aed3749578a943efd954d7a1e2400987347b",
+    strip_prefix = "arrow-ipc-58.4.2",
+    urls = ["https://static.crates.io/crates/arrow-ipc/58.4.2/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "arrow-ipc-58",
-    srcs = [":arrow-ipc-58.4.0.crate"],
+    srcs = [":arrow-ipc-58.4.2.crate"],
     crate = "arrow_ipc",
-    crate_root = "arrow-ipc-58.4.0.crate/src/lib.rs",
+    crate_root = "arrow-ipc-58.4.2.crate/src/lib.rs",
     edition = "2024",
     env = {
         "CARGO_BIN_NAME": "arrow_ipc",
         "CARGO_CRATE_NAME": "arrow_ipc",
-        "CARGO_MANIFEST_DIR": "arrow-ipc-58.4.0.crate",
+        "CARGO_MANIFEST_DIR": "arrow-ipc-58.4.2.crate",
         "CARGO_PKG_AUTHORS": "Apache Arrow <dev@arrow.apache.org>",
         "CARGO_PKG_DESCRIPTION": "Support for the Arrow IPC format",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/apache/arrow-rs",
+        "CARGO_PKG_HOMEPAGE": "",
         "CARGO_PKG_NAME": "arrow-ipc",
         "CARGO_PKG_README": "README.md",
         "CARGO_PKG_REPOSITORY": "https://github.com/apache/arrow-rs",
         "CARGO_PKG_RUST_VERSION": "1.85",
-        "CARGO_PKG_VERSION": "58.4.0",
+        "CARGO_PKG_VERSION": "58.4.2",
         "CARGO_PKG_VERSION_MAJOR": "58",
         "CARGO_PKG_VERSION_MINOR": "4",
-        "CARGO_PKG_VERSION_PATCH": "0",
+        "CARGO_PKG_VERSION_PATCH": "2",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
@@ -2195,34 +2195,34 @@ cargo_alias(
 )
 
 http_archive(
-    name = "arrow-schema-58.4.0.crate",
-    sha256 = "21ca356ad6425cecb6eb7b28e4f659f1ee7880fbb1a16127de7dd62901efee9e",
-    strip_prefix = "arrow-schema-58.4.0",
-    urls = ["https://static.crates.io/crates/arrow-schema/58.4.0/download"],
+    name = "arrow-schema-58.4.2.crate",
+    sha256 = "cd1edbca9214bc91c150c064aeb19f1600f807bdf6a1f90202fc8ef2bff452a5",
+    strip_prefix = "arrow-schema-58.4.2",
+    urls = ["https://static.crates.io/crates/arrow-schema/58.4.2/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "arrow-schema-58",
-    srcs = [":arrow-schema-58.4.0.crate"],
+    srcs = [":arrow-schema-58.4.2.crate"],
     crate = "arrow_schema",
-    crate_root = "arrow-schema-58.4.0.crate/src/lib.rs",
+    crate_root = "arrow-schema-58.4.2.crate/src/lib.rs",
     edition = "2024",
     env = {
         "CARGO_BIN_NAME": "arrow_schema",
         "CARGO_CRATE_NAME": "arrow_schema",
-        "CARGO_MANIFEST_DIR": "arrow-schema-58.4.0.crate",
+        "CARGO_MANIFEST_DIR": "arrow-schema-58.4.2.crate",
         "CARGO_PKG_AUTHORS": "Apache Arrow <dev@arrow.apache.org>",
         "CARGO_PKG_DESCRIPTION": "Defines the logical types for arrow arrays",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/apache/arrow-rs",
+        "CARGO_PKG_HOMEPAGE": "",
         "CARGO_PKG_NAME": "arrow-schema",
         "CARGO_PKG_README": "",
         "CARGO_PKG_REPOSITORY": "https://github.com/apache/arrow-rs",
         "CARGO_PKG_RUST_VERSION": "1.85",
-        "CARGO_PKG_VERSION": "58.4.0",
+        "CARGO_PKG_VERSION": "58.4.2",
         "CARGO_PKG_VERSION_MAJOR": "58",
         "CARGO_PKG_VERSION_MINOR": "4",
-        "CARGO_PKG_VERSION_PATCH": "0",
+        "CARGO_PKG_VERSION_PATCH": "2",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
@@ -2239,34 +2239,34 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "arrow-select-58.4.0.crate",
-    sha256 = "c58da39eb3d8350ad4a549e5c2bc49284dac554016c69829310350f1731b0aad",
-    strip_prefix = "arrow-select-58.4.0",
-    urls = ["https://static.crates.io/crates/arrow-select/58.4.0/download"],
+    name = "arrow-select-58.4.2.crate",
+    sha256 = "7b8ec5029d5172a40e5a165f0d1bae144dcd68ce40807b29c80cc5216890049b",
+    strip_prefix = "arrow-select-58.4.2",
+    urls = ["https://static.crates.io/crates/arrow-select/58.4.2/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "arrow-select-58",
-    srcs = [":arrow-select-58.4.0.crate"],
+    srcs = [":arrow-select-58.4.2.crate"],
     crate = "arrow_select",
-    crate_root = "arrow-select-58.4.0.crate/src/lib.rs",
+    crate_root = "arrow-select-58.4.2.crate/src/lib.rs",
     edition = "2024",
     env = {
         "CARGO_BIN_NAME": "arrow_select",
         "CARGO_CRATE_NAME": "arrow_select",
-        "CARGO_MANIFEST_DIR": "arrow-select-58.4.0.crate",
+        "CARGO_MANIFEST_DIR": "arrow-select-58.4.2.crate",
         "CARGO_PKG_AUTHORS": "Apache Arrow <dev@arrow.apache.org>",
         "CARGO_PKG_DESCRIPTION": "Selection kernels for arrow arrays",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/apache/arrow-rs",
+        "CARGO_PKG_HOMEPAGE": "",
         "CARGO_PKG_NAME": "arrow-select",
         "CARGO_PKG_README": "",
         "CARGO_PKG_REPOSITORY": "https://github.com/apache/arrow-rs",
         "CARGO_PKG_RUST_VERSION": "1.85",
-        "CARGO_PKG_VERSION": "58.4.0",
+        "CARGO_PKG_VERSION": "58.4.2",
         "CARGO_PKG_VERSION_MAJOR": "58",
         "CARGO_PKG_VERSION_MINOR": "4",
-        "CARGO_PKG_VERSION_PATCH": "0",
+        "CARGO_PKG_VERSION_PATCH": "2",
         "CARGO_PKG_VERSION_PRE": "",
     },
     visibility = [],
@@ -2817,34 +2817,34 @@ buildscript_run(
 )
 
 http_archive(
-    name = "async-executor-1.14.0.crate",
-    sha256 = "c96bf972d85afc50bf5ab8fe2d54d1586b4e0b46c97c50a0c9e71e2f7bcd812a",
-    strip_prefix = "async-executor-1.14.0",
-    urls = ["https://static.crates.io/crates/async-executor/1.14.0/download"],
+    name = "async-executor-1.14.1.crate",
+    sha256 = "f426a31126c735126297bc5ea7a521263c9faff4f63ca415267ee625651c4f37",
+    strip_prefix = "async-executor-1.14.1",
+    urls = ["https://static.crates.io/crates/async-executor/1.14.1/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "async-executor-1",
-    srcs = [":async-executor-1.14.0.crate"],
+    srcs = [":async-executor-1.14.1.crate"],
     crate = "async_executor",
-    crate_root = "async-executor-1.14.0.crate/src/lib.rs",
+    crate_root = "async-executor-1.14.1.crate/src/lib.rs",
     edition = "2021",
     env = {
         "CARGO_BIN_NAME": "async_executor",
         "CARGO_CRATE_NAME": "async_executor",
-        "CARGO_MANIFEST_DIR": "async-executor-1.14.0.crate",
+        "CARGO_MANIFEST_DIR": "async-executor-1.14.1.crate",
         "CARGO_PKG_AUTHORS": "Stjepan Glavina <stjepang@gmail.com>:John Nunley <dev@notgull.net>",
         "CARGO_PKG_DESCRIPTION": "Async executor",
         "CARGO_PKG_HOMEPAGE": "",
         "CARGO_PKG_NAME": "async-executor",
         "CARGO_PKG_README": "README.md",
         "CARGO_PKG_REPOSITORY": "https://github.com/smol-rs/async-executor",
-        "CARGO_PKG_RUST_VERSION": "1.65",
-        "CARGO_PKG_VERSION": "1.14.0",
+        "CARGO_PKG_RUST_VERSION": "1.63",
+        "CARGO_PKG_VERSION": "1.14.1",
         "CARGO_PKG_VERSION_MAJOR": "1",
         "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
+        "CARGO_PKG_VERSION_PATCH": "1",
         "CARGO_PKG_VERSION_PRE": "",
     },
     visibility = [],
@@ -16277,23 +16277,23 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "form_urlencoded-1.2.2.crate",
-    sha256 = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf",
-    strip_prefix = "form_urlencoded-1.2.2",
-    urls = ["https://static.crates.io/crates/form_urlencoded/1.2.2/download"],
+    name = "form_urlencoded-1.2.3.crate",
+    sha256 = "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e",
+    strip_prefix = "form_urlencoded-1.2.3",
+    urls = ["https://static.crates.io/crates/form_urlencoded/1.2.3/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "form_urlencoded-1",
-    srcs = [":form_urlencoded-1.2.2.crate"],
+    srcs = [":form_urlencoded-1.2.3.crate"],
     crate = "form_urlencoded",
-    crate_root = "form_urlencoded-1.2.2.crate/src/lib.rs",
+    crate_root = "form_urlencoded-1.2.3.crate/src/lib.rs",
     edition = "2018",
     env = {
         "CARGO_BIN_NAME": "form_urlencoded",
         "CARGO_CRATE_NAME": "form_urlencoded",
-        "CARGO_MANIFEST_DIR": "form_urlencoded-1.2.2.crate",
+        "CARGO_MANIFEST_DIR": "form_urlencoded-1.2.3.crate",
         "CARGO_PKG_AUTHORS": "The rust-url developers",
         "CARGO_PKG_DESCRIPTION": "Parser and serializer for the application/x-www-form-urlencoded syntax, as used by HTML forms.",
         "CARGO_PKG_HOMEPAGE": "",
@@ -16301,10 +16301,10 @@ cargo.rust_library(
         "CARGO_PKG_README": "",
         "CARGO_PKG_REPOSITORY": "https://github.com/servo/rust-url",
         "CARGO_PKG_RUST_VERSION": "1.51",
-        "CARGO_PKG_VERSION": "1.2.2",
+        "CARGO_PKG_VERSION": "1.2.3",
         "CARGO_PKG_VERSION_MAJOR": "1",
         "CARGO_PKG_VERSION_MINOR": "2",
-        "CARGO_PKG_VERSION_PATCH": "2",
+        "CARGO_PKG_VERSION_PATCH": "3",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
@@ -28840,23 +28840,23 @@ buildscript_run(
 )
 
 http_archive(
-    name = "libsais-rs-0.2.2.crate",
-    sha256 = "00777f770949ecbe5524eb6630699a501c9c27e4d18493705a7dad49c9bdfbd1",
-    strip_prefix = "libsais-rs-0.2.2",
-    urls = ["https://static.crates.io/crates/libsais-rs/0.2.2/download"],
+    name = "libsais-rs-0.2.4.crate",
+    sha256 = "ec55b7be74ed721889b8bc62d53e6a032d2b3b9bb60a4942b45b1e8362e64583",
+    strip_prefix = "libsais-rs-0.2.4",
+    urls = ["https://static.crates.io/crates/libsais-rs/0.2.4/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "libsais-rs-0.2",
-    srcs = [":libsais-rs-0.2.2.crate"],
+    srcs = [":libsais-rs-0.2.4.crate"],
     crate = "libsais_rs",
-    crate_root = "libsais-rs-0.2.2.crate/src/lib.rs",
+    crate_root = "libsais-rs-0.2.4.crate/src/lib.rs",
     edition = "2021",
     env = {
         "CARGO_BIN_NAME": "libsais_rs",
         "CARGO_CRATE_NAME": "libsais_rs",
-        "CARGO_MANIFEST_DIR": "libsais-rs-0.2.2.crate",
+        "CARGO_MANIFEST_DIR": "libsais-rs-0.2.4.crate",
         "CARGO_PKG_AUTHORS": "",
         "CARGO_PKG_DESCRIPTION": "Rust translation of libsais for suffix array construction and related transforms",
         "CARGO_PKG_HOMEPAGE": "https://github.com/henriksson-lab/libsais-rs",
@@ -28864,10 +28864,10 @@ cargo.rust_library(
         "CARGO_PKG_README": "README.md",
         "CARGO_PKG_REPOSITORY": "https://github.com/henriksson-lab/libsais-rs",
         "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.2.2",
+        "CARGO_PKG_VERSION": "0.2.4",
         "CARGO_PKG_VERSION_MAJOR": "0",
         "CARGO_PKG_VERSION_MINOR": "2",
-        "CARGO_PKG_VERSION_PATCH": "2",
+        "CARGO_PKG_VERSION_PATCH": "4",
         "CARGO_PKG_VERSION_PRE": "",
         "OUT_DIR": "$(location :libsais-rs-0.2-build-script-run[out_dir])",
     },
@@ -28879,14 +28879,14 @@ cargo.rust_library(
 
 cargo.rust_binary(
     name = "libsais-rs-0.2-build-script-build",
-    srcs = [":libsais-rs-0.2.2.crate"],
+    srcs = [":libsais-rs-0.2.4.crate"],
     crate = "build_script_build",
-    crate_root = "libsais-rs-0.2.2.crate/build.rs",
+    crate_root = "libsais-rs-0.2.4.crate/build.rs",
     edition = "2021",
     env = {
         "CARGO_BIN_NAME": "build-script-build",
         "CARGO_CRATE_NAME": "build_script_build",
-        "CARGO_MANIFEST_DIR": "libsais-rs-0.2.2.crate",
+        "CARGO_MANIFEST_DIR": "libsais-rs-0.2.4.crate",
         "CARGO_PKG_AUTHORS": "",
         "CARGO_PKG_DESCRIPTION": "Rust translation of libsais for suffix array construction and related transforms",
         "CARGO_PKG_HOMEPAGE": "https://github.com/henriksson-lab/libsais-rs",
@@ -28894,10 +28894,10 @@ cargo.rust_binary(
         "CARGO_PKG_README": "README.md",
         "CARGO_PKG_REPOSITORY": "https://github.com/henriksson-lab/libsais-rs",
         "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.2.2",
+        "CARGO_PKG_VERSION": "0.2.4",
         "CARGO_PKG_VERSION_MAJOR": "0",
         "CARGO_PKG_VERSION_MINOR": "2",
-        "CARGO_PKG_VERSION_PATCH": "2",
+        "CARGO_PKG_VERSION_PATCH": "4",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = ["default"],
@@ -28917,13 +28917,13 @@ buildscript_run(
         "CARGO_PKG_RUST_VERSION": "",
         "CARGO_PKG_VERSION_MAJOR": "0",
         "CARGO_PKG_VERSION_MINOR": "2",
-        "CARGO_PKG_VERSION_PATCH": "2",
+        "CARGO_PKG_VERSION_PATCH": "4",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = ["default"],
     rustc_link_lib = True,
     rustc_link_search = True,
-    version = "0.2.2",
+    version = "0.2.4",
 )
 
 http_archive(
@@ -34613,6 +34613,45 @@ cargo.rust_library(
 )
 
 http_archive(
+    name = "ordered-float-3.9.2.crate",
+    sha256 = "f1e1c390732d15f1d48471625cd92d154e66db2c56645e29a9cd26f4699f72dc",
+    strip_prefix = "ordered-float-3.9.2",
+    urls = ["https://static.crates.io/crates/ordered-float/3.9.2/download"],
+    visibility = [],
+)
+
+cargo.rust_library(
+    name = "ordered-float-3",
+    srcs = [":ordered-float-3.9.2.crate"],
+    crate = "ordered_float",
+    crate_root = "ordered-float-3.9.2.crate/src/lib.rs",
+    edition = "2021",
+    env = {
+        "CARGO_BIN_NAME": "ordered_float",
+        "CARGO_CRATE_NAME": "ordered_float",
+        "CARGO_MANIFEST_DIR": "ordered-float-3.9.2.crate",
+        "CARGO_PKG_AUTHORS": "Jonathan Reem <jonathan.reem@gmail.com>:Matt Brubeck <mbrubeck@limpet.net>",
+        "CARGO_PKG_DESCRIPTION": "Wrappers for total ordering on floats",
+        "CARGO_PKG_HOMEPAGE": "",
+        "CARGO_PKG_NAME": "ordered-float",
+        "CARGO_PKG_README": "README.md",
+        "CARGO_PKG_REPOSITORY": "https://github.com/reem/rust-ordered-float",
+        "CARGO_PKG_RUST_VERSION": "",
+        "CARGO_PKG_VERSION": "3.9.2",
+        "CARGO_PKG_VERSION_MAJOR": "3",
+        "CARGO_PKG_VERSION_MINOR": "9",
+        "CARGO_PKG_VERSION_PATCH": "2",
+        "CARGO_PKG_VERSION_PRE": "",
+    },
+    features = [
+        "default",
+        "std",
+    ],
+    visibility = [],
+    deps = [":num-traits-0.2"],
+)
+
+http_archive(
     name = "ordered-float-5.5.0.crate",
     sha256 = "8c7c9e0d9b23589f26070720bac724174bfec1083e82f7854cdd0267518343c0",
     strip_prefix = "ordered-float-5.5.0",
@@ -35090,34 +35129,34 @@ cargo_alias(
 )
 
 http_archive(
-    name = "parquet-58.4.0.crate",
-    sha256 = "d298093b2dec60289dce0684c986d0f7679e9dd15771c2c65406e1aaf604a704",
-    strip_prefix = "parquet-58.4.0",
-    urls = ["https://static.crates.io/crates/parquet/58.4.0/download"],
+    name = "parquet-58.4.2.crate",
+    sha256 = "22a6d70bbb0492cb52202f786ef0435d763dbaa577d7658db929321cec7930b3",
+    strip_prefix = "parquet-58.4.2",
+    urls = ["https://static.crates.io/crates/parquet/58.4.2/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "parquet-58",
-    srcs = [":parquet-58.4.0.crate"],
+    srcs = [":parquet-58.4.2.crate"],
     crate = "parquet",
-    crate_root = "parquet-58.4.0.crate/src/lib.rs",
+    crate_root = "parquet-58.4.2.crate/src/lib.rs",
     edition = "2024",
     env = {
         "CARGO_BIN_NAME": "parquet",
         "CARGO_CRATE_NAME": "parquet",
-        "CARGO_MANIFEST_DIR": "parquet-58.4.0.crate",
+        "CARGO_MANIFEST_DIR": "parquet-58.4.2.crate",
         "CARGO_PKG_AUTHORS": "Apache Arrow <dev@arrow.apache.org>",
         "CARGO_PKG_DESCRIPTION": "Apache Parquet implementation in Rust",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/apache/arrow-rs",
+        "CARGO_PKG_HOMEPAGE": "",
         "CARGO_PKG_NAME": "parquet",
         "CARGO_PKG_README": "README.md",
         "CARGO_PKG_REPOSITORY": "https://github.com/apache/arrow-rs",
         "CARGO_PKG_RUST_VERSION": "1.85",
-        "CARGO_PKG_VERSION": "58.4.0",
+        "CARGO_PKG_VERSION": "58.4.2",
         "CARGO_PKG_VERSION_MAJOR": "58",
         "CARGO_PKG_VERSION_MINOR": "4",
-        "CARGO_PKG_VERSION_PATCH": "0",
+        "CARGO_PKG_VERSION_PATCH": "2",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
@@ -35161,7 +35200,7 @@ cargo.rust_library(
         ":paste-1",
         ":seq-macro-0.3",
         ":snap-1",
-        ":thrift-0.17",
+        ":thrift-0.23",
         ":tokio-1",
         ":twox-hash-2",
         ":zstd-0.13",
@@ -38494,7 +38533,7 @@ cargo.rust_library(
     visibility = [],
     deps = [
         ":heck-0.5",
-        ":itertools-0.14",
+        ":itertools-0.11",
         ":log-0.4",
         ":multimap-0.10",
         ":petgraph-0.8",
@@ -38544,7 +38583,7 @@ cargo.rust_library(
     visibility = [],
     deps = [
         ":anyhow-1",
-        ":itertools-0.14",
+        ":itertools-0.11",
         ":proc-macro2-1",
         ":quote-1",
         ":syn-2",
@@ -38586,7 +38625,7 @@ cargo.rust_library(
     visibility = [],
     deps = [
         ":anyhow-1",
-        ":itertools-0.14",
+        ":itertools-0.11",
         ":proc-macro2-1",
         ":quote-1",
         ":syn-2",
@@ -39127,23 +39166,23 @@ cargo_alias(
 )
 
 http_archive(
-    name = "pulldown-cmark-0.13.5.crate",
-    sha256 = "278e9268c93b9e498a2da46c34d90ba93a3255eb99009646398f34bc73ab36eb",
-    strip_prefix = "pulldown-cmark-0.13.5",
-    urls = ["https://static.crates.io/crates/pulldown-cmark/0.13.5/download"],
+    name = "pulldown-cmark-0.13.6.crate",
+    sha256 = "3db2be46835f013dd3f4fa7f5f7402c537787b54ebb6fe2b94bbdd7e2669bb7b",
+    strip_prefix = "pulldown-cmark-0.13.6",
+    urls = ["https://static.crates.io/crates/pulldown-cmark/0.13.6/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "pulldown-cmark-0.13",
-    srcs = [":pulldown-cmark-0.13.5.crate"],
+    srcs = [":pulldown-cmark-0.13.6.crate"],
     crate = "pulldown_cmark",
-    crate_root = "pulldown-cmark-0.13.5.crate/src/lib.rs",
+    crate_root = "pulldown-cmark-0.13.6.crate/src/lib.rs",
     edition = "2021",
     env = {
         "CARGO_BIN_NAME": "pulldown_cmark",
         "CARGO_CRATE_NAME": "pulldown_cmark",
-        "CARGO_MANIFEST_DIR": "pulldown-cmark-0.13.5.crate",
+        "CARGO_MANIFEST_DIR": "pulldown-cmark-0.13.6.crate",
         "CARGO_PKG_AUTHORS": "Raph Levien <raph.levien@gmail.com>:Marcus Klaas de Vries <mail@marcusklaas.nl>",
         "CARGO_PKG_DESCRIPTION": "A pull parser for CommonMark",
         "CARGO_PKG_HOMEPAGE": "",
@@ -39151,10 +39190,10 @@ cargo.rust_library(
         "CARGO_PKG_README": "README.md",
         "CARGO_PKG_REPOSITORY": "https://github.com/raphlinus/pulldown-cmark",
         "CARGO_PKG_RUST_VERSION": "1.71.1",
-        "CARGO_PKG_VERSION": "0.13.5",
+        "CARGO_PKG_VERSION": "0.13.6",
         "CARGO_PKG_VERSION_MAJOR": "0",
         "CARGO_PKG_VERSION_MINOR": "13",
-        "CARGO_PKG_VERSION_PATCH": "5",
+        "CARGO_PKG_VERSION_PATCH": "6",
         "CARGO_PKG_VERSION_PRE": "",
         "OUT_DIR": "$(location :pulldown-cmark-0.13-build-script-run[out_dir])",
     },
@@ -39177,14 +39216,14 @@ cargo.rust_library(
 
 cargo.rust_binary(
     name = "pulldown-cmark-0.13-build-script-build",
-    srcs = [":pulldown-cmark-0.13.5.crate"],
+    srcs = [":pulldown-cmark-0.13.6.crate"],
     crate = "build_script_build",
-    crate_root = "pulldown-cmark-0.13.5.crate/build.rs",
+    crate_root = "pulldown-cmark-0.13.6.crate/build.rs",
     edition = "2021",
     env = {
         "CARGO_BIN_NAME": "build-script-build",
         "CARGO_CRATE_NAME": "build_script_build",
-        "CARGO_MANIFEST_DIR": "pulldown-cmark-0.13.5.crate",
+        "CARGO_MANIFEST_DIR": "pulldown-cmark-0.13.6.crate",
         "CARGO_PKG_AUTHORS": "Raph Levien <raph.levien@gmail.com>:Marcus Klaas de Vries <mail@marcusklaas.nl>",
         "CARGO_PKG_DESCRIPTION": "A pull parser for CommonMark",
         "CARGO_PKG_HOMEPAGE": "",
@@ -39192,10 +39231,10 @@ cargo.rust_binary(
         "CARGO_PKG_README": "README.md",
         "CARGO_PKG_REPOSITORY": "https://github.com/raphlinus/pulldown-cmark",
         "CARGO_PKG_RUST_VERSION": "1.71.1",
-        "CARGO_PKG_VERSION": "0.13.5",
+        "CARGO_PKG_VERSION": "0.13.6",
         "CARGO_PKG_VERSION_MAJOR": "0",
         "CARGO_PKG_VERSION_MINOR": "13",
-        "CARGO_PKG_VERSION_PATCH": "5",
+        "CARGO_PKG_VERSION_PATCH": "6",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
@@ -39220,7 +39259,7 @@ buildscript_run(
         "CARGO_PKG_RUST_VERSION": "1.71.1",
         "CARGO_PKG_VERSION_MAJOR": "0",
         "CARGO_PKG_VERSION_MINOR": "13",
-        "CARGO_PKG_VERSION_PATCH": "5",
+        "CARGO_PKG_VERSION_PATCH": "6",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
@@ -39231,7 +39270,7 @@ buildscript_run(
     ],
     rustc_link_lib = True,
     rustc_link_search = True,
-    version = "0.13.5",
+    version = "0.13.6",
 )
 
 http_archive(
@@ -39860,23 +39899,23 @@ buildscript_run(
 )
 
 http_archive(
-    name = "quinn-proto-0.11.18.crate",
-    sha256 = "a9746dbde176634f4f2f1faf2404e30a31b2bc1e9cafb5329c95d8177a18c9fc",
-    strip_prefix = "quinn-proto-0.11.18",
-    urls = ["https://static.crates.io/crates/quinn-proto/0.11.18/download"],
+    name = "quinn-proto-0.11.19.crate",
+    sha256 = "0e750cca55fe4f0439a15d0bb529da9651e79993e8e72c61a899a36d462befbe",
+    strip_prefix = "quinn-proto-0.11.19",
+    urls = ["https://static.crates.io/crates/quinn-proto/0.11.19/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "quinn-proto-0.11",
-    srcs = [":quinn-proto-0.11.18.crate"],
+    srcs = [":quinn-proto-0.11.19.crate"],
     crate = "quinn_proto",
-    crate_root = "quinn-proto-0.11.18.crate/src/lib.rs",
+    crate_root = "quinn-proto-0.11.19.crate/src/lib.rs",
     edition = "2021",
     env = {
         "CARGO_BIN_NAME": "quinn_proto",
         "CARGO_CRATE_NAME": "quinn_proto",
-        "CARGO_MANIFEST_DIR": "quinn-proto-0.11.18.crate",
+        "CARGO_MANIFEST_DIR": "quinn-proto-0.11.19.crate",
         "CARGO_PKG_AUTHORS": "",
         "CARGO_PKG_DESCRIPTION": "State machine for the QUIC transport protocol",
         "CARGO_PKG_HOMEPAGE": "",
@@ -39884,10 +39923,10 @@ cargo.rust_library(
         "CARGO_PKG_README": "",
         "CARGO_PKG_REPOSITORY": "https://github.com/quinn-rs/quinn",
         "CARGO_PKG_RUST_VERSION": "1.85",
-        "CARGO_PKG_VERSION": "0.11.18",
+        "CARGO_PKG_VERSION": "0.11.19",
         "CARGO_PKG_VERSION_MAJOR": "0",
         "CARGO_PKG_VERSION_MINOR": "11",
-        "CARGO_PKG_VERSION_PATCH": "18",
+        "CARGO_PKG_VERSION_PATCH": "19",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
@@ -39919,23 +39958,23 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "quinn-udp-0.5.15.crate",
-    sha256 = "35a133f956daabe89a61a685c2649f13d82d5aa4bd5d12d1277e1072a21c0694",
-    strip_prefix = "quinn-udp-0.5.15",
-    urls = ["https://static.crates.io/crates/quinn-udp/0.5.15/download"],
+    name = "quinn-udp-0.5.16.crate",
+    sha256 = "af66907df18639dcf4db56ca65490cabc4b27a97dbadd96f2926cca73298f016",
+    strip_prefix = "quinn-udp-0.5.16",
+    urls = ["https://static.crates.io/crates/quinn-udp/0.5.16/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "quinn-udp-0.5",
-    srcs = [":quinn-udp-0.5.15.crate"],
+    srcs = [":quinn-udp-0.5.16.crate"],
     crate = "quinn_udp",
-    crate_root = "quinn-udp-0.5.15.crate/src/lib.rs",
+    crate_root = "quinn-udp-0.5.16.crate/src/lib.rs",
     edition = "2021",
     env = {
         "CARGO_BIN_NAME": "quinn_udp",
         "CARGO_CRATE_NAME": "quinn_udp",
-        "CARGO_MANIFEST_DIR": "quinn-udp-0.5.15.crate",
+        "CARGO_MANIFEST_DIR": "quinn-udp-0.5.16.crate",
         "CARGO_PKG_AUTHORS": "",
         "CARGO_PKG_DESCRIPTION": "UDP sockets with ECN information for the QUIC transport protocol",
         "CARGO_PKG_HOMEPAGE": "",
@@ -39943,10 +39982,10 @@ cargo.rust_library(
         "CARGO_PKG_README": "",
         "CARGO_PKG_REPOSITORY": "https://github.com/quinn-rs/quinn",
         "CARGO_PKG_RUST_VERSION": "1.85",
-        "CARGO_PKG_VERSION": "0.5.15",
+        "CARGO_PKG_VERSION": "0.5.16",
         "CARGO_PKG_VERSION_MAJOR": "0",
         "CARGO_PKG_VERSION_MINOR": "5",
-        "CARGO_PKG_VERSION_PATCH": "15",
+        "CARGO_PKG_VERSION_PATCH": "16",
         "CARGO_PKG_VERSION_PRE": "",
         "OUT_DIR": "$(location :quinn-udp-0.5-build-script-run[out_dir])",
     },
@@ -39965,14 +40004,14 @@ cargo.rust_library(
 
 cargo.rust_binary(
     name = "quinn-udp-0.5-build-script-build",
-    srcs = [":quinn-udp-0.5.15.crate"],
+    srcs = [":quinn-udp-0.5.16.crate"],
     crate = "build_script_build",
-    crate_root = "quinn-udp-0.5.15.crate/build.rs",
+    crate_root = "quinn-udp-0.5.16.crate/build.rs",
     edition = "2021",
     env = {
         "CARGO_BIN_NAME": "build-script-build",
         "CARGO_CRATE_NAME": "build_script_build",
-        "CARGO_MANIFEST_DIR": "quinn-udp-0.5.15.crate",
+        "CARGO_MANIFEST_DIR": "quinn-udp-0.5.16.crate",
         "CARGO_PKG_AUTHORS": "",
         "CARGO_PKG_DESCRIPTION": "UDP sockets with ECN information for the QUIC transport protocol",
         "CARGO_PKG_HOMEPAGE": "",
@@ -39980,10 +40019,10 @@ cargo.rust_binary(
         "CARGO_PKG_README": "",
         "CARGO_PKG_REPOSITORY": "https://github.com/quinn-rs/quinn",
         "CARGO_PKG_RUST_VERSION": "1.85",
-        "CARGO_PKG_VERSION": "0.5.15",
+        "CARGO_PKG_VERSION": "0.5.16",
         "CARGO_PKG_VERSION_MAJOR": "0",
         "CARGO_PKG_VERSION_MINOR": "5",
-        "CARGO_PKG_VERSION_PATCH": "15",
+        "CARGO_PKG_VERSION_PATCH": "16",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
@@ -40007,7 +40046,7 @@ buildscript_run(
         "CARGO_PKG_RUST_VERSION": "1.85",
         "CARGO_PKG_VERSION_MAJOR": "0",
         "CARGO_PKG_VERSION_MINOR": "5",
-        "CARGO_PKG_VERSION_PATCH": "15",
+        "CARGO_PKG_VERSION_PATCH": "16",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
@@ -40016,7 +40055,7 @@ buildscript_run(
     ],
     rustc_link_lib = True,
     rustc_link_search = True,
-    version = "0.5.15",
+    version = "0.5.16",
 )
 
 http_archive(
@@ -43978,23 +44017,23 @@ cargo_alias(
 )
 
 http_archive(
-    name = "rustix-1.1.5.crate",
-    sha256 = "891efababe418670775f199f0d233d84843c227a0949a883ce15b37c78d6629d",
-    strip_prefix = "rustix-1.1.5",
-    urls = ["https://static.crates.io/crates/rustix/1.1.5/download"],
+    name = "rustix-1.1.6.crate",
+    sha256 = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa",
+    strip_prefix = "rustix-1.1.6",
+    urls = ["https://static.crates.io/crates/rustix/1.1.6/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "rustix-1",
-    srcs = [":rustix-1.1.5.crate"],
+    srcs = [":rustix-1.1.6.crate"],
     crate = "rustix",
-    crate_root = "rustix-1.1.5.crate/src/lib.rs",
+    crate_root = "rustix-1.1.6.crate/src/lib.rs",
     edition = "2021",
     env = {
         "CARGO_BIN_NAME": "rustix",
         "CARGO_CRATE_NAME": "rustix",
-        "CARGO_MANIFEST_DIR": "rustix-1.1.5.crate",
+        "CARGO_MANIFEST_DIR": "rustix-1.1.6.crate",
         "CARGO_PKG_AUTHORS": "Dan Gohman <dev@sunfishcode.online>:Jakub Konka <kubkon@jakubkonka.com>",
         "CARGO_PKG_DESCRIPTION": "Safe Rust bindings to POSIX/Unix/Linux/Winsock-like syscalls",
         "CARGO_PKG_HOMEPAGE": "",
@@ -44002,10 +44041,10 @@ cargo.rust_library(
         "CARGO_PKG_README": "README.md",
         "CARGO_PKG_REPOSITORY": "https://github.com/bytecodealliance/rustix",
         "CARGO_PKG_RUST_VERSION": "1.65",
-        "CARGO_PKG_VERSION": "1.1.5",
+        "CARGO_PKG_VERSION": "1.1.6",
         "CARGO_PKG_VERSION_MAJOR": "1",
         "CARGO_PKG_VERSION_MINOR": "1",
-        "CARGO_PKG_VERSION_PATCH": "5",
+        "CARGO_PKG_VERSION_PATCH": "6",
         "CARGO_PKG_VERSION_PRE": "",
         "OUT_DIR": "$(location :rustix-1-build-script-run[out_dir])",
     },
@@ -44051,14 +44090,14 @@ cargo.rust_library(
 
 cargo.rust_binary(
     name = "rustix-1-build-script-build",
-    srcs = [":rustix-1.1.5.crate"],
+    srcs = [":rustix-1.1.6.crate"],
     crate = "build_script_build",
-    crate_root = "rustix-1.1.5.crate/build.rs",
+    crate_root = "rustix-1.1.6.crate/build.rs",
     edition = "2021",
     env = {
         "CARGO_BIN_NAME": "build-script-build",
         "CARGO_CRATE_NAME": "build_script_build",
-        "CARGO_MANIFEST_DIR": "rustix-1.1.5.crate",
+        "CARGO_MANIFEST_DIR": "rustix-1.1.6.crate",
         "CARGO_PKG_AUTHORS": "Dan Gohman <dev@sunfishcode.online>:Jakub Konka <kubkon@jakubkonka.com>",
         "CARGO_PKG_DESCRIPTION": "Safe Rust bindings to POSIX/Unix/Linux/Winsock-like syscalls",
         "CARGO_PKG_HOMEPAGE": "",
@@ -44066,10 +44105,10 @@ cargo.rust_binary(
         "CARGO_PKG_README": "README.md",
         "CARGO_PKG_REPOSITORY": "https://github.com/bytecodealliance/rustix",
         "CARGO_PKG_RUST_VERSION": "1.65",
-        "CARGO_PKG_VERSION": "1.1.5",
+        "CARGO_PKG_VERSION": "1.1.6",
         "CARGO_PKG_VERSION_MAJOR": "1",
         "CARGO_PKG_VERSION_MINOR": "1",
-        "CARGO_PKG_VERSION_PATCH": "5",
+        "CARGO_PKG_VERSION_PATCH": "6",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
@@ -44103,7 +44142,7 @@ buildscript_run(
         "CARGO_PKG_RUST_VERSION": "1.65",
         "CARGO_PKG_VERSION_MAJOR": "1",
         "CARGO_PKG_VERSION_MINOR": "1",
-        "CARGO_PKG_VERSION_PATCH": "5",
+        "CARGO_PKG_VERSION_PATCH": "6",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
@@ -44123,7 +44162,7 @@ buildscript_run(
     ],
     rustc_link_lib = True,
     rustc_link_search = True,
-    version = "1.1.5",
+    version = "1.1.6",
 )
 
 cargo_alias(
@@ -51648,23 +51687,23 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "thrift-0.17.0.crate",
-    sha256 = "7e54bc85fc7faa8bc175c4bab5b92ba8d9a3ce893d0e9f42cc455c8ab16a9e09",
-    strip_prefix = "thrift-0.17.0",
-    urls = ["https://static.crates.io/crates/thrift/0.17.0/download"],
+    name = "thrift-0.23.0.crate",
+    sha256 = "1f650151e44bb59950b3adf32de0064813d1148f34f4884b7f5b539f29596859",
+    strip_prefix = "thrift-0.23.0",
+    urls = ["https://static.crates.io/crates/thrift/0.23.0/download"],
     visibility = [],
 )
 
 cargo.rust_library(
-    name = "thrift-0.17",
-    srcs = [":thrift-0.17.0.crate"],
+    name = "thrift-0.23",
+    srcs = [":thrift-0.23.0.crate"],
     crate = "thrift",
-    crate_root = "thrift-0.17.0.crate/src/lib.rs",
-    edition = "2018",
+    crate_root = "thrift-0.23.0.crate/src/lib.rs",
+    edition = "2021",
     env = {
         "CARGO_BIN_NAME": "thrift",
         "CARGO_CRATE_NAME": "thrift",
-        "CARGO_MANIFEST_DIR": "thrift-0.17.0.crate",
+        "CARGO_MANIFEST_DIR": "thrift-0.23.0.crate",
         "CARGO_PKG_AUTHORS": "Apache Thrift Developers <dev@thrift.apache.org>",
         "CARGO_PKG_DESCRIPTION": "Rust bindings for the Apache Thrift RPC system",
         "CARGO_PKG_HOMEPAGE": "http://thrift.apache.org",
@@ -51672,9 +51711,9 @@ cargo.rust_library(
         "CARGO_PKG_README": "README.md",
         "CARGO_PKG_REPOSITORY": "https://github.com/apache/thrift/tree/master/lib/rs",
         "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.17.0",
+        "CARGO_PKG_VERSION": "0.23.0",
         "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "17",
+        "CARGO_PKG_VERSION_MINOR": "23",
         "CARGO_PKG_VERSION_PATCH": "0",
         "CARGO_PKG_VERSION_PRE": "",
     },
@@ -51682,7 +51721,8 @@ cargo.rust_library(
     deps = [
         ":byteorder-1",
         ":integer-encoding-3",
-        ":ordered-float-2",
+        ":ordered-float-3",
+        ":uuid-1",
     ],
 )
 
@@ -54148,7 +54188,7 @@ cargo.rust_library(
         "xxhash64",
     ],
     visibility = [],
-    deps = [":rand-0.10"],
+    deps = [":rand-0.9"],
 )
 
 http_archive(
@@ -55494,23 +55534,23 @@ cargo_alias(
 )
 
 http_archive(
-    name = "url-2.5.8.crate",
-    sha256 = "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed",
-    strip_prefix = "url-2.5.8",
-    urls = ["https://static.crates.io/crates/url/2.5.8/download"],
+    name = "url-2.5.9.crate",
+    sha256 = "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a",
+    strip_prefix = "url-2.5.9",
+    urls = ["https://static.crates.io/crates/url/2.5.9/download"],
     visibility = [],
 )
 
 cargo.rust_library(
     name = "url-2",
-    srcs = [":url-2.5.8.crate"],
+    srcs = [":url-2.5.9.crate"],
     crate = "url",
-    crate_root = "url-2.5.8.crate/src/lib.rs",
+    crate_root = "url-2.5.9.crate/src/lib.rs",
     edition = "2018",
     env = {
         "CARGO_BIN_NAME": "url",
         "CARGO_CRATE_NAME": "url",
-        "CARGO_MANIFEST_DIR": "url-2.5.8.crate",
+        "CARGO_MANIFEST_DIR": "url-2.5.9.crate",
         "CARGO_PKG_AUTHORS": "The rust-url developers",
         "CARGO_PKG_DESCRIPTION": "URL library for Rust, based on the WHATWG URL Standard",
         "CARGO_PKG_HOMEPAGE": "",
@@ -55518,10 +55558,10 @@ cargo.rust_library(
         "CARGO_PKG_README": "README.md",
         "CARGO_PKG_REPOSITORY": "https://github.com/servo/rust-url",
         "CARGO_PKG_RUST_VERSION": "1.63",
-        "CARGO_PKG_VERSION": "2.5.8",
+        "CARGO_PKG_VERSION": "2.5.9",
         "CARGO_PKG_VERSION_MAJOR": "2",
         "CARGO_PKG_VERSION_MINOR": "5",
-        "CARGO_PKG_VERSION_PATCH": "8",
+        "CARGO_PKG_VERSION_PATCH": "9",
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
