@@ -89,7 +89,7 @@ catalog:
   # 1.3.0 (published 2026-10-16, eligible 2026-10-30; owner's VV1 ruling 2026-10-24)
   # bundles Vite 8.3.4, Rolldown 1.2.14, tsdown 0.23.1, Oxlint 1.88.0 and Oxfmt 0.73.0.
   # The desktop builds on it through electron-vite 6.0.0 (#1049, VV0 Task 6).
-  vite-plus: 1.3.0
+  vite-plus: 1.5.1
   vite: npm:@voidzero-dev/vite-plus-core@1.3.0
   vitest: 5.0.5
 
