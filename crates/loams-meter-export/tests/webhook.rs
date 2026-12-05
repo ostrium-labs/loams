@@ -18,7 +18,15 @@ use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 const KEY: &[u8] = b"loams-webhook-test-key";
 const NOW: i64 = 1_800_010_000;
 
+/// The test process is the host: the crate builds its clients with
+/// reqwest's `rustls-no-provider`, so whoever runs it installs a provider
+/// first (the loams binary installs ring). Idempotent.
+fn ring() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
 fn config(server: &MockServer) -> WebhookConfig {
+    ring();
     let mut c = WebhookConfig::new(
         format!("{}/billing/loams", server.uri()),
         format!("whsec_{}", STANDARD.encode(KEY)),
