@@ -100,8 +100,14 @@ const CONTRACT: &[(&str, bool, bool)] = &[
     ("GetConnectionInfo", true, false),
     ("IssueConnectCredential", false, false),
     ("UpgradeProject", false, false),
+    ("ListPgVersions", true, false),
     ("WatchProject", true, true),
 ];
+
+/// RPCs that describe the service, not a namespace's data: they take no
+/// `namespace`, do not page, and route outside `/v1/namespaces/{ns}/`
+/// (`ListPgVersions`: design §62 §9.2; NF2 Task 11 ruling 11).
+const SERVICE_WIDE: &[&str] = &["ListPgVersions"];
 
 /// The service is the contract's, RPC for RPC: names, read-only marks and
 /// streaming.
@@ -320,7 +326,10 @@ fn every_rpc_has_a_planned_console_route() {
     let mut rows = 0;
     for line in text[start..end].lines() {
         let cells: Vec<&str> = line.split('|').map(str::trim).collect();
-        if cells.len() < 5 || !cells[1].starts_with("`/v1/namespaces/{ns}/postgres/") {
+        if cells.len() < 5
+            || !(cells[1].starts_with("`/v1/namespaces/{ns}/postgres/")
+                || cells[1].starts_with("`/v1/postgres/"))
+        {
             continue;
         }
         rows += 1;
@@ -338,6 +347,11 @@ fn every_rpc_has_a_planned_console_route() {
             .strip_prefix(&prefix)
             .and_then(|r| r.strip_suffix('`'))
             .unwrap_or_else(|| panic!("no {prefix}…` RPC in {line}"));
+        assert_eq!(
+            cells[1].starts_with("`/v1/postgres/"),
+            SERVICE_WIDE.contains(&rpc),
+            "{rpc}: only a service-wide RPC routes outside /v1/namespaces/{{ns}}/"
+        );
         routed.insert(rpc.to_string());
     }
     let all: BTreeSet<String> = CONTRACT.iter().map(|(n, _, _)| n.to_string()).collect();
@@ -371,7 +385,7 @@ fn field<'a>(m: &'a DescriptorProto, name: &str) -> &'a prost_types::FieldDescri
         .unwrap_or_else(|| panic!("{} has no {name}", m.name()))
 }
 
-/// AP0 pagination: every `List*` takes `int32 page_size` and `string
+/// AP0 pagination: every `List*` but the service-wide ones takes `int32 page_size` and `string
 /// page_token`, and answers one repeated resource and `string
 /// next_page_token`.
 #[test]
@@ -379,7 +393,7 @@ fn list_rpcs_page_as_ap0_says() {
     let set = descriptor_set();
     let lists: Vec<String> = CONTRACT
         .iter()
-        .filter(|(n, _, _)| n.starts_with("List"))
+        .filter(|(n, _, _)| n.starts_with("List") && !SERVICE_WIDE.contains(n))
         .map(|(n, _, _)| n.to_string())
         .collect();
     assert_eq!(lists.len(), 5);
@@ -452,12 +466,19 @@ fn deletes_and_set_default_take_an_expected_version() {
 }
 
 /// One addressing style: every request names its namespace in a top-level
-/// `string namespace = 1`.
+/// `string namespace = 1`, and a service-wide request has no namespace.
 #[test]
 fn every_request_has_a_top_level_namespace() {
     let set = descriptor_set();
     for (rpc, _, _) in CONTRACT {
         let req = request_of(&set, rpc);
+        if SERVICE_WIDE.contains(rpc) {
+            assert!(
+                req.field.iter().all(|f| f.name() != "namespace"),
+                "{rpc} is service-wide"
+            );
+            continue;
+        }
         let ns = req
             .field
             .iter()

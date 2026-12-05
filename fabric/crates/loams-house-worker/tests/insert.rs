@@ -2143,12 +2143,16 @@ async fn dictionaries_read_the_namespaces_tables() {
          ENGINE = ReplacingMergeTree(last_seen_at) ORDER BY (project_id, content_hash)",
     )
     .await;
+    // Literal values only: the House refuses expressions in `VALUES` (`344`,
+    // `input_format_values_interpret_expressions` is pinned off, HS1 Task 5);
+    // a short literal pads a `FixedString` with zero bytes, as
+    // `toFixedString` does.
     ok(
         addr,
         "INSERT INTO dc (project_id, content_hash, content, last_seen_at) VALUES \
-         (1, toFixedString('aa', 32), 'old', '2026-01-01 00:00:00'), \
-         (1, toFixedString('aa', 32), 'new', '2026-01-02 00:00:00'), \
-         (1, toFixedString('bb', 32), 'bee', '2026-01-01 00:00:00')",
+         (1, 'aa', 'old', '2026-01-01 00:00:00'), \
+         (1, 'aa', 'new', '2026-01-02 00:00:00'), \
+         (1, 'bb', 'bee', '2026-01-01 00:00:00')",
     )
     .await;
     ok(
@@ -2168,8 +2172,8 @@ async fn dictionaries_read_the_namespaces_tables() {
     .await;
     ok(
         addr,
-        "INSERT INTO sp VALUES (1, 1, [toFixedString('aa', 32), toFixedString('bb', 32), \
-         toFixedString('cc', 32)])",
+        "INSERT INTO sp VALUES (1, 1, ['aa', 'bb', \
+         'cc'])",
     )
     .await;
     ok(
@@ -2231,6 +2235,15 @@ async fn dictionaries_read_the_namespaces_tables() {
         addr,
         "CREATE DICTIONARY far (k UInt64, v String) PRIMARY KEY k \
          SOURCE(CLICKHOUSE(HOST 'example.com' TABLE 'kv')) LAYOUT(HASHED())",
+        "344",
+    )
+    .await;
+    // The worker's own form (HE1 R14.16) is not a statement's: every `HOST`
+    // is another server to the front, the loopback included.
+    refused(
+        addr,
+        "CREATE DICTIONARY far (k UInt64, v String) PRIMARY KEY k \
+         SOURCE(CLICKHOUSE(HOST '127.0.0.1' DB 'default' TABLE 'kv')) LAYOUT(HASHED())",
         "344",
     )
     .await;

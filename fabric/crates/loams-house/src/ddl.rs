@@ -1452,6 +1452,8 @@ impl CreateDictionary {
     /// over the read view `source` of its rows, read directly at each lookup,
     /// so it answers from the statement's pinned snapshot.
     /// `INJECTIVE` and `IS_OBJECT_ID` are hints a direct read does without.
+    /// `HOST '127.0.0.1'` names the local server with no lookup: a sealed
+    /// worker resolves no names, `localhost` included (HE1 R14.16).
     pub fn worker_ddl(&self, database: &str, source: &str) -> String {
         let attributes: Vec<String> = self
             .attributes
@@ -1459,8 +1461,8 @@ impl CreateDictionary {
             .map(|a| format!("{} {}", quote_name(&a.name), a.ch_type))
             .collect();
         format!(
-            "CREATE DICTIONARY {}.{} ({}) PRIMARY KEY {} SOURCE(CLICKHOUSE(DB {} TABLE {})) \
-             LAYOUT({}())",
+            "CREATE DICTIONARY {}.{} ({}) PRIMARY KEY {} SOURCE(CLICKHOUSE(HOST '127.0.0.1' \
+             DB {} TABLE {})) LAYOUT({}())",
             quote_name(database),
             quote_name(&self.name),
             attributes.join(", "),
