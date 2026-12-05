@@ -38,6 +38,7 @@ cargo_package(
         "//third-party/rust:base64-0_23",
         "//third-party/rust:hex",
         "//third-party/rust:hmac",
+        "//third-party/rust:rustls",
         "//third-party/rust:sha2",
         "//third-party/rust:url",
         "//third-party/rust:wiremock",
