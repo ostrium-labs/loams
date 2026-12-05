@@ -47,7 +47,7 @@
     "@loams/cordis": "workspace:*",
     "@loams/slots": "workspace:*",
     "@loams/ui": "workspace:*",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.0",
     "lucide-react": "catalog:",
     "marked": "18.1.1"
   },
