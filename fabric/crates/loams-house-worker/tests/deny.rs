@@ -338,7 +338,6 @@ async fn every_denied_entry_is_344() {
     for sql in [
         "SYSTEM FLUSH LOGS",
         "ATTACH TABLE a (x String) ENGINE = Memory",
-        "CREATE FUNCTION f AS (x) -> x",
         "CREATE DICTIONARY d (k UInt64) PRIMARY KEY k SOURCE(NULL()) LAYOUT(FLAT()) LIFETIME(0)",
         "CREATE NAMED COLLECTION c AS a = 1",
     ] {
@@ -430,17 +429,15 @@ async fn format_schema_setting_is_164() {
     }
 }
 
-/// `CREATE FUNCTION` (a SQL or executable UDF), `executable()` and the
-/// `Executable` engine are `344`, and no function is left behind.
+/// `executable()` and the `Executable` engine are `344`, and no function is
+/// left behind. A SQL function (`CREATE FUNCTION f AS (x) -> …`) is the
+/// namespace's since HE1 R14.11, made in the catalog with its lambda held to
+/// the deny list; `insert.rs` checks it on a House with a catalog.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn create_function_executable_is_344() {
     let (house, _pool) = house("deny-function").await;
     let addr = house.local_addr();
     for sql in [
-        "CREATE FUNCTION loams_f AS (x) -> x + 1",
-        "CREATE OR REPLACE FUNCTION loams_f AS (x) -> x + 1",
-        "CREATE FUNCTION IF NOT EXISTS loams_f AS (x) -> x + 1",
-        "/* c */ create function loams_f as (x) -> x + 1",
         "SELECT * FROM executable('cat /etc/hostname', TSV, 'a String')",
         "SELECT * FROM executable('cat', TSV, 'a String', (SELECT 1))",
         "CREATE TEMPORARY TABLE e (a String) ENGINE = Executable('cat', TSV)",

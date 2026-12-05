@@ -50,6 +50,9 @@
           "docs/api/route-map.md",
           "api/engines/openapi.json"
         ],
+        "loams-deploy": [
+          "deploy/tofu/**"
+        ],
         "loams-flink": [
           "deploy/flink/compose/config.yaml",
           "deploy/flink/connector-jars.toml",
@@ -64,6 +67,9 @@
         ],
         "loams-migrate": [
           "release/upgrade-path.toml"
+        ],
+        "loams-operator-api": [
+          "deploy/helm/loams-operator/crds/**"
         ],
         "loams-postgres": [
           "deploy/pins/loams-postgres-images.toml"
