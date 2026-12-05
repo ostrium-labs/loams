@@ -234,7 +234,9 @@ impl ScalarUDFImpl for ChFunction {
             out = cast(&out, &out_type)?;
         }
         if all_const {
-            Ok(ColumnarValue::Scalar(ScalarValue::try_from_array(&out, 0)?))
+            Ok(ColumnarValue::Scalar(
+                crate::func::nested::values::scalar_at(&out, 0)?,
+            ))
         } else {
             Ok(ColumnarValue::Array(out))
         }

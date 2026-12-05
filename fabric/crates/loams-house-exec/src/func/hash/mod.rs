@@ -12,7 +12,8 @@
 //!   `cityHash64` hashes them with `intHash64` of the value's bits widened
 //!   with zeros (`use_int_hash_for_pods`);
 //! * `String` and `FixedString` hash their bytes; `UUID` and 128-bit values
-//!   their 16 bytes in memory (low half first);
+//!   their 16 bytes in memory (a `UUID`'s high half first, as ClickHouse
+//!   keeps it);
 //! * an array hashes its length with `intHash64` (`intHash32` for 32-bit
 //!   hashes), then combines each element's hash; a map is an array of
 //!   (key, value) tuples; a tuple's elements count as separate arguments;
@@ -304,9 +305,14 @@ fn hash_into(
             for row in 0..rows {
                 let v = s.value(row);
                 let mut b = [0u8; 16];
+                // ClickHouse keeps a UUID as two `UInt64`s, the high half
+                // (the text's first 16 digits) first, each little-endian
+                // (measured on chDB 26.9: `reinterpretAsString` of
+                // `61f0c404-5cb3-11e7-907b-a6006ad3dba0` is
+                // `E711B35C04C4F061A0DBD36A00A67B90`).
                 for i in 0..8 {
-                    b[i] = v[15 - i];
-                    b[8 + i] = v[7 - i];
+                    b[i] = v[7 - i];
+                    b[8 + i] = v[15 - i];
                 }
                 fold(algo, out, row, algo.bytes(&b), *first);
             }
