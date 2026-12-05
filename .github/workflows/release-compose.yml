@@ -54,9 +54,9 @@ jobs:
         working-directory: deploy/release
         run: |
           services() { docker compose --env-file .env.example config --services | sort | tr '\n' ' '; }
-          want="agentd compute1 house house-init loams migrate pageserver pg-bootstrap safekeeper1 storage_broker tailscale "
+          want="agentd compute1 house house-init loams migrate pageserver pg-bootstrap pg-upcall-token safekeeper1 storage_broker tailscale "
           [ "$(services)" = "$want" ] || { echo "default services: $(services)"; echo "expected: $want"; exit 1; }
-          [ "$(COMPOSE_PROFILES=tikv,rustfs services)" = "agentd compute1 create-bucket house house-init loams migrate pageserver pd pg-bootstrap rustfs safekeeper1 storage_broker tailscale tidb tikv " ] \
+          [ "$(COMPOSE_PROFILES=tikv,rustfs services)" = "agentd compute1 create-bucket house house-init loams migrate pageserver pd pg-bootstrap pg-upcall-token rustfs safekeeper1 storage_broker tailscale tidb tikv " ] \
             || { echo "tikv,rustfs services: $(COMPOSE_PROFILES=tikv,rustfs services)"; exit 1; }
           cfg="$(COMPOSE_PROFILES=tikv,rustfs docker compose --env-file .env.example config --format json)"
           for s in loams migrate pageserver safekeeper1; do
@@ -94,7 +94,7 @@ jobs:
         working-directory: deploy/release
         run: |
           services() { docker compose --env-file .env.example config --services | sort | tr '\n' ' '; }
-          [ "$(COMPOSE_PROFILES=browser services)" = "agentd browser browser-gateway compute1 house house-init loams migrate pageserver pg-bootstrap safekeeper1 storage_broker tailscale " ] \
+          [ "$(COMPOSE_PROFILES=browser services)" = "agentd browser browser-gateway compute1 house house-init loams migrate pageserver pg-bootstrap pg-upcall-token safekeeper1 storage_broker tailscale " ] \
             || { echo "browser services: $(COMPOSE_PROFILES=browser services)"; exit 1; }
           cfg="$(COMPOSE_PROFILES=browser docker compose --env-file .env.example config --format json)"
           jq -e '.services.browser
@@ -123,7 +123,7 @@ jobs:
         working-directory: deploy/release
         run: |
           services() { docker compose --env-file .env.example config --services | sort | tr '\n' ' '; }
-          [ "$(COMPOSE_PROFILES=iggy services)" = "agentd compute1 house house-init iggy loams migrate pageserver pg-bootstrap safekeeper1 storage_broker tailscale " ] \
+          [ "$(COMPOSE_PROFILES=iggy services)" = "agentd compute1 house house-init iggy loams migrate pageserver pg-bootstrap pg-upcall-token safekeeper1 storage_broker tailscale " ] \
             || { echo "iggy services: $(COMPOSE_PROFILES=iggy services)"; exit 1; }
           cfg="$(COMPOSE_PROFILES=iggy docker compose --env-file .env.example config --format json)"
           jq -e '.services.iggy
@@ -142,7 +142,7 @@ jobs:
         working-directory: deploy/release
         run: |
           services() { docker compose --env-file .env.example config --services | sort | tr '\n' ' '; }
-          [ "$(COMPOSE_PROFILES=authz services)" = "agentd compute1 house house-init loams migrate openfga openfga-init openfga-migrate pageserver pg-bootstrap safekeeper1 storage_broker tailscale " ] \
+          [ "$(COMPOSE_PROFILES=authz services)" = "agentd compute1 house house-init loams migrate openfga openfga-init openfga-migrate pageserver pg-bootstrap pg-upcall-token safekeeper1 storage_broker tailscale " ] \
             || { echo "authz services: $(COMPOSE_PROFILES=authz services)"; exit 1; }
           cfg="$(COMPOSE_PROFILES=authz docker compose --env-file .env.example config --format json)"
           jq -e '[.services.openfga, .services["openfga-migrate"]]

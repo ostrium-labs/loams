@@ -106,10 +106,10 @@ async fn queries_run_over_seeded_tables() {
     // `g` keeps its ClickHouse type through the plan; `plus(a, 1)` is
     // ClickHouse's name (its type, Int64 here, is Task 24's).
     assert!(
-        text.starts_with("[\"g\",\"plus(a, 1)\"]\n[\"LowCardinality(String)\","),
+        text.starts_with("[\"g\", \"plus(a, 1)\"]\n[\"LowCardinality(String)\", "),
         "{text}"
     );
-    assert!(text.ends_with("[\"y\",3]\n[\"x\",4]\n"), "{text}");
+    assert!(text.ends_with("[\"y\", 3]\n[\"x\", 4]\n"), "{text}");
     assert_eq!(
         answer.format.as_deref(),
         Some("JSONCompactEachRowWithNamesAndTypes")

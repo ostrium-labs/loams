@@ -302,6 +302,7 @@ impl Target {
             can_admin: true,
             fixed_topic: None,
             group: None,
+            replication: 1,
             mock: None,
         })
     }

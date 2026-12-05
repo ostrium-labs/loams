@@ -96,29 +96,19 @@ pub fn run(open: bool) {
             failures.push(format!("control: {sql}: {result:?}"));
         }
     }
-    // HE1 R14.12: the control connection makes dictionaries, but one over a
-    // source reads nothing on a sealed engine (no `URL` grant), whoever asks.
-    let http_dictionary = format!(
-        "CREATE DICTIONARY default.loams_acl_d (k UInt64, v String) PRIMARY KEY k \
-         SOURCE(HTTP(url '{url}' format 'TSV')) LAYOUT(FLAT()) LIFETIME(0)"
+    // HE1 R14.12, R14.15: grants do not reach a dictionary's source (a
+    // dictionary the control connection makes over `HTTP(…)` is fetched by
+    // whoever reads it, on either engine), so the front's `344` and the sealed
+    // worker's network are its controls (`acl_engine.rs`). What grants do
+    // control: the user connection makes no dictionary, on either engine.
+    let dictionary = user.query(
+        "CREATE DICTIONARY default.loams_acl_ud (k UInt64) PRIMARY KEY k \
+         SOURCE(CLICKHOUSE(TABLE 'loams_acl_t')) LAYOUT(DIRECT())",
+        "TSV",
+        &[],
     );
-    match control.query(&http_dictionary, "TSV", &[]) {
-        Err(err) if !open && is_access_control(&err) => {}
-        Err(err) => failures.push(format!("control: HTTP dictionary: {err:?}")),
-        Ok(_) => {
-            let read = user.query(
-                "SELECT dictGet('default.loams_acl_d', 'v', toUInt64(1))",
-                "TSV",
-                &[],
-            );
-            let fine = match &read {
-                Err(err) => is_access_control(err) != open,
-                Ok(_) => false,
-            };
-            if !fine {
-                failures.push(format!("user: dictGet over HTTP: {read:?}"));
-            }
-        }
+    if !matches!(&dictionary, Err(err) if is_access_control(err)) {
+        failures.push(format!("user: CREATE DICTIONARY: {dictionary:?}"));
     }
     // HE1 R14.11: the control connection makes SQL functions; the user
     // connection may not (its `readonly`), on either engine.

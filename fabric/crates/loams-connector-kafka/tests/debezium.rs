@@ -209,7 +209,7 @@ async fn decodes_mysql_with_schema_wrapper() {
             .expect("ddl")
             .starts_with("ALTER TABLE customers")
     );
-    assert!(sc.extensions.get("loamsop").is_none());
+    assert!(!sc.extensions.contains_key("loamsop"));
 }
 
 #[tokio::test]

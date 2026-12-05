@@ -19,8 +19,8 @@ use std::sync::Arc;
 use loams_temporal_history::time::dur_ms;
 use loams_temporal_history::{Attributes, HistoryEvent, ParentInfo, WorkflowExecutionStatus};
 use loams_temporal_proto::temporal::api::enums::v1::{
-    CancelExternalWorkflowExecutionFailedCause, ParentClosePolicy, RetryState,
-    SignalExternalWorkflowExecutionFailedCause, StartChildWorkflowExecutionFailedCause,
+    CancelExternalWorkflowExecutionFailedCause, ContinueAsNewInitiator, ParentClosePolicy,
+    RetryState, SignalExternalWorkflowExecutionFailedCause, StartChildWorkflowExecutionFailedCause,
 };
 use loams_temporal_proto::temporal::api::workflowservice::v1::StartWorkflowExecutionRequest;
 use loams_temporal_statemachine::children::{ChildOutcome, ExternalKind};
@@ -333,7 +333,13 @@ impl Frontend {
         let chain = StartChain {
             parent: state.parent.clone(),
             continued_execution_run_id: f.key.run_id.clone(),
-            initiator: a.initiator,
+            // Upstream's continued run says `Workflow` when the command left
+            // the initiator unspecified (the continued-as-new event keeps it
+            // as sent).
+            initiator: match a.initiator {
+                0 => ContinueAsNewInitiator::Workflow as i32,
+                i => i,
+            },
             first_execution_run_id: state.first_execution_run_id.clone(),
             backoff_ms: dur_ms(a.backoff_start_interval.as_ref()),
             last_completion_result: a.last_completion_result.clone(),
