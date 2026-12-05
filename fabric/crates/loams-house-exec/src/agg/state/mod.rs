@@ -2,17 +2,22 @@
 //! D1800): `-State` writes, and `-Merge` and `-MergeState` read, the bytes
 //! ClickHouse's `IAggregateFunction::serialize` writes, for `count`, `sum`,
 //! `min`, `max`, `any`, `anyLast`, `argMin`, `argMax`, `uniq`, `quantile`,
-//! `quantiles` and `groupArray`, the functions the gate applications store.
-//! Any other function's state is `48`.
+//! `quantiles`, `groupArray`, and (D1800 as amended 2026-12-05, for
+//! Langfuse) `sumMap`, `maxMap` and `groupUniqArray` (`groupUniqArrayArray`),
+//! the functions the gate applications store. Any other function's state is
+//! `48`.
 //!
 //! Each of those functions has a [`Codec`] between its accumulator's partial
 //! state (the engine's Arrow layout, [`Accumulator::state`]) and ClickHouse's
 //! bytes, so `-State` is the function's own accumulator with its state
 //! written at the end, and `-Merge` reads each row's bytes into a partial
 //! state and merges it with the function's own `merge_batch`. Combinators
-//! inside a state carry their own codecs: `-If` writes the nested state, the
-//! `Null` combinator a presence flag where ClickHouse writes one
-//! (`AggregateFunctionNull.cpp`).
+//! inside a state carry their own codecs: `-If` and `-Array` write the nested
+//! state, `-Map` each key and its nested state ([`maps`]), the `Null`
+//! combinator a presence flag where ClickHouse writes one
+//! (`AggregateFunctionNull.cpp`). Where ClickHouse writes a hash container
+//! in its iteration order (`-Map`'s `std::unordered_map`, `groupUniqArray`'s
+//! hash set), [`order`] computes that order.
 //!
 //! `AggregateFunction` values are `Binary` in the engine's layout, with the
 //! type (`AggregateFunction(uniq, String)`) in the field's metadata.
@@ -22,7 +27,10 @@ pub mod codec;
 pub mod count;
 pub mod finalize;
 pub mod group_array;
+pub mod group_uniq_array;
+pub mod maps;
 pub mod minmax;
+pub mod order;
 pub mod quantiles;
 pub mod sum;
 pub mod uniq;
@@ -63,6 +71,13 @@ pub trait Codec: Debug + Send + Sync {
     fn own_null_adapter(&self) -> bool {
         false
     }
+
+    /// The state's version, for the functions ClickHouse versions
+    /// (`isVersioned`: the mapped-arrays `sumMap` and `maxMap`, version 1,
+    /// `AggregateFunction(1, sumMap, …)`).
+    fn version(&self) -> Option<u32> {
+        None
+    }
 }
 
 /// A shared codec.
@@ -92,7 +107,7 @@ pub fn no_state(function: &str) -> ChError {
     ChError::unsupported(format!(
         "The state of the aggregate function {function} (plan HE1 Task 29 writes ClickHouse's \
          states of count, sum, min, max, any, anyLast, argMin, argMax, uniq, quantile, \
-         quantiles and groupArray)"
+         quantiles, groupArray, sumMap, maxMap and groupUniqArray)"
     ))
 }
 
@@ -107,10 +122,11 @@ pub fn param_text(p: &Param) -> String {
     }
 }
 
-/// The `AggregateFunction` type of `name`'s state over `args`.
-pub fn state_type(name: &AggregateName, args: &[ChType]) -> ChType {
+/// The `AggregateFunction` type of `name`'s state over `args`, of version
+/// `version` when ClickHouse versions the state.
+pub fn state_type(name: &AggregateName, args: &[ChType], version: Option<u32>) -> ChType {
     ChType::AggregateFunction(AggregateSpec {
-        version: None,
+        version,
         function: name.function(),
         params: name.params.iter().map(param_text).collect(),
         args: args.to_vec(),
@@ -151,7 +167,7 @@ pub fn state(inner: &AggregateName, args: &[ChType]) -> Result<AggRef, ChError> 
     // `AggregateFunction(uniq, UInt64)` is that type).
     let result = match (inner.combinators.first(), args) {
         (Some(Combinator::Merge), [t @ ChType::AggregateFunction(_)]) => t.clone(),
-        _ => state_type(inner, args),
+        _ => state_type(inner, args, codec.version()),
     };
     Ok(Arc::new(StateWrap {
         nested,
@@ -417,6 +433,10 @@ impl Codec for NullCodec {
         }
         Ok(s)
     }
+
+    fn version(&self) -> Option<u32> {
+        self.nested.version()
+    }
 }
 
 /// `count`'s own `NULL` adapter: the nested count, no flag.
@@ -437,6 +457,30 @@ impl Codec for OwnNullCodec {
         s.extend(nested);
         Ok(s)
     }
+
+    fn version(&self) -> Option<u32> {
+        self.nested.version()
+    }
+}
+
+/// The bytes ClickHouse holds once it has read the stored state `raw` of
+/// `spec`: reading deserialises it, inserting a hash container's entries in
+/// the order stored, which can reorder them (R29.10: `-Map`'s keys,
+/// `groupUniqArray`'s values), and `hex`, `-Merge` and `finalizeAggregation`
+/// then see that order. A reader of raw states from storage (Task 39's lake
+/// reads of chDB-written tables) passes them through this; states written in
+/// the same query, and states seeded from ClickHouse's `hex(state)` (R29.8),
+/// are already in that form.
+///
+/// # Errors
+///
+/// A state the engine does not read (`48`) or that does not decode.
+pub fn deserialized(spec: &AggregateSpec, raw: &[u8]) -> Result<Vec<u8>, ChError> {
+    let (_, codec) = of_spec(spec)?;
+    let state = read_state(codec.as_ref(), raw)?;
+    let mut out = Vec::new();
+    codec.write(&state, &mut out)?;
+    Ok(out)
 }
 
 /// Builds the function a state column of `spec` holds (its function,

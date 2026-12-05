@@ -5,7 +5,9 @@
 //! `groupArray` keeps the values in the order it reads them, up to
 //! `max_size`. `groupUniqArray` keeps each distinct value once, in the order
 //! first read; ClickHouse returns them in its hash table's order, which it
-//! does not specify (R28.3).
+//! does not specify (R28.3). For a `String` or `FixedString` that order is
+//! ClickHouse's own (R29.10: its hash set's, computed from the order first
+//! read), as is the state's.
 
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -21,7 +23,7 @@ use loams_house_types::{ChError, ChType};
 
 use super::registry::arity;
 use super::{
-    Agg, AggRef, arrow_type, conform, item_field, list_scalar, state_list, state_list_type,
+    Agg, AggRef, arrow_type, ch, conform, item_field, list_scalar, state_list, state_list_type,
 };
 
 /// ClickHouse's `AGGREGATE_FUNCTION_GROUP_ARRAY_MAX_ELEMENT_SIZE`.
@@ -103,6 +105,7 @@ impl Agg for Collect {
                 None
             },
             seen: HashSet::new(),
+            hash_order: self.unique && super::state::group_uniq_array::supported(&self.element),
             limit: self.limit.map_or(usize::MAX, |n| n as usize),
             element: self.element.clone(),
             dt,
@@ -115,14 +118,24 @@ impl Agg for Collect {
         true
     }
 
-    /// `groupArray`'s state (not `groupUniqArray`'s).
+    /// `groupArray`'s state, and `groupUniqArray`'s of a `String` or
+    /// `FixedString` (R29.10).
     fn codec(&self) -> Option<super::state::CodecRef> {
-        if self.unique || !super::state::group_array::supported(&self.element) {
+        let dt = self.state().into_iter().next()?;
+        if self.unique {
+            return super::state::group_uniq_array::supported(&self.element).then(|| {
+                Arc::new(super::state::group_uniq_array::GroupUniqArrayCodec {
+                    t: self.element.clone(),
+                    dt,
+                }) as super::state::CodecRef
+            });
+        }
+        if !super::state::group_array::supported(&self.element) {
             return None;
         }
         Some(Arc::new(super::state::group_array::GroupArrayCodec {
             t: self.element.clone(),
-            dt: self.state().into_iter().next()?,
+            dt,
         }))
     }
 }
@@ -131,6 +144,9 @@ impl Agg for Collect {
 struct CollectAcc {
     rows: Option<RowConverter>,
     seen: HashSet<OwnedRow>,
+    /// Whether the result is in ClickHouse's hash set's order (a unique
+    /// `String` or `FixedString`).
+    hash_order: bool,
     limit: usize,
     element: ChType,
     dt: DataType,
@@ -184,7 +200,13 @@ impl Accumulator for CollectAcc {
 
     fn evaluate(&mut self) -> Result<ScalarValue> {
         let item = item_field(&self.element)?;
-        list_scalar(self.values()?, &item)
+        let values = self.values()?;
+        if self.hash_order && values.len() > 1 {
+            let order = super::state::group_uniq_array::hash_set_order(&values).map_err(ch)?;
+            let idx = UInt32Array::from_iter_values(order.into_iter().map(|i| i as u32));
+            return list_scalar(take(values.as_ref(), &idx, None)?, &item);
+        }
+        list_scalar(values, &item)
     }
 
     fn size(&self) -> usize {

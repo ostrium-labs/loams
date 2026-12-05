@@ -71,14 +71,19 @@ const fn crc32c_table() -> [u32; 256] {
 
 static CRC32C: [u32; 256] = crc32c_table();
 
-/// ClickHouse's `intHashCRC32`: SSE 4.2's `crc32` of the eight bytes of `x`
-/// from an all-ones register, without the final inversion.
-pub fn int_hash_crc32(x: u64) -> u64 {
-    let mut crc = 0xffff_ffffu32;
+/// SSE 4.2's `crc32` of the eight bytes of `x` from the register `crc`
+/// (`_mm_crc32_u64`): CRC-32C without the inversions.
+pub fn crc32c_u64(mut crc: u32, x: u64) -> u32 {
     for b in x.to_le_bytes() {
         crc = CRC32C[((crc ^ u32::from(b)) & 0xff) as usize] ^ (crc >> 8);
     }
-    u64::from(crc)
+    crc
+}
+
+/// ClickHouse's `intHashCRC32`: SSE 4.2's `crc32` of the eight bytes of `x`
+/// from an all-ones register, without the final inversion.
+pub fn int_hash_crc32(x: u64) -> u64 {
+    u64::from(crc32c_u64(0xffff_ffff, x))
 }
 
 const MAX_SIZE_DEGREE: u32 = 17;
