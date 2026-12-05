@@ -15,12 +15,7 @@ use crate::revocations::{self, Finding, Installed, Revocation, Revocations};
 use crate::sources::{Source, SourceError, Sources};
 use crate::verify::{SignatureError, SignatureVerifier};
 
-/// Fetches a URL's bytes. agentd's implementation is an HTTPS client; tests
-/// serve fixtures.
-#[async_trait::async_trait]
-pub trait Fetcher: Send + Sync {
-    async fn get(&self, url: &str) -> Result<Vec<u8>, String>;
-}
+pub use crate::fetch::Fetcher;
 
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum MarketError {
@@ -263,7 +258,7 @@ impl<F: Fetcher, V: SignatureVerifier> Marketplace<F, V> {
                     error,
                 })?;
         }
-        let index = index::parse(&files.index).map_err(|e| MarketError::Index {
+        let index = index::parse_v1_strict(&files.index).map_err(|e| MarketError::Index {
             source_name: source.name.clone(),
             error: e.to_string(),
         })?;
@@ -414,7 +409,7 @@ impl<F: Fetcher, V: SignatureVerifier> Marketplace<F, V> {
         Summary {
             id: entry.id.clone(),
             source: source.into(),
-            kind: entry.kind.clone(),
+            kind: entry.kind,
             title: entry.title.clone(),
             summary: entry.summary.clone(),
             tier: entry.tier,

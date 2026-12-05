@@ -22,7 +22,7 @@ use loams_temporal_proto::temporal::api::common::v1::{
     Header, Payloads, WorkflowExecution, WorkflowType,
 };
 use loams_temporal_proto::temporal::api::enums::v1::{
-    ContinueAsNewInitiator, ParentClosePolicy, RetryState, TaskQueueKind,
+    ParentClosePolicy, RetryState, TaskQueueKind,
 };
 use loams_temporal_proto::temporal::api::failure::v1::Failure;
 use loams_temporal_proto::temporal::api::history::v1::{
@@ -222,10 +222,6 @@ pub(crate) fn continue_as_new(
         .or(s.workflow_run_timeout)
         .unwrap_or(dur(0));
     let task_timeout = a.workflow_task_timeout.or(s.workflow_task_timeout);
-    let initiator = match a.initiator {
-        0 => ContinueAsNewInitiator::Workflow as i32,
-        i => i,
-    };
     let id = b.push_with_metadata(
         md,
         Attributes::WorkflowExecutionContinuedAsNewEventAttributes(
@@ -242,10 +238,15 @@ pub(crate) fn continue_as_new(
                 workflow_task_timeout: task_timeout,
                 workflow_task_completed_event_id: completed_id,
                 backoff_start_interval: a.backoff_start_interval,
-                initiator,
+                // The initiator and header as the command sent them, as
+                // upstream writes them (an SDK's continue-as-new leaves the
+                // initiator unspecified; Go sends an empty header, TypeScript
+                // none). The continued run's started event says `Workflow`
+                // for an unspecified initiator (the frontend's follow-up).
+                initiator: a.initiator,
                 failure: a.failure,
                 last_completion_result: a.last_completion_result,
-                header: Some(a.header.unwrap_or_default()),
+                header: a.header,
                 memo: a.memo,
                 search_attributes: a.search_attributes,
                 #[allow(deprecated)]

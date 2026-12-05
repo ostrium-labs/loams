@@ -46,11 +46,11 @@ use std::sync::{Arc, LazyLock};
 
 use datafusion::arrow::datatypes::{DataType, Field, TimeUnit};
 use datafusion::common::config::ConfigOptions;
-use datafusion::common::tree_node::{Transformed, TreeNode, TreeNodeRewriter};
+use datafusion::common::tree_node::{Transformed, TreeNode, TreeNodeRecursion, TreeNodeRewriter};
 use datafusion::common::{DFSchema, Result, ScalarValue};
 use datafusion::logical_expr::expr::{
-    AggregateFunction, AggregateFunctionParams, Alias, Between, BinaryExpr, Case, Cast, InList,
-    ScalarFunction, WindowFunction, WindowFunctionParams,
+    AggregateFunction, AggregateFunctionParams, Alias, Between, BinaryExpr, Case, Cast,
+    HigherOrderFunction, InList, Lambda, ScalarFunction, WindowFunction, WindowFunctionParams,
 };
 use datafusion::logical_expr::expr_rewriter::NamePreserver;
 use datafusion::logical_expr::utils::merge_schema;
@@ -376,7 +376,10 @@ fn supertype_arguments(name: &str, n: usize) -> Option<Vec<usize>> {
 
 impl HouseTypes<'_> {
     fn rewriter(&self) -> Rewriter<'_, '_> {
-        Rewriter { types: self }
+        Rewriter {
+            types: self,
+            scope: Vec::new(),
+        }
     }
 
     fn field(&self, e: &Expr) -> Result<Arc<Field>> {
@@ -831,26 +834,12 @@ impl HouseTypes<'_> {
             .into_iter()
             .map(|a| self.settle(a))
             .collect::<Result<Vec<_>>>()?;
-        if name == "coalesce" {
-            // Arguments after the first that cannot be NULL are never read.
-            let mut keep = Vec::new();
-            for a in args {
-                let stop = !self.ch_type(&a)?.is_nullable();
-                keep.push(a);
-                if stop {
-                    break;
-                }
-            }
-            let any_not_null = keep
-                .iter()
-                .map(|a| self.ch_type(a).map(|t| !t.is_nullable()))
-                .collect::<Result<Vec<_>>>()?
-                .into_iter()
-                .any(|b| b);
-            let (keep, t) = self.to_supertype(keep, &[])?;
-            let _ = (t, any_not_null);
-            args = keep;
-        } else if let Some(positions) = supertype_arguments(&name, args.len()) {
+        // `coalesce` types itself (HE1 Task 33, R33.5): an argument after the
+        // first that cannot be `NULL` is never read, and the result is
+        // `Nullable` only when every argument read is. Casting the arguments
+        // to their supertype here first made `coalesce(NULL, 'x')`
+        // `Nullable(String)`; ClickHouse answers `String`.
+        if let Some(positions) = supertype_arguments(&name, args.len()) {
             let picked: Vec<Expr> = positions.iter().map(|i| args[*i].clone()).collect();
             let (converted, _) = self.to_supertype(picked, &[])?;
             for (i, e) in positions.into_iter().zip(converted) {
@@ -969,10 +958,193 @@ impl HouseTypes<'_> {
 
 struct Rewriter<'a, 'b> {
     types: &'a HouseTypes<'b>,
+    /// The parameters of the lambdas whose body this rewriter is in,
+    /// outermost first, each as the body reads it (an `Expr::LambdaVariable`
+    /// with its field). Empty outside any lambda.
+    scope: Vec<Expr>,
+}
+
+impl Rewriter<'_, '_> {
+    fn within(&self, scope: Vec<Expr>) -> Self {
+        Rewriter {
+            types: self.types,
+            scope,
+        }
+    }
+
+    /// A higher-order function, arguments first: its lambda parameters are
+    /// typed from its other arguments, which this rule may retype (`[2, 1]`
+    /// is `Array(UInt8)` here, `List(Int64)` to the SQL planner). So those
+    /// arguments are rewritten, the lambda variables resolved again from
+    /// their new types, and only then the lambda bodies rewritten. Bottom up,
+    /// a body would keep the planner's types and DataFusion would refuse the
+    /// physical plan ("LambdaVariable field and schema field mismatch").
+    /// Inside another lambda's body the function may read that lambda's
+    /// parameters, so it is resolved in their scope ([`resolve_in_scope`]).
+    fn higher_order(&self, hof: HigherOrderFunction) -> Result<Expr> {
+        let HigherOrderFunction { func, args } = hof;
+        let args = args
+            .into_iter()
+            .map(|a| match a {
+                Expr::Lambda(_) => Ok(a),
+                other => Ok(other.rewrite(&mut self.within(self.scope.clone()))?.data),
+            })
+            .collect::<Result<Vec<_>>>()?;
+        let resolved = resolve_in_scope(
+            Expr::HigherOrderFunction(HigherOrderFunction { func, args }),
+            self.types.schema,
+            &self.scope,
+        )?;
+        let Expr::HigherOrderFunction(HigherOrderFunction { func, args }) = resolved else {
+            return Ok(resolved);
+        };
+        let args = args
+            .into_iter()
+            .map(|a| match a {
+                Expr::Lambda(Lambda { params, body }) => {
+                    let mut scope = self.scope.clone();
+                    scope.extend(params.iter().filter_map(|p| free_variable(&body, p)));
+                    Ok(Expr::Lambda(Lambda {
+                        params,
+                        body: Box::new(body.rewrite(&mut self.within(scope))?.data),
+                    }))
+                }
+                other => Ok(other),
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(Expr::HigherOrderFunction(HigherOrderFunction {
+            func,
+            args,
+        }))
+    }
+}
+
+/// The name an enclosing lambda's parameter takes as a column while a nested
+/// higher-order function is resolved ([`resolve_in_scope`]).
+const OUTER_PARAMETER: &str = "__loams_outer_lambda_parameter_";
+
+/// Resolves the lambda variables of `e`, a higher-order function inside the
+/// bodies of the lambdas whose parameters are `scope`. DataFusion's resolver
+/// starts from an empty scope and refuses a variable bound outside `e`
+/// ("missing field of lambda variable"), so each such variable is read as a
+/// column of a wider schema while `e` is resolved, then put back.
+fn resolve_in_scope(e: Expr, schema: &DFSchema, scope: &[Expr]) -> Result<Expr> {
+    if scope.is_empty() {
+        return Ok(e.resolve_lambda_variables(schema)?.data);
+    }
+    let mut outer = HashMap::new();
+    let mut fields = Vec::with_capacity(scope.len());
+    for (i, v) in scope.iter().enumerate() {
+        let Expr::LambdaVariable(var) = v else {
+            continue;
+        };
+        let Some(field) = &var.field else {
+            continue;
+        };
+        let name = format!("{OUTER_PARAMETER}{i}");
+        // The innermost binding of a name shadows the others.
+        outer.insert(var.name.clone(), name.clone());
+        fields.push(field.as_ref().clone().with_name(name));
+    }
+    let wider = schema.join(&DFSchema::from_unqualified_fields(
+        fields.into(),
+        HashMap::new(),
+    )?)?;
+    let mut to_columns = FreeVariables {
+        bound: Vec::new(),
+        f: |v: &datafusion::logical_expr::expr::LambdaVariable| {
+            outer
+                .get(&v.name)
+                .map(|c| Expr::Column(datafusion::common::Column::new_unqualified(c)))
+        },
+    };
+    let resolved = e
+        .rewrite(&mut to_columns)?
+        .data
+        .resolve_lambda_variables(&wider)?
+        .data;
+    resolved
+        .transform(|e| match e {
+            Expr::Column(c) if c.relation.is_none() && c.name.starts_with(OUTER_PARAMETER) => {
+                let i: usize = c.name[OUTER_PARAMETER.len()..]
+                    .parse()
+                    .map_err(|_| datafusion::common::DataFusionError::Internal(c.name.clone()))?;
+                Ok(Transformed::yes(scope[i].clone()))
+            }
+            other => Ok(Transformed::no(other)),
+        })
+        .map(|t| t.data)
+}
+
+/// The variable `name` as `body` reads it where no lambda inside `body`
+/// rebinds it, with the field the resolver gave it; `None` if `body` never
+/// reads it so.
+fn free_variable(body: &Expr, name: &str) -> Option<Expr> {
+    let mut found = None;
+    let mut find = FreeVariables {
+        bound: Vec::new(),
+        f: |v: &datafusion::logical_expr::expr::LambdaVariable| {
+            if found.is_none() && v.name == name && v.field.is_some() {
+                found = Some(Expr::LambdaVariable(v.clone()));
+            }
+            None
+        },
+    };
+    body.clone().rewrite(&mut find).ok()?;
+    found
+}
+
+/// Visits the lambda variables of an expression that no lambda inside it
+/// binds, replacing each with what `f` returns (if anything).
+struct FreeVariables<F> {
+    /// The parameters of the lambdas the walk is inside, innermost last.
+    bound: Vec<Vec<String>>,
+    f: F,
+}
+
+impl<F> TreeNodeRewriter for FreeVariables<F>
+where
+    F: FnMut(&datafusion::logical_expr::expr::LambdaVariable) -> Option<Expr>,
+{
+    type Node = Expr;
+
+    fn f_down(&mut self, e: Expr) -> Result<Transformed<Expr>> {
+        match e {
+            Expr::Lambda(lambda) => {
+                self.bound.push(lambda.params.clone());
+                Ok(Transformed::no(Expr::Lambda(lambda)))
+            }
+            Expr::LambdaVariable(v) if !self.bound.iter().flatten().any(|p| *p == v.name) => {
+                match (self.f)(&v) {
+                    Some(e) => Ok(Transformed::yes(e)),
+                    None => Ok(Transformed::no(Expr::LambdaVariable(v))),
+                }
+            }
+            other => Ok(Transformed::no(other)),
+        }
+    }
+
+    fn f_up(&mut self, e: Expr) -> Result<Transformed<Expr>> {
+        if matches!(e, Expr::Lambda(_)) {
+            self.bound.pop();
+        }
+        Ok(Transformed::no(e))
+    }
 }
 
 impl TreeNodeRewriter for Rewriter<'_, '_> {
     type Node = Expr;
+
+    fn f_down(&mut self, e: Expr) -> Result<Transformed<Expr>> {
+        match e {
+            Expr::HigherOrderFunction(hof) => Ok(Transformed::new(
+                self.higher_order(hof)?,
+                true,
+                TreeNodeRecursion::Jump,
+            )),
+            other => Ok(Transformed::no(other)),
+        }
+    }
 
     fn f_up(&mut self, e: Expr) -> Result<Transformed<Expr>> {
         let t = self.types;

@@ -411,7 +411,7 @@ impl ScalarUDFImpl for Composite {
             }
         }
         if all_const {
-            Ok(ColumnarValue::Scalar(ScalarValue::try_from_array(&out, 0)?))
+            Ok(ColumnarValue::Scalar(values::scalar_at(&out, 0)?))
         } else {
             Ok(ColumnarValue::Array(out))
         }
