@@ -155,12 +155,16 @@ impl Engine {
         // analyzed once; the answer's schema is the analyzed plan's, whose
         // fields carry the ClickHouse types (R24.1), and the optimized plan's
         // batches are relabelled with it.
-        let state = SessionStateBuilder::new()
+        let mut state = SessionStateBuilder::new()
             .with_config(applied.config())
             .with_runtime_env(applied.runtime()?)
             .with_default_features()
             .with_analyzer_rules(loams_house_sql::coerce::analyzer_rules())
             .build();
+        // The statement's start time, which `now()` answers: DataFusion folds
+        // `now()` to it while optimizing and refuses to run an unfolded one
+        // (a lake table's delete `TTL` compares with `now()`).
+        state.mark_start_execution();
         let plan = prepared.plan;
         let run = async {
             let analyzed = state

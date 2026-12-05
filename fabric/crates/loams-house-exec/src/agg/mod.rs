@@ -167,6 +167,29 @@ pub fn state_list_row(list: &ArrayRef, row: usize) -> Option<ArrayRef> {
     (!list.is_null(row)).then(|| list.value(row))
 }
 
+/// `t` with every `LowCardinality` removed, nested ones too: ClickHouse's
+/// aggregate factory reads its arguments through
+/// `recursiveRemoveLowCardinality` (`min(Map(LowCardinality(String), Int32))`
+/// is `Map(String, Int32)` on the oracle).
+pub fn without_low_cardinality(t: &ChType) -> ChType {
+    match t {
+        ChType::LowCardinality(inner) => without_low_cardinality(inner),
+        ChType::Nullable(inner) => ChType::Nullable(Box::new(without_low_cardinality(inner))),
+        ChType::Array(inner) => ChType::Array(Box::new(without_low_cardinality(inner))),
+        ChType::Map(k, v) => ChType::Map(
+            Box::new(without_low_cardinality(k)),
+            Box::new(without_low_cardinality(v)),
+        ),
+        ChType::Tuple(elements) => ChType::Tuple(
+            elements
+                .iter()
+                .map(|(n, e)| (n.clone(), without_low_cardinality(e)))
+                .collect(),
+        ),
+        other => other.clone(),
+    }
+}
+
 /// A `NULL` of `t`'s layout.
 pub fn null_scalar(t: &ChType) -> Result<ScalarValue> {
     let dt = arrow_type(t)?;
@@ -223,11 +246,20 @@ impl ChAggregate {
         })
     }
 
-    fn build(&self, fields: &[FieldRef], distinct: bool) -> Result<AggRef> {
-        let types = fields
+    /// The arguments' ClickHouse types, without `LowCardinality`.
+    fn types(fields: &[FieldRef]) -> Result<Vec<ChType>> {
+        fields
             .iter()
-            .map(|f| loams_house_types::arrow::from_arrow(f).map_err(ch))
-            .collect::<Result<Vec<_>>>()?;
+            .map(|f| {
+                loams_house_types::arrow::from_arrow(f)
+                    .map(|t| without_low_cardinality(&t))
+                    .map_err(ch)
+            })
+            .collect()
+    }
+
+    fn build(&self, fields: &[FieldRef], distinct: bool) -> Result<AggRef> {
+        let types = Self::types(fields)?;
         let spec = self.spec()?;
         let agg = registry::build(&spec, &types).map_err(ch)?;
         Ok(if distinct {
@@ -264,7 +296,12 @@ impl AggregateUDFImpl for ChAggregate {
 
     fn accumulator(&self, args: AccumulatorArgs) -> Result<Box<dyn Accumulator>> {
         let agg = self.build(args.expr_fields, args.is_distinct)?;
+        let targets = Self::types(args.expr_fields)?
+            .iter()
+            .map(arrow_type)
+            .collect::<Result<Vec<_>>>()?;
         Ok(Box::new(Decode {
+            targets,
             inner: agg.accumulator()?,
         }))
     }
@@ -287,9 +324,12 @@ impl AggregateUDFImpl for ChAggregate {
 }
 
 /// The outermost accumulator: reads `LowCardinality` arguments (Arrow
-/// dictionaries) as their values, as ClickHouse's factory does.
+/// dictionaries, nested ones too) as their values, as ClickHouse's factory
+/// does.
 #[derive(Debug)]
 struct Decode {
+    /// Each argument's Arrow type without dictionaries.
+    targets: Vec<DataType>,
     inner: Box<dyn Accumulator>,
 }
 
@@ -305,7 +345,15 @@ pub(crate) fn decode(values: &[ArrayRef]) -> Result<Vec<ArrayRef>> {
 
 impl Accumulator for Decode {
     fn update_batch(&mut self, values: &[ArrayRef]) -> Result<()> {
-        self.inner.update_batch(&decode(values)?)
+        let values = values
+            .iter()
+            .enumerate()
+            .map(|(i, a)| match self.targets.get(i) {
+                Some(to) => crate::func::nested::values::coerce_to(a, to).map_err(ch),
+                None => Ok(Arc::clone(a)),
+            })
+            .collect::<Result<Vec<_>>>()?;
+        self.inner.update_batch(&values)
     }
 
     fn evaluate(&mut self) -> Result<ScalarValue> {

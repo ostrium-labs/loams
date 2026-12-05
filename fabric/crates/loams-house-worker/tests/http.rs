@@ -870,9 +870,8 @@ async fn errors_before_the_first_byte_carry_their_status() {
     let response = get(addr, &[("query", "SELECT 1"), ("database", "nope")]).await;
     assert_eq!(response.header("X-ClickHouse-Exception-Code"), Some("81"));
 
-    // ClickHouse's own compressed framing is not served yet.
-    let response = get(addr, &[("query", "SELECT 1"), ("compress", "1")]).await;
-    assert_eq!(response.header("X-ClickHouse-Exception-Code"), Some("48"));
+    // ClickHouse's own compressed framing (`compress=1`) is served since HE1
+    // R14.14 (`insert.rs` reads it back), so it is no longer an early error.
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
