@@ -122,7 +122,18 @@ fn is_state(q: &str) -> bool {
 async fn states_are_byte_identical_to_the_oracle() {
     let engine = Engine::new();
     let cases = cases(is_state);
-    assert!(cases.len() >= 45, "{}", cases.len());
+    assert!(cases.len() >= 65, "{}", cases.len());
+    // D1800 as amended 2026-12-05 (Langfuse): `sumMap`, `maxMap` and
+    // `groupUniqArrayArray`, whose states are written in their hash
+    // containers' order (R29.10).
+    for f in [
+        "sumMapState(map(",
+        "maxMapState(map(",
+        "sumMapState([",
+        "groupUniqArrayArrayState(",
+    ] {
+        assert!(cases.iter().any(|c| c.query.contains(f)), "{f}");
+    }
     let problems = check(&engine, &cases).await;
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
@@ -150,11 +161,26 @@ async fn quantiles_match_the_oracle() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
+/// `sumMap`, `maxMap` and `groupUniqArray`'s answers, `groupUniqArray`'s in
+/// ClickHouse's hash set's order (R29.10).
+#[tokio::test]
+async fn maps_and_group_uniq_array_match_the_oracle() {
+    let engine = Engine::new();
+    let cases = cases(|q| {
+        !q.contains("State(")
+            && !q.contains("Merge")
+            && (q.starts_with("SELECT sumMap") || q.contains("groupUniqArray"))
+    });
+    assert!(cases.len() >= 4, "{}", cases.len());
+    let problems = check(&engine, &cases).await;
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
 #[tokio::test]
 async fn merges_and_finalize_match_the_oracle() {
     let engine = Engine::new();
     let cases = cases(|q| q.contains("Merge") || q.contains("finalizeAggregation"));
-    assert!(cases.len() >= 10, "{}", cases.len());
+    assert!(cases.len() >= 17, "{}", cases.len());
     let problems = check(&engine, &cases).await;
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
@@ -214,7 +240,7 @@ async fn chdb_written_states_merge() {
         },
     );
     let cases: Vec<Case> = lines.map(case).collect();
-    assert!(cases.len() >= 6);
+    assert!(cases.len() >= 10);
     let problems = check(&engine, &cases).await;
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
@@ -241,6 +267,10 @@ async fn other_states_are_not_implemented() {
         "SELECT avgState(number) FROM numbers(3)",
         "SELECT quantileExactState(number) FROM numbers(3)",
         "SELECT groupUniqArrayState(number) FROM numbers(3)",
+        "SELECT groupUniqArrayArrayState([number]) FROM numbers(3)",
+        "SELECT minMapState([number], [number]) FROM numbers(3)",
+        "SELECT sumMapState(map(toUUID('61f0c404-5cb3-11e7-907b-a6006ad3dba0'), number)) FROM numbers(3)",
+        "SELECT sumMapState([toNullable(number)], [number]) FROM numbers(3)",
         "SELECT quantileTDigest(number) FROM numbers(3)",
         "SELECT uniqCombined(number) FROM numbers(3)",
     ] {

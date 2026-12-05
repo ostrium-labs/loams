@@ -1,0 +1,1 @@
+SELECT project, hex(sumMapMergeState(usage)), hex(sumMapMergeState(cost)), hex(maxMapMergeState(meta)), hex(groupUniqArrayArrayMergeState(tags)) FROM t29_amt WHERE finalizeAggregation(duration) < 200000 GROUP BY project ORDER BY project

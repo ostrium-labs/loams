@@ -49,7 +49,9 @@ setup = [
     "CREATE TABLE t29_amt (k String, c AggregateFunction(count), u AggregateFunction(uniq, String), "
     "s AggregateFunction(sum, UInt64), mn AggregateFunction(min, DateTime), mx AggregateFunction(max, DateTime), "
     "a AggregateFunction(argMax, String, DateTime64(3)), q AggregateFunction(quantiles(0.5, 0.9, 0.99), Float64), "
-    "g AggregateFunction(groupArray, UInt32), am AggregateFunction(argMin, String, DateTime)) "
+    "g AggregateFunction(groupArray, UInt32), am AggregateFunction(argMin, String, DateTime), "
+    "um AggregateFunction(sumMap, Map(String, UInt64)), cm AggregateFunction(sumMap, Map(String, Decimal(18, 12))), "
+    "md AggregateFunction(maxMap, Map(String, String)), tg AggregateFunction(groupUniqArrayArray, Array(String))) "
     "ENGINE = AggregatingMergeTree ORDER BY k SETTINGS min_bytes_for_wide_part = 0",
     "SYSTEM STOP MERGES t29_amt",
 ]
@@ -62,7 +64,12 @@ for i in range(3):
         f"argMaxState(concat('v', toString(number)), toDateTime64('2026-03-01 00:00:00', 3, 'UTC') + toIntervalMillisecond(number * {13 + i})), "
         f"quantilesState(0.5, 0.9, 0.99)(toFloat64(number) / {i + 2}), "
         f"groupArrayState(toUInt32(number * {i + 1})), "
-        f"argMinState(concat('m', toString(number)), toDateTime('2026-03-01 00:00:00', 'UTC') + number * {3 + i}) "
+        f"argMinState(concat('m', toString(number)), toDateTime('2026-03-01 00:00:00', 'UTC') + number * {3 + i}), "
+        # Langfuse's usage_details, cost_details, metadata and tags (D1800 as amended 2026-12-05).
+        f"sumMapState(map('input', toUInt64(number), 'output', toUInt64(number * {i + 2}), concat('m', toString(number % {5 + i})), toUInt64(1))), "
+        f"sumMapState(map('input', toDecimal64(number % 100, 12), concat('c', toString(number % {3 + i})), toDecimal64(number % 7, 12))), "
+        f"maxMapState(map('env', ['prod', 'dev', 'staging'][1 + (number + {i}) % 3], concat('k', toString(number % {4 + i})), toString(number))), "
+        f"groupUniqArrayArrayState([concat('tag', toString(number % {5 + i})), toString(number % 3), repeat('t', number % {9 + i})]) "
         f"FROM numbers({200 + 100 * i}) GROUP BY k")
 for s in setup:
     ok, out = q(s, "TSV")
@@ -72,7 +79,11 @@ _, cols = q("SELECT name, type FROM system.columns WHERE database = currentDatab
 cols = json.loads(cols)["data"]
 names = [c[0] for c in cols]
 select = ", ".join(n if t == "String" else f"hex({n})" for n, t in cols)
-_, rows = q(f"SELECT {select} FROM t29_amt ORDER BY k, hex(u)", "JSONCompactEachRow")
+# Unsorted: sorting a block of states copies them (create and merge), which
+# rebuilds a hash container's order, so the rows are read as stored, in one
+# stream, and sorted here (R29.10).
+_, rows = q(f"SELECT {select} FROM t29_amt SETTINGS max_threads = 1", "JSONCompactEachRow")
+rows = "\n".join(sorted(rows.splitlines(), key=lambda l: (json.loads(l)[0], json.loads(l)[names.index("u")])))
 reads = [
     "SELECT k, countMerge(c), uniqMerge(u), sumMerge(s), minMerge(mn), maxMerge(mx), argMaxMerge(a), quantilesMerge(0.5, 0.9, 0.99)(q), argMinMerge(am) FROM t29_amt GROUP BY k ORDER BY k",
     "SELECT countMerge(c), uniqMerge(u), sumMerge(s), minMerge(mn), maxMerge(mx), argMaxMerge(a), argMinMerge(am) FROM t29_amt",
@@ -80,6 +91,10 @@ reads = [
     "SELECT k, length(groupArrayMerge(g)), arraySort(groupArrayMerge(g))[1] FROM t29_amt GROUP BY k ORDER BY k",
     "SELECT count(), count(u) FROM t29_amt",
     "SELECT k, finalizeAggregation(uniqMergeState(u)), finalizeAggregation(argMaxMergeState(a)) FROM t29_amt GROUP BY k ORDER BY k",
+    "SELECT k, sumMapMerge(um), sumMapMerge(cm), maxMapMerge(md), arraySort(groupUniqArrayArrayMerge(tg)) FROM t29_amt GROUP BY k ORDER BY k",
+    "SELECT sumMapMerge(um), sumMapMerge(cm), maxMapMerge(md), length(groupUniqArrayArrayMerge(tg)) FROM t29_amt",
+    "SELECT k, finalizeAggregation(um), finalizeAggregation(cm), finalizeAggregation(md), finalizeAggregation(tg) FROM t29_amt ORDER BY k, finalizeAggregation(s)",
+    "SELECT k, hex(sumMapMergeState(um)), hex(maxMapMergeState(md)), hex(groupUniqArrayArrayMergeState(tg)) FROM t29_amt WHERE finalizeAggregation(c) = 100 GROUP BY k ORDER BY k",
 ]
 answers = []
 for r in reads:

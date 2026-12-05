@@ -1,0 +1,1 @@
+SELECT project, finalizeAggregation(usage), finalizeAggregation(cost), finalizeAggregation(meta), finalizeAggregation(tags), hex(usage), hex(meta), hex(tags) FROM t29_amt ORDER BY finalizeAggregation(duration)
