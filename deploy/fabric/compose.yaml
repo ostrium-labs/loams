@@ -516,8 +516,13 @@ services:
       retries: 60
 
   # A one-member replica set: change streams and transactions need one.
+  # MongoDB 7.0, not 8.0: every 8.0 and 8.3 build refuses to start on the
+  # kernels GitHub's ubuntu-24.04 runners now boot (7.0.0-azure, inside
+  # 6.19-7.0.13: tcmalloc and the kernel's rseq change, SERVER-121912 and
+  # SERVER-125742), and 8.2 has no guard but crashes on an unfixed kernel.
+  # 7.0's allocator is unaffected; the connector needs 6.0+ (wire 17).
   mongodb:
-    image: mongo:8.0.30@sha256:4a0f30875898413139bec44c73c02a05fed172578de65b644dcdcee143ae7306
+    image: mongo:7.0.48@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
     profiles: [connectors-ci-only]
     labels: { io.loams.licence: "SSPL-1.0", io.loams.ci-service: "true" }
     command: ["--replSet", "rs0", "--bind_ip_all"]
@@ -538,7 +543,7 @@ services:
   # transactions and no change streams): the sink's narrowing to effectively
   # once (CN2 Task 16, mongodb_standalone_narrows_to_effectively_once).
   mongodb-standalone:
-    image: mongo:8.0.30@sha256:4a0f30875898413139bec44c73c02a05fed172578de65b644dcdcee143ae7306
+    image: mongo:7.0.48@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
     profiles: [connectors-ci-only]
     labels: { io.loams.licence: "SSPL-1.0", io.loams.ci-service: "true" }
     command: ["--bind_ip_all"]
