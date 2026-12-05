@@ -1,0 +1,1 @@
+SELECT toTypeName(countState()), toTypeName(uniqState(profile)), toTypeName(quantilesState(0.5, 0.9)(f)), toTypeName(argMaxState(profile, at3)), toTypeName(sumState(n)), toTypeName(minState(at)) FROM t29

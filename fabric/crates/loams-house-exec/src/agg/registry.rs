@@ -32,12 +32,6 @@ pub fn no_params(function: &str) -> ChError {
     }
 }
 
-fn later(function: &str, task: u32) -> ChError {
-    ChError::not_implemented(format!(
-        "The aggregate function {function} is not supported by the Loams House engine yet (plan HE1 Task {task})"
-    ))
-}
-
 /// The aggregate `name` over arguments of `args`.
 ///
 /// # Errors
@@ -75,7 +69,8 @@ pub fn build_nested(name: &AggregateName, args: &[ChType]) -> Result<AggRef, ChE
         Combinator::OrDefault => combinators::or_fill(build(&inner, args)?, false),
         Combinator::SimpleState => combinators::simple_state(&inner, args),
         Combinator::Map => combinators::map(&inner, args, &function),
-        Combinator::State | Combinator::Merge => Err(later(&function, 29)),
+        Combinator::State => super::state::state(&inner, args),
+        Combinator::Merge => super::state::merge(&inner, args),
         Combinator::Resample
         | Combinator::ArgMax
         | Combinator::ArgMin
@@ -89,6 +84,9 @@ pub fn build_nested(name: &AggregateName, args: &[ChType]) -> Result<AggRef, ChE
 
 /// The base function `base` (no combinators left).
 fn base(base: &str, params: &[Param], args: &[ChType]) -> Result<AggRef, ChError> {
+    if super::quantile::family(base).is_some() {
+        return super::quantile::quantile(base, params, args);
+    }
     let parametric = matches!(
         base,
         "groupArray" | "groupUniqArray" | "topK" | "approx_top_k" | "windowFunnel"
@@ -109,13 +107,8 @@ fn base(base: &str, params: &[Param], args: &[ChType]) -> Result<AggRef, ChError
             super::maps::mapped_arrays(&base[..3], args)?
         }
         "windowFunnel" => super::funnel::window_funnel(params, args)?,
-        b if b.starts_with("uniq")
-            || b.starts_with("quantile")
-            || b == "median"
-            || b.starts_with("median") =>
-        {
-            return Err(later(b, 29));
-        }
+        "uniq" => super::uniq::uniq(args)?,
+        "uniqExact" => super::uniq::uniq_exact(args)?,
         b => {
             return Err(ChError::unsupported(format!("The aggregate function {b}")));
         }

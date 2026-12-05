@@ -1,0 +1,1 @@
+SELECT hex(countState()), hex(sumState(toUInt64(id))), hex(minState(at)), hex(maxState(profile)), hex(uniqState(profile)), hex(argMaxState(profile, at3)), hex(argMinState(profile, at)), hex(quantilesState(0.5, 0.9)(f)), hex(groupArrayState(id)) FROM t29 WHERE id < 40

@@ -1,0 +1,1 @@
+SELECT hex(sumMapState(usage_details)), hex(sumMapState(cost_details)), hex(maxMapState(metadata)), hex(groupUniqArrayArrayState(tags)), hex(groupUniqArrayArrayIfState(tags, notEmpty(tags))) FROM t29 WHERE id < 60

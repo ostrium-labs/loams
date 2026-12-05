@@ -16,15 +16,20 @@
 //!
 //! The outermost `-If` is planned as DataFusion's `FILTER (WHERE …)` by the
 //! front end; every other combinator is a wrapper here ([`combinators`]), kept
-//! generic over the [`Agg`] it wraps so Task 29 can add `-State` and `-Merge`.
+//! generic over the [`Agg`] it wraps. `-State` and `-Merge` ([`state`], plan
+//! HE1 Task 29) read and write ClickHouse's own state bytes; `uniq*` and
+//! `quantile*` are [`uniq`] and [`quantile`].
 
 pub mod arrays;
 pub mod combinators;
 pub mod core;
 pub mod funnel;
 pub mod maps;
+pub mod quantile;
 pub mod registry;
+pub mod state;
 pub mod topk;
+pub mod uniq;
 
 use std::fmt::Debug;
 use std::sync::Arc;
@@ -56,6 +61,13 @@ pub trait Agg: Debug + Send + Sync {
     /// combinator leaves its result type alone.
     fn default_when_only_null(&self) -> bool {
         false
+    }
+    /// The codec between its partial state and ClickHouse's serialisation of
+    /// its state (plan HE1 Task 29, D1800), for the functions whose state the
+    /// engine writes and reads; `None` for the rest (`-State` of them is
+    /// `48`).
+    fn codec(&self) -> Option<state::CodecRef> {
+        None
     }
 }
 
@@ -259,6 +271,13 @@ impl ChAggregate {
     }
 
     fn build(&self, fields: &[FieldRef], distinct: bool) -> Result<AggRef> {
+        // `countState()`: the front end's stand-in argument is not one of
+        // ClickHouse's (`AggregateFunction(count)`, R29.5).
+        let fields = if self.name.ends_with("()") {
+            &[][..]
+        } else {
+            fields
+        };
         let types = Self::types(fields)?;
         let spec = self.spec()?;
         let agg = registry::build(&spec, &types).map_err(ch)?;
@@ -387,4 +406,5 @@ impl loams_house_sql::AggregateFactory for Factory {
 /// Registers the aggregates with the engine's function registry.
 pub fn register(r: &mut loams_house_sql::Registry) {
     r.aggregate_factory = Some(Arc::new(Factory));
+    state::finalize::register(r);
 }

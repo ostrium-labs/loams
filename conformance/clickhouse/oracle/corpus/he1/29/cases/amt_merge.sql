@@ -1,0 +1,1 @@
+SELECT project, countMerge(c), uniqMerge(profiles), sumMerge(duration), minMerge(first_at), maxMerge(last_at), argMaxMerge(last_name), argMinMerge(first_name), quantilesMerge(0.5, 0.9, 0.99)(q) FROM t29_amt GROUP BY project ORDER BY project

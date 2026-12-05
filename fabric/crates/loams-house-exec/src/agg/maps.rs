@@ -89,6 +89,7 @@ pub fn mapped_arrays(base: &str, args: &[ChType]) -> Result<AggRef, ChError> {
     Ok(Arc::new(Mapped {
         op,
         tuple,
+        plain: elems[1..].iter().all(|v| !v.is_nullable()),
         key,
         values,
         result: ChType::Tuple(result),
@@ -102,6 +103,9 @@ struct Mapped {
     tuple: bool,
     key: ChType,
     values: Vec<ChType>,
+    /// Whether no values argument is `Nullable` (the state of `Nullable`
+    /// values is `48`).
+    plain: bool,
     result: ChType,
     function: String,
 }
@@ -116,6 +120,23 @@ impl Agg for Mapped {
             .chain(&self.values)
             .map(|t| state_list_type(&arrow_type(t).unwrap_or(DataType::Null)))
             .collect()
+    }
+
+    /// The mapped-arrays state of `sumMap` and `maxMap` (R29.10); `minMap`'s
+    /// stays `48` (D1800).
+    fn codec(&self) -> Option<super::state::CodecRef> {
+        let sum = match self.op {
+            Op::Sum => true,
+            Op::Max => false,
+            Op::Min => return None,
+        };
+        let ok = self.plain && super::state::maps::mapped_supported(&self.key, &self.values, sum);
+        ok.then(|| {
+            Arc::new(super::state::maps::MappedCodec {
+                key: self.key.clone(),
+                values: self.values.clone(),
+            }) as super::state::CodecRef
+        })
     }
 
     fn accumulator(&self) -> Result<Box<dyn Accumulator>> {
@@ -267,14 +288,11 @@ impl Accumulator for MappedAcc {
                 let l = a.as_list::<i32>();
                 let v = l.value(r);
                 if v.len() != k.len() {
-                    return Err(ch(ChError {
-                        code: 190,
-                        name: "SIZES_OF_ARRAYS_DONT_MATCH",
-                        message: format!(
-                            "Sizes of keys and values arrays do not match in aggregate function {}",
-                            self.function
-                        ),
-                    }));
+                    // `AggregateFunctionMapBase::add` answers `36`.
+                    return Err(ch(ChError::bad_arguments(format!(
+                        "Sizes of keys and values arrays do not match in aggregate function {}",
+                        self.function
+                    ))));
                 }
                 flat_vals[c].push(v);
             }

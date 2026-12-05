@@ -3,6 +3,8 @@
 //! `ignore`. `version()` is the engine's (`registry.rs`); `currentDatabase`
 //! is bound by `loams-house-sql`'s context, which knows the database.
 
+pub mod hex;
+
 use std::sync::Arc;
 
 use datafusion::arrow::array::{ArrayRef, StringArray, UInt8Array};
@@ -65,6 +67,9 @@ pub fn register(r: &mut Registry) {
     )
     .plain()
     .register(r);
+
+    // `hex` (plan HE1 Task 29 reads aggregate states with it).
+    hex::register(r);
 }
 
 #[cfg(test)]

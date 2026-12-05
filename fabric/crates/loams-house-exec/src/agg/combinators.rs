@@ -46,8 +46,13 @@ fn sizes_differ(function: &str) -> ChError {
 /// the condition's nullability does not make the result `Nullable`
 /// (`AggregateFunctionIf::getOwnNullAdapter`).
 pub fn null(name: &AggregateName, args: &[ChType]) -> Result<AggRef, ChError> {
-    // `-SimpleState` takes `Null` inside it (`tryTransformStateFunction`).
-    if name.combinators.first() == Some(&Combinator::SimpleState) {
+    // `-State` and `-SimpleState` take `Null` inside them
+    // (`tryTransformStateFunction`): `sumState(Nullable(x))` is the state of
+    // `sum` under `Null`, `AggregateFunction(sum, Nullable(…))`.
+    if matches!(
+        name.combinators.first(),
+        Some(Combinator::SimpleState | Combinator::State)
+    ) {
         return build_nested(name, args);
     }
     if args
@@ -172,6 +177,10 @@ impl Agg for NullWrap {
     fn default_when_only_null(&self) -> bool {
         self.nested.default_when_only_null()
     }
+
+    fn codec(&self) -> Option<super::state::CodecRef> {
+        super::state::NullCodec::of(&self.nested, self.mask.len(), self.nested.result())
+    }
 }
 
 #[derive(Debug)]
@@ -278,6 +287,11 @@ impl Agg for IfWrap {
     fn default_when_only_null(&self) -> bool {
         self.nested.default_when_only_null()
     }
+
+    /// `AggregateFunctionIf` writes the nested state.
+    fn codec(&self) -> Option<super::state::CodecRef> {
+        self.nested.codec()
+    }
 }
 
 #[derive(Debug)]
@@ -302,7 +316,13 @@ impl Accumulator for IfAcc {
             return Ok(());
         };
         let keep = condition(cond)?;
-        let rest = filter_all(rest, &keep)?;
+        // `countIf(cond)` under another combinator: the nested `count` has
+        // no argument left and counts the rows the condition keeps.
+        let rest = if rest.is_empty() {
+            filter_all(std::slice::from_ref(cond), &keep)?
+        } else {
+            filter_all(rest, &keep)?
+        };
         if rest.first().is_some_and(|a| !a.is_empty()) {
             self.nested.update_batch(&rest)?;
         }
@@ -374,6 +394,12 @@ impl Agg for ArrayWrap {
 
     fn default_when_only_null(&self) -> bool {
         self.nested.default_when_only_null()
+    }
+
+    /// `AggregateFunctionArray` writes the nested state
+    /// (`groupUniqArrayArray`'s is `groupUniqArray`'s).
+    fn codec(&self) -> Option<super::state::CodecRef> {
+        self.nested.codec()
     }
 }
 
@@ -929,6 +955,24 @@ impl Agg for MapWrap {
             result: self.result.clone(),
             nested: self.nested.clone(),
             accs: BTreeMap::new(),
+            order: Vec::new(),
+        }))
+    }
+
+    /// `AggregateFunctionMap`'s state (R29.10): each key and its nested
+    /// state, for the keys `AggregateFunctionMap` keeps as a `String` or an
+    /// integer.
+    fn codec(&self) -> Option<super::state::CodecRef> {
+        if !super::state::maps::map_key_supported(&self.key) {
+            return None;
+        }
+        let nested = self.nested.codec()?;
+        let mut types = vec![arrow_type(&self.key).ok()?];
+        types.extend(self.nested.state());
+        Some(Arc::new(super::state::maps::MapCodec {
+            key: self.key.clone(),
+            nested,
+            types,
         }))
     }
 }
@@ -941,6 +985,9 @@ struct MapAcc {
     result: ChType,
     nested: AggRef,
     accs: BTreeMap<OwnedRow, (ScalarValue, Box<dyn Accumulator>)>,
+    /// The keys in the order first seen: the partial state lists them so,
+    /// as the order decides ClickHouse's state's (R29.10).
+    order: Vec<OwnedRow>,
 }
 
 impl MapAcc {
@@ -954,6 +1001,7 @@ impl MapAcc {
             let k = ScalarValue::try_from_array(key, i)?;
             self.accs
                 .insert(row.clone(), (k, self.nested.accumulator()?));
+            self.order.push(row.clone());
         }
         Ok(&mut self.accs.get_mut(&row).expect("inserted").1)
     }
@@ -977,6 +1025,9 @@ impl Accumulator for MapAcc {
                 .1
                 .push(i as u32);
         }
+        // New keys are taken in the order first seen (R29.10).
+        let mut groups: Vec<_> = groups.into_iter().collect();
+        groups.sort_by_key(|(_, (first, _))| *first);
         for (row, (first, idx)) in groups {
             let taken = take(vals.as_ref(), &UInt32Array::from(idx), None)?;
             self.slot(row, &keys, first)?.update_batch(&[taken])?;
@@ -1031,7 +1082,8 @@ impl Accumulator for MapAcc {
         let mut types = vec![self.kt.clone()];
         types.extend(self.nested.state());
         let mut rows = Vec::with_capacity(self.accs.len());
-        for (k, a) in self.accs.values_mut() {
+        for row in &self.order {
+            let (k, a) = self.accs.get_mut(row).expect("every listed key is kept");
             let mut r = vec![k.clone()];
             r.extend(a.state()?);
             rows.push(r);

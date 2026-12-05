@@ -54,6 +54,10 @@ impl Agg for Count {
     fn default_when_only_null(&self) -> bool {
         true
     }
+
+    fn codec(&self) -> Option<super::state::CodecRef> {
+        Some(Arc::new(super::state::count::CountCodec))
+    }
 }
 
 #[derive(Debug)]
@@ -266,6 +270,12 @@ impl Agg for Sum {
         Ok(Box::new(SumAcc {
             kind: self.kind,
             total: Total::zero(self.kind),
+        }))
+    }
+
+    fn codec(&self) -> Option<super::state::CodecRef> {
+        Some(Arc::new(super::state::sum::SumCodec {
+            dt: self.kind.arrow(),
         }))
     }
 }
@@ -595,6 +605,14 @@ impl Agg for Pick {
             best: None,
         }))
     }
+
+    fn codec(&self) -> Option<super::state::CodecRef> {
+        super::state::codec::supported(&self.result).then(|| {
+            Arc::new(super::state::minmax::PickCodec {
+                t: self.result.clone(),
+            }) as super::state::CodecRef
+        })
+    }
 }
 
 #[derive(Debug)]
@@ -741,6 +759,17 @@ impl Agg for ArgPick {
             result: self.value.clone(),
             best: None,
         }))
+    }
+
+    fn codec(&self) -> Option<super::state::CodecRef> {
+        let ok = super::state::codec::supported(&self.value)
+            && super::state::codec::supported(&self.key);
+        ok.then(|| {
+            Arc::new(super::state::argminmax::ArgPickCodec {
+                value: self.value.clone(),
+                key: self.key.clone(),
+            }) as super::state::CodecRef
+        })
     }
 }
 

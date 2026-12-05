@@ -485,3 +485,27 @@ persons to whom the Software is furnished to do so, subject to the following
 conditions: The above copyright notice and this permission notice shall be
 included in all copies or substantial portions of the Software. THE SOFTWARE
 IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+
+ClickHouse (https://github.com/ClickHouse/ClickHouse), Apache License 2.0,
+Copyright 2016-2026 ClickHouse, Inc. The Loams House engine's uniq, quantile
+and aggregate-state code (fabric/crates/loams-house-exec/src/agg/uniq.rs,
+agg/quantile.rs and agg/state, plan HE1 Task 29) ports ClickHouse's
+src/AggregateFunctions (UniquesHashSet.h, AggregateFunctionUniq.h,
+UniqVariadicHash.h, ReservoirSampler.h, QuantileExact.h, QuantilesCommon.h,
+DDSketch.h and DDSketch/, SingleValueData.cpp, AggregateFunctionGroupArray.cpp,
+AggregateFunctionsArgMinArgMax.cpp, AggregateFunctionSumMap.cpp,
+AggregateFunctionGroupUniqArray.cpp, Combinators/AggregateFunctionNull.cpp,
+AggregateFunctionMerge.cpp and AggregateFunctionMap.cpp) and its
+src/Common/HashTable/HashTable.h and base/base/StringViewHash.h, so that its
+answers and its state bytes are ClickHouse's; each file names its source. The
+pcg32_fast step it ports is from PCG (https://www.pcg-random.org, Apache
+License 2.0, Copyright 2014-2019 Melissa O'Neill and PCG Project
+contributors), as vendored by ClickHouse.
+
+libc++ (https://github.com/llvm/llvm-project), Apache License 2.0 with LLVM
+Exceptions, Copyright the LLVM Project contributors. The iteration order of
+std::unordered_map and the 64-bit std::hash of strings
+(libcxx/include/__hash_table and __functional/hash.h, as vendored by
+ClickHouse 26.9 in contrib/llvm-project) are ported in
+fabric/crates/loams-house-exec/src/agg/state/order.rs, because ClickHouse
+writes its -Map combinator's states in that order (plan HE1 Task 29, R29.10).

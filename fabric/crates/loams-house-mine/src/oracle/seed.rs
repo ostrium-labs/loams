@@ -68,15 +68,20 @@ pub fn copy_tables(client: &Client, baseline: &Target, target: &Target) -> anyho
             .cloned()
             .context("JSONCompact without data")?;
         let quoted = format!("`{}`", table.replace('`', "\\`"));
-        let parquet =
-            match client.fetch(baseline, &format!("SELECT * FROM {quoted} FORMAT Parquet"))? {
-                Ok(bytes) => bytes,
-                Err(e) if engine == "View" => {
-                    eprintln!("oracle: not seeding the view {table}: {e}");
-                    continue;
-                }
-                Err(e) => bail!("the baseline refused to export {table}: {e}"),
-            };
+        let parquet = match client.fetch(
+            baseline,
+            &format!(
+                "SELECT {} FROM {quoted} FORMAT Parquet",
+                export_list(&columns)
+            ),
+        )? {
+            Ok(bytes) => bytes,
+            Err(e) if engine == "View" => {
+                eprintln!("oracle: not seeding the view {table}: {e}");
+                continue;
+            }
+            Err(e) => bail!("the baseline refused to export {table}: {e}"),
+        };
         let info = table_info(client, baseline, &table, &quoted)?;
         let params = [
             ("database".to_string(), db.clone()),
@@ -98,6 +103,39 @@ pub fn copy_tables(client: &Client, baseline: &Target, target: &Target) -> anyho
         }
     }
     Ok(())
+}
+
+/// The columns to export: `*`, or, when the table has `AggregateFunction`
+/// columns (which ClickHouse's Parquet writer refuses), each column by name
+/// with every state as `hex(state)`, which the engine's seed reads back as
+/// the state's bytes (plan HE1 Task 29).
+fn export_list(columns: &Value) -> String {
+    let Some(columns) = columns.as_array() else {
+        return "*".to_string();
+    };
+    let typed: Vec<(&str, &str)> = columns
+        .iter()
+        .filter_map(|c| Some((c.get(0)?.as_str()?, c.get(1)?.as_str()?)))
+        .collect();
+    if typed.len() != columns.len()
+        || !typed
+            .iter()
+            .any(|(_, t)| t.starts_with("AggregateFunction("))
+    {
+        return "*".to_string();
+    }
+    typed
+        .iter()
+        .map(|(name, t)| {
+            let quoted = format!("`{}`", name.replace('`', "\\`"));
+            if t.starts_with("AggregateFunction(") {
+                format!("hex({quoted}) AS {quoted}")
+            } else {
+                quoted
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// One `JSONCompactEachRow` row of the baseline's answer to `sql`.
@@ -192,4 +230,17 @@ fn table_info(
         "show_create": show_create,
         "columns": columns,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn states_are_exported_as_hex() {
+        let plain = serde_json::json!([["a", "UInt8"], ["b", "String"]]);
+        assert_eq!(export_list(&plain), "*");
+        let states = serde_json::json!([["k", "String"], ["u", "AggregateFunction(uniq, String)"]]);
+        assert_eq!(export_list(&states), "`k`, hex(`u`) AS `u`");
+    }
 }
