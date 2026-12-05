@@ -613,6 +613,8 @@ pub struct ProcessLauncher {
     forwarder: Option<Forward>,
     cgroups: Option<WorkerCgroups>,
     open_acl: bool,
+    /// The socket on fd 0 as well as fd 3: the Rust worker's (R39.4).
+    socket_on_stdin: bool,
 }
 
 impl ProcessLauncher {
@@ -634,6 +636,33 @@ impl ProcessLauncher {
             forwarder: None,
             cgroups: None,
             open_acl: false,
+            socket_on_stdin: false,
+        }
+    }
+
+    /// Rust workers (`loams-house-rworker`, plan HE1 Task 39, D1578): `binary`
+    /// gets its socket on fd 0 as well as fd 3, which safe Rust can adopt
+    /// (R39.4), and runs without L3 until the Rust worker's sandbox (HE1 Task
+    /// 40, R39.5), which is logged here. Its bucket reads go through
+    /// `house-cache` as a chDB worker's do ([`ProcessLauncher::with_forward_target`]).
+    pub fn rust(binary: impl Into<PathBuf>, tmp_root: impl Into<PathBuf>) -> Self {
+        eprintln!(
+            "{}",
+            sandbox::unsandboxed_warning(
+                "the Rust engine's workers, in development: their sandbox is HE1 Task 40"
+            )
+        );
+        Self {
+            binary: binary.into(),
+            tmp_root: tmp_root.into(),
+            memory_limit: None,
+            max_execution_time_s: None,
+            s3_endpoint: None,
+            sandbox: SandboxMode::None,
+            forwarder: None,
+            cgroups: None,
+            open_acl: false,
+            socket_on_stdin: true,
         }
     }
 
@@ -844,8 +873,13 @@ impl Launcher for ProcessLauncher {
 
         let mut actions =
             PosixSpawnFileActions::init().map_err(|err| spawn_error("file actions", err))?;
+        let stdin = if self.socket_on_stdin {
+            worker.as_raw_fd()
+        } else {
+            null.as_raw_fd()
+        };
         actions
-            .add_dup2(null.as_raw_fd(), 0)
+            .add_dup2(stdin, 0)
             .and_then(|()| actions.add_dup2(null.as_raw_fd(), 1))
             .and_then(|()| actions.add_dup2(worker.as_raw_fd(), loams_house_ipc::WORKER_SOCKET_FD))
             .map_err(|err| spawn_error("file actions", err))?;

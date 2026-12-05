@@ -593,6 +593,8 @@ impl<'a> WorkerOracle<'a> {
             input: None,
             output: Output::Blocks,
             database: None,
+            tables: Vec::new(),
+            inline: Vec::new(),
         };
         let collected = self.lease().await?.run(execute).await?;
         let text = String::from_utf8_lossy(&collected.bytes);

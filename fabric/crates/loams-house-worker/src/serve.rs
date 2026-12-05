@@ -30,8 +30,9 @@ use std::time::{Duration, Instant};
 use bytes::Bytes;
 use loams_chdb::{ChdbError, Engine, EngineConfig, Session, SessionId, Settings};
 use loams_house_ipc::{
-    Analysis, Analyze, Bind, CHUNK_BYTES, Chunk, Classification, CodecError, EngineError, Execute,
-    Frame, FrameCodec, PROTOCOL_VERSION, Progress, QueryClass, Ready, SandboxProbe,
+    Analysis, Analyze, Bind, CHUNK_BYTES, Chunk, Classification, CodecError, EngineError,
+    EngineKind, Execute, Frame, FrameCodec, PROTOCOL_VERSION, Progress, QueryClass, Ready,
+    SandboxProbe,
 };
 
 use crate::config::{self, WorkerArgs};
@@ -225,6 +226,7 @@ impl Worker {
             boot_ms: u32::try_from(started.elapsed().as_millis()).unwrap_or(u32::MAX),
             settings,
             s3_endpoint: None,
+            engine: EngineKind::Chdb,
         };
         Ok(Self {
             engine,
@@ -269,6 +271,32 @@ impl Worker {
                 Frame::Bind(bind) => self.bind(bind),
                 Frame::Classify(sql) => self.classify(&sql),
                 Frame::Analyze(analyze) => self.analyze(&analyze),
+                // hsw1 v2's read pins and `Resolve` are the Rust worker's
+                // (D1578): a chDB worker reads view DDL and explains with
+                // `Analyze`.
+                Frame::Resolve(_) => vec![error_frame(
+                    loams_error(
+                        "NOT_A_RUST_WORKER",
+                        "a chDB worker explains statements with Analyze, not Resolve",
+                    ),
+                    false,
+                )],
+                Frame::Execute(execute)
+                    if !execute.tables.is_empty() || !execute.inline.is_empty() =>
+                {
+                    if execute.input.is_some()
+                        && let Err(end) = drain_input(&frames)
+                    {
+                        return end;
+                    }
+                    vec![error_frame(
+                        loams_error(
+                            "NOT_A_RUST_WORKER",
+                            "a chDB worker reads view DDL, not read pins",
+                        ),
+                        false,
+                    )]
+                }
                 Frame::Execute(execute) => match self.execute(execute, &frames, &mut writer) {
                     Ok(answer) => answer,
                     Err(end) => return end,

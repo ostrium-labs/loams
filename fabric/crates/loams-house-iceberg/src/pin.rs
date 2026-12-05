@@ -1,8 +1,9 @@
 //! [`TablePin`]: one table of a statement, pinned to a metadata file and a
 //! snapshot, with what the House's catalog knows about it as ClickHouse sees
-//! it (plan HE1 Task 26). The front sends it in hsw1 v2 (Task 39), so it is
-//! serialisable; its fields mirror `loams-house`'s `ReadPin` plus what
-//! `views.rs` reads from the catalog.
+//! it (plan HE1 Task 26). The front sends it in hsw1 v2 (Task 39), so the type
+//! is `loams-house-ipc`'s (R39.1); its fields mirror `loams-house`'s `ReadPin`
+//! plus what `views.rs` reads from the catalog. [`PinExt`] adds what needs
+//! Iceberg's metadata or ClickHouse's types.
 
 use std::collections::HashMap;
 
@@ -11,7 +12,6 @@ use datafusion::sql::sqlparser::keywords::Keyword;
 use datafusion::sql::sqlparser::tokenizer::{Token, Tokenizer};
 use iceberg_engine::spec::TableMetadata;
 use loams_house_types::{ChError, ChType};
-use serde::{Deserialize, Serialize};
 
 /// Property: the engine, as `SHOW CREATE` prints it. A table without it was
 /// made by another writer (`external`).
@@ -27,107 +27,12 @@ pub const PROP_PARTITION_BY: &str = "loams.ch.partition_by";
 /// Property: the table `TTL` clause, as written (HE1 R9.12).
 pub const PROP_TTL: &str = "loams.ch.ttl";
 
-/// How a statement reads a table.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum ReadMode {
-    /// The rows as stored, with `ALIAS` columns computed and expired `TTL` rows
-    /// hidden.
-    #[default]
-    Plain,
-    /// `FINAL` (Task 27): the stored rows with [`crate::virtual_columns`], for
-    /// the merge operator, which computes `ALIAS` and `TTL` after merging
-    /// ([`crate::computed`]).
-    Final,
-    /// The stored rows as written, with each row's place in the table's write
-    /// order (`__loams_seq`, `__loams_row`); no `ALIAS` column and no `TTL`
-    /// filter, as `views.rs`'s `Mode::Sequenced`.
-    Sequenced,
-}
+pub use loams_house_ipc::pin::{ChColumn, ChTableInfo, ReadMode, TablePin};
 
-impl ReadMode {
-    /// Whether the read carries `__loams_seq` and `__loams_row`.
-    pub fn sequenced(self) -> bool {
-        !matches!(self, Self::Plain)
-    }
-}
-
-/// One column as ClickHouse describes it: the House's `loams.ch.types` entry.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct ChColumn {
-    /// Its name.
-    pub name: String,
-    /// Its ClickHouse type, canonical.
-    #[serde(rename = "type")]
-    pub ch_type: String,
-    /// `DEFAULT`, `MATERIALIZED`, `ALIAS` or empty.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub default_kind: String,
-    /// The default's expression, as the catalog keeps it.
-    #[serde(default, skip_serializing_if = "String::is_empty")]
-    pub default_expression: String,
-}
-
-impl ChColumn {
-    /// Whether the column has bytes in the table (`ALIAS` columns are computed).
-    pub fn stored(&self) -> bool {
-        self.default_kind != "ALIAS"
-    }
-}
-
-/// What `views.rs` reads from the catalog besides the files.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct ChTableInfo {
-    /// The columns, in order, with ClickHouse types, defaults and `ALIAS`es.
-    pub columns: Vec<ChColumn>,
-    /// The engine and its parameters (`ReplacingMergeTree(ver)`), `Iceberg`
-    /// for an external table.
-    pub engine: String,
-    /// `ORDER BY`.
-    #[serde(default)]
-    pub order_by: String,
-    /// `PRIMARY KEY`.
-    #[serde(default)]
-    pub primary_key: String,
-    /// `PARTITION BY`.
-    #[serde(default)]
-    pub partition_by: String,
-    /// The table `TTL` clause, as written.
-    #[serde(default)]
-    pub ttl: String,
-}
-
-/// One table of a statement, pinned (§49 §7).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TablePin {
-    /// Its database.
-    pub db: String,
-    /// Its name.
-    pub name: String,
-    /// Its location (`s3://bucket/…/house/db/t-1`, `file:///…`). Every path
-    /// the metadata names under the metadata's own `location` is read under
-    /// this one (R26.3), so a table can be moved, as fixtures are.
-    pub location: String,
-    /// The metadata file read (the table's current one: it holds every
-    /// snapshot).
-    pub metadata_file: String,
-    /// The snapshot; `None` when there is none to read (a new table, or a time
-    /// before its first): no rows, with the table's columns.
-    pub snapshot_id: Option<i64>,
-    /// The table as ClickHouse shows it.
-    pub ch: ChTableInfo,
-    /// How the statement reads it.
-    #[serde(default)]
-    pub mode: ReadMode,
-    /// Written by another engine: read as Iceberg's own types, no casts.
-    #[serde(default)]
-    pub external: bool,
-    /// Whether Iceberg v3's row lineage columns (`_row_id`,
-    /// `_last_updated_sequence_number`) are read as columns (R26.6).
-    #[serde(default)]
-    pub lineage: bool,
-}
-
-impl TablePin {
+/// What the engine adds to the wire's [`TablePin`] (hsw1 v2, R39.1): the pin
+/// of a metadata file, and the columns' parsed types. The pin itself lives in
+/// `loams-house-ipc`, so the front builds it without the engine.
+pub trait PinExt: Sized {
     /// The pin of `metadata`'s current snapshot, read from `metadata_file`,
     /// with the House's catalog properties (or, for another writer's table,
     /// ClickHouse types from its Iceberg schema).
@@ -135,7 +40,35 @@ impl TablePin {
     /// # Errors
     ///
     /// `loams.ch.types` that is not JSON.
-    pub fn from_metadata(
+    fn from_metadata(
+        db: &str,
+        name: &str,
+        metadata_file: &str,
+        metadata: &TableMetadata,
+    ) -> Result<Self, ChError>;
+
+    /// [`Self::from_metadata`] of a metadata file's bytes.
+    ///
+    /// # Errors
+    ///
+    /// Bytes that are not Iceberg table metadata.
+    fn from_metadata_json(
+        db: &str,
+        name: &str,
+        metadata_file: &str,
+        bytes: &[u8],
+    ) -> Result<Self, ChError>;
+
+    /// The parsed ClickHouse type of every column, by name.
+    ///
+    /// # Errors
+    ///
+    /// A type that does not parse.
+    fn types(&self) -> Result<HashMap<String, ChType>, ChError>;
+}
+
+impl PinExt for TablePin {
+    fn from_metadata(
         db: &str,
         name: &str,
         metadata_file: &str,
@@ -189,12 +122,7 @@ impl TablePin {
         })
     }
 
-    /// [`Self::from_metadata`] of a metadata file's bytes.
-    ///
-    /// # Errors
-    ///
-    /// Bytes that are not Iceberg table metadata.
-    pub fn from_metadata_json(
+    fn from_metadata_json(
         db: &str,
         name: &str,
         metadata_file: &str,
@@ -206,17 +134,7 @@ impl TablePin {
         Self::from_metadata(db, name, metadata_file, &metadata)
     }
 
-    /// Whether the table's engine reads no rows ever (`Null`, HE1 R9.14).
-    pub fn null_engine(&self) -> bool {
-        !self.external && self.ch.engine.trim() == "Null"
-    }
-
-    /// The parsed ClickHouse type of every column, by name.
-    ///
-    /// # Errors
-    ///
-    /// A type that does not parse.
-    pub fn types(&self) -> Result<HashMap<String, ChType>, ChError> {
+    fn types(&self) -> Result<HashMap<String, ChType>, ChError> {
         self.ch
             .columns
             .iter()

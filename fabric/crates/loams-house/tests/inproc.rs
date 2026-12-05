@@ -23,6 +23,8 @@ fn statement(sql: &str) -> Execute {
         input: None,
         output: Output::Blocks,
         database: None,
+        tables: Vec::new(),
+        inline: Vec::new(),
     }
 }
 

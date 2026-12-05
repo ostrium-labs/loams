@@ -15,7 +15,7 @@ use datafusion::object_store::ObjectStore;
 use datafusion::object_store::local::LocalFileSystem;
 use datafusion::prelude::{SessionConfig, SessionContext};
 use loams_house_iceberg::encodings::store;
-use loams_house_iceberg::{ChColumn, TablePin};
+use loams_house_iceberg::{ChColumn, PinExt, TablePin};
 use loams_house_lake::append::append_files;
 use loams_house_lake::metadata::{self, MetadataFile};
 use loams_house_lake::spec::{
@@ -386,7 +386,8 @@ impl Lake {
         // `TableMetadata` (`iceberg-engine`), not `loams-house-lake`'s
         // iceberg 0.10.1 that wrote it.
         let json = metadata::to_json(&self.metadata).unwrap();
-        let mut pin = TablePin::from_metadata_json(&self.db, &self.name, &file, &json).unwrap();
+        let mut pin =
+            <TablePin as PinExt>::from_metadata_json(&self.db, &self.name, &file, &json).unwrap();
         pin.location = format!("file://{}", self.dir.display());
         pin
     }

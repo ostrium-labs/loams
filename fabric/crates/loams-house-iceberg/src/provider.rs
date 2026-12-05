@@ -63,7 +63,7 @@ use loams_house_types::{ChError, ChType};
 use crate::deletes::Deletes;
 use crate::encodings;
 use crate::io::{Paths, StoreStorage};
-use crate::pin::TablePin;
+use crate::pin::{PinExt, TablePin};
 use crate::prune::{self, Translatable};
 use crate::virtual_columns::{
     self, FIRST_ROW_ID, LAST_UPDATED, LAST_UPDATED_FIELD, ROW, ROW_ID, ROW_ID_FIELD, SEQ,

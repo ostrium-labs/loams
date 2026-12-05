@@ -954,6 +954,8 @@ fn execute(
         input: None,
         output: Output::Blocks,
         database: None,
+        tables: Vec::new(),
+        inline: Vec::new(),
     }
 }
 
@@ -1355,6 +1357,8 @@ pub async fn create_as(
             input: None,
             output: Output::Blocks,
             database: Some(ctx.database.to_string()),
+            tables: Vec::new(),
+            inline: Vec::new(),
         };
         describe
             .settings

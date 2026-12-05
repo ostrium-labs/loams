@@ -146,12 +146,13 @@ pub fn execute(run: &Run) -> anyhow::Result<Summary> {
             bail!("--only names no target {name}");
         }
     }
-    // A seeded target (the Rust engine's dev server) runs only when `--only`
-    // names it, so a plain run needs only the servers it always needed.
+    // A seeded target (the Rust engine's dev server) and an explicit one (the
+    // House on the Rust engine) run only when `--only` names them, so a plain
+    // run needs only the servers it always needed.
     targets.retain(|t| {
         t.baseline
             || if run.only.is_empty() {
-                !t.seed
+                !t.seed && !t.explicit
             } else {
                 run.only.contains(&t.name)
             }

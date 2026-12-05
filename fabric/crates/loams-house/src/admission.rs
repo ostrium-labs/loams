@@ -39,8 +39,8 @@ use std::time::Duration;
 
 use bytes::Bytes;
 use loams_house_ipc::{
-    Analysis, Analyze, Bind, CHUNK_BYTES, Chunk, Classification, CodecError, Execute, Frame,
-    FrameCodec, PROTOCOL_VERSION, Progress, Ready,
+    Analysis, Analyze, Bind, CHUNK_BYTES, Chunk, Classification, CodecError, EngineKind, Execute,
+    Frame, FrameCodec, PROTOCOL_VERSION, Progress, Ready, Resolution, Resolve,
 };
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
@@ -89,6 +89,9 @@ pub struct PoolConfig {
     /// The `max_execution_time` cap: what the watchdog allows a statement that
     /// sets none (§49 §12: 300 s, the worker profile's value).
     pub max_execution_time: Duration,
+    /// The engine this pool's workers run (hsw1 v2, D1578): a worker whose
+    /// `Ready` names another is refused at boot.
+    pub engine: EngineKind,
 }
 
 impl Default for PoolConfig {
@@ -108,6 +111,7 @@ impl Default for PoolConfig {
             isolation_class: "shared".to_string(),
             temp_dir_quota_bytes: 1024 * 1024 * 1024,
             max_execution_time: Duration::from_secs_f64(crate::limits::MAX_EXECUTION_TIME_S),
+            engine: EngineKind::Chdb,
         }
     }
 }
@@ -301,6 +305,9 @@ pub struct WorkerLease {
     measured: crate::usage::Measured,
     /// The running statement's measurement.
     statement: Option<Running>,
+    /// Events read ahead by [`WorkerLease::until_output`], given out again by
+    /// [`WorkerLease::next_event`] first.
+    held: VecDeque<Event>,
 }
 
 /// The running statement, as the lease measures it (HS1 Task 22).
@@ -417,7 +424,9 @@ impl PoolInner {
         )
         .await;
         let failure = match first {
-            Ok(Ok(Some(Frame::Ready(mut ready)))) if ready.protocol == PROTOCOL_VERSION => {
+            Ok(Ok(Some(Frame::Ready(mut ready))))
+                if ready.protocol == PROTOCOL_VERSION && ready.engine == self.config.engine =>
+            {
                 abandoned.disarm();
                 self.boot_seconds.observe(started.elapsed());
                 let names = std::mem::take(&mut ready.settings);
@@ -437,9 +446,13 @@ impl PoolInner {
                     dead: false,
                 });
             }
-            Ok(Ok(Some(Frame::Ready(ready)))) => {
+            Ok(Ok(Some(Frame::Ready(ready)))) if ready.protocol != PROTOCOL_VERSION => {
                 format!("it speaks hsw version {}", ready.protocol)
             }
+            Ok(Ok(Some(Frame::Ready(ready)))) => format!(
+                "it runs the {} engine, and this pool's workers run {}",
+                ready.engine, self.config.engine
+            ),
             Ok(Ok(Some(Frame::Error { error, .. }))) => format!("it failed to boot: {error}"),
             Ok(Ok(Some(other))) => format!("it sent {} before Ready", other.kind()),
             Ok(Ok(None)) => "it exited before Ready".to_string(),
@@ -825,6 +838,7 @@ impl WorkerPool {
                 armed_after_input: None,
                 measured: crate::usage::Measured::default(),
                 statement: None,
+                held: VecDeque::new(),
             });
         }
     }
@@ -963,6 +977,7 @@ impl WorkerPool {
                     armed_after_input: None,
                     measured: crate::usage::Measured::default(),
                     statement: None,
+                    held: VecDeque::new(),
                 }));
             }
             // Lent out (a statement of the same session still finishing): wait.
@@ -1233,6 +1248,9 @@ impl WorkerLease {
     /// The next event of the running statement. An engine error is the statement's
     /// answer; a worker that dies answers with its [`ExitReason::client_error`].
     pub async fn next_event(&mut self) -> Result<Event, HouseError> {
+        if let Some(event) = self.held.pop_front() {
+            return Ok(event);
+        }
         let event = self.next_event_inner().await;
         match &event {
             Ok(Event::Progress(progress)) => {
@@ -1377,6 +1395,62 @@ impl WorkerLease {
                 }
                 Err(HouseError::from(error))
             }
+            Ok(Some(other)) => Err(self.broke(other.kind())),
+            Ok(None) | Err(_) => Err(self.died()),
+        }
+    }
+
+    /// Reads the running statement's events up to its first output (a `Chunk`)
+    /// or its end, and keeps them for [`WorkerLease::next_event`]. `Err` is the
+    /// statement's failure before any output: what `prefer-rust` may run again
+    /// on chDB (plan HE1 Task 39, Review Focus 3). Counters (`Progress`) are
+    /// not output.
+    pub async fn until_output(&mut self) -> Result<(), HouseError> {
+        let mut ahead = Vec::new();
+        loop {
+            // Read past what is held already, which is given out first.
+            let event = match self.held.pop_front() {
+                Some(event) => event,
+                None => self.next_event().await?,
+            };
+            let output = !matches!(event, Event::Progress(_));
+            ahead.push(event);
+            if output {
+                self.held.extend(ahead);
+                return Ok(());
+            }
+        }
+    }
+
+    /// What `sql` reads and calls, from a Rust worker's own front end (hsw1
+    /// v2's `Resolve`, D1578), `database` being its current database.
+    /// Nothing runs.
+    pub async fn resolve(
+        &mut self,
+        sql: &str,
+        params: &[(String, String)],
+        database: &str,
+    ) -> Result<Resolution, HouseError> {
+        let worker = self.worker()?;
+        if worker.in_flight {
+            return Err(network(
+                "the worker is still running a statement".to_string(),
+            ));
+        }
+        let frame = Frame::Resolve(Resolve {
+            sql: sql.to_string(),
+            params: params.to_vec(),
+            database: database.to_string(),
+        });
+        match FrameCodec::write_async(&mut worker.writer, &frame).await {
+            Ok(()) => {}
+            Err(CodecError::Io(_)) => return Err(self.died()),
+            Err(err) => return Err(unsendable(&self.query_id.clone(), &err)),
+        }
+        let worker = self.worker()?;
+        match FrameCodec::read_async(&mut worker.reader).await {
+            Ok(Some(Frame::Resolved(resolution))) => Ok(resolution),
+            Ok(Some(Frame::Error { error, .. })) => Err(HouseError::from(error)),
             Ok(Some(other)) => Err(self.broke(other.kind())),
             Ok(None) | Err(_) => Err(self.died()),
         }

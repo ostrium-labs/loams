@@ -26,5 +26,5 @@ pub mod prune;
 pub mod virtual_columns;
 
 pub use computed::provider;
-pub use pin::{ChColumn, ChTableInfo, ReadMode, TablePin};
+pub use pin::{ChColumn, ChTableInfo, PinExt, ReadMode, TablePin};
 pub use provider::{LakeTable, ScanReport};

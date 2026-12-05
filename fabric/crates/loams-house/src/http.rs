@@ -90,6 +90,7 @@ use crate::classify::{Classified, Expect, Stmt, check_text, classify, readonly_e
 use crate::compress::{self, Decoder, Encoder, Encoding};
 use crate::config::{self, BUFFER_SIZE_RANGE, DISPLAY_NAME, HouseConfig, SPOOL_IN_MEMORY, UserMap};
 use crate::deny;
+use crate::engines::{self, EngineUsed, QueryEngine, Route};
 use crate::errors::{ChError, HouseError};
 use crate::gate;
 use crate::request::{self, InsertHead, NON_SETTINGS, Scanner};
@@ -250,6 +251,9 @@ impl Drop for HouseHandle {
 pub(crate) struct Shared {
     pub(crate) config: HouseConfig,
     pub(crate) pool: WorkerPool,
+    /// The Rust engine's workers (plan HE1 Task 39, D1578), when the House
+    /// runs reads on them ([`HouseConfig::query_engine`]).
+    pub(crate) rust_pool: Option<WorkerPool>,
     spool: Arc<SpoolBudget>,
     sessions: Arc<SessionTable>,
     api: ApiService,
@@ -288,7 +292,7 @@ pub async fn serve_with_catalog(
     pool: WorkerPool,
     catalog: Arc<dyn ApiCatalog>,
 ) -> Result<HouseHandle, HouseError> {
-    serve_all(config, pool, catalog, None).await
+    serve_all(config, pool, None, catalog, None).await
 }
 
 /// [`serve`] with a catalog of lake tables (HS1 Task 10): DDL, `USE`, `DESCRIBE`,
@@ -300,12 +304,40 @@ pub async fn serve_with_lake(
     lake: Arc<Lake>,
 ) -> Result<HouseHandle, HouseError> {
     let catalog = Arc::new(LakeCatalog(Arc::clone(&lake)));
-    serve_all(config, pool, catalog, Some(lake)).await
+    serve_all(config, pool, None, catalog, Some(lake)).await
+}
+
+/// [`serve_with_lake`] (or [`serve`], without a catalog) with a pool of Rust
+/// workers beside the chDB one (plan HE1 Task 39, D1577): reads go to it as
+/// [`HouseConfig::query_engine`] and each namespace's own setting say.
+///
+/// # Errors
+///
+/// `36` when the configuration asks for the Rust engine and no Rust pool is
+/// given; as [`serve`].
+pub async fn serve_with_engines(
+    config: HouseConfig,
+    pool: WorkerPool,
+    rust_pool: Option<WorkerPool>,
+    lake: Option<Arc<Lake>>,
+) -> Result<HouseHandle, HouseError> {
+    if config.query_engine.needs_rust() && rust_pool.is_none() {
+        return Err(HouseError::from(ChError::bad_arguments(format!(
+            "query_engine = {}: the House has no Rust workers (--rworker-binary)",
+            config.query_engine
+        ))));
+    }
+    let catalog: Arc<dyn ApiCatalog> = match &lake {
+        Some(lake) => Arc::new(LakeCatalog(Arc::clone(lake))),
+        None => Arc::new(FixtureCatalog::empty()),
+    };
+    serve_all(config, pool, rust_pool, catalog, lake).await
 }
 
 async fn serve_all(
     config: HouseConfig,
     pool: WorkerPool,
+    rust_pool: Option<WorkerPool>,
     catalog: Arc<dyn ApiCatalog>,
     lake: Option<Arc<Lake>>,
 ) -> Result<HouseHandle, HouseError> {
@@ -468,6 +500,7 @@ async fn serve_all(
         spool: Arc::new(SpoolBudget::new(config.spool_budget_bytes)),
         config,
         pool,
+        rust_pool,
         sessions,
         api,
         lake,
@@ -1201,6 +1234,9 @@ struct Meta {
     worker: Option<String>,
     /// `X-Loams-Snapshot-Id` after a lake write (`table=id`, HS1 Task 12).
     snapshot: Option<String>,
+    /// `X-Loams-Engine`: which engine answered a read (D1577, plan HE1 Task
+    /// 39), once one was chosen.
+    engine: Option<EngineUsed>,
     /// The statement's audit record (HS1 Task 20), written once, when the
     /// response's head is built.
     audit: Option<Arc<Audit>>,
@@ -1296,6 +1332,9 @@ impl Meta {
         }
         if let Some(snapshot) = &self.snapshot {
             builder = builder.header("X-Loams-Snapshot-Id", header_value(snapshot));
+        }
+        if let Some(engine) = self.engine {
+            builder = builder.header("X-Loams-Engine", engine.as_str());
         }
         if close {
             builder = builder.header("Connection", "close");
@@ -1598,6 +1637,7 @@ async fn handle(shared: Arc<Shared>, request: Request<Incoming>) -> Response<Hou
                 affinity: None,
                 worker: None,
                 snapshot: None,
+                engine: None,
                 audit: None,
                 held: Held::default(),
                 observed: None,
@@ -1719,6 +1759,7 @@ async fn run(
         affinity: None,
         worker: None,
         snapshot: None,
+        engine: None,
         audit: None,
         held: Held::default(),
         observed: Some(Arc::clone(&observed)),
@@ -1989,6 +2030,16 @@ async fn run(
         (classified, sql)
     };
 
+    // A client's query: what the Rust engine may answer (D1577, plan HE1 Task
+    // 39). `SHOW`, `DESCRIBE` and `EXISTS` were made queries above.
+    let is_query = matches!(
+        &classified,
+        Classified::Known {
+            stmt: Stmt::Query { .. },
+            ..
+        }
+    );
+
     // What the front answers itself, and what runs. Every statement chDB gets is
     // gated by ClickHouse's class below (`expect`, and sqlparser's message for a
     // form it could not parse).
@@ -2028,6 +2079,96 @@ async fn run(
             Err(err) => return meta.error(&err, &Progress::default(), true),
         }
     }
+
+    // The Rust engine (D1577, D1578; plan HE1 Task 39): a client's read in a
+    // namespace on `rust` or `prefer-rust` runs on a Rust worker, unless what
+    // it reads goes to chDB (R39.6) or its session holds temporary tables on
+    // a chDB worker. `prefer-rust` runs it on chDB after a planner refusal
+    // (`48`) that came before any output, and only then.
+    let mut engine_used = EngineUsed::Chdb;
+    let pinned_session = session
+        .as_ref()
+        .is_some_and(|guard| guard.state().pinned.is_some());
+    if is_query
+        && input.is_none()
+        && !pins
+        && !pinned_session
+        && let Some(rust_pool) = shared.rust_pool.clone()
+    {
+        let choice = match engines::choice(
+            config.query_engine,
+            shared.lake.as_deref(),
+            user.namespace,
+        )
+        .await
+        {
+            Ok(choice) => choice,
+            Err(err) => {
+                let close = !body.drain().await;
+                return meta.error(&err, &Progress::default(), close);
+            }
+        };
+        if choice.rust_first() {
+            let (engine_settings, all_settings) = statement_settings(session.as_ref(), &params);
+            let read = rust_read(
+                shared,
+                &rust_pool,
+                choice,
+                RustStatement {
+                    namespace: &namespace,
+                    user: &user,
+                    sql: &sql,
+                    params: &query_params,
+                    database: &current_database,
+                    settings: engine_settings,
+                    all_settings: &all_settings,
+                    format: &meta.format,
+                    query_id: &meta.query_id,
+                    process: meta.held.process.as_ref(),
+                },
+            )
+            .await;
+            match read {
+                RustRead::Answer(lease) => {
+                    meta.worker = Some(lease.worker_id().to_string());
+                    meta.engine = Some(EngineUsed::Rust);
+                    observed.update(|e| e.engine = EngineUsed::Rust.as_str().to_string());
+                    observed.started_on_worker();
+                    return respond(
+                        shared,
+                        meta,
+                        *lease,
+                        wait_end,
+                        buffer_size,
+                        session,
+                        rust_pool,
+                    )
+                    .await;
+                }
+                RustRead::Failed(err) => {
+                    meta.engine = Some(EngineUsed::Rust);
+                    observed.update(|e| e.engine = EngineUsed::Rust.as_str().to_string());
+                    let close = !body.drain().await;
+                    return meta.error(&err, &Progress::default(), close);
+                }
+                RustRead::FallBack(refusal) => {
+                    // Never silent about which engine answered (D1568): the
+                    // query log and `X-Loams-Engine` say `chdb-fallback`, and
+                    // the operator sees why.
+                    eprintln!(
+                        "loams-house: query {}: prefer-rust ran it on chDB: the Rust engine \
+                         refused it before any output: {}",
+                        meta.query_id,
+                        refusal.message()
+                    );
+                    engine_used = EngineUsed::ChdbFallback;
+                }
+                RustRead::Chdb => engine_used = EngineUsed::Chdb,
+            }
+        }
+    }
+    meta.engine = Some(engine_used);
+    observed.update(|e| e.engine = engine_used.as_str().to_string());
 
     // The worker: the session's pinned one, a newly pinned one for its first
     // temporary table, or any (HS1 Task 4).
@@ -2160,6 +2301,8 @@ async fn run(
         // temporary table or chDB refuses it), and its worker makes no view
         // databases for it: the connection's database stays.
         database: (!streams_input).then_some(current_database),
+        tables: Vec::new(),
+        inline: Vec::new(),
     };
     let has_input = execute.input.is_some();
     if let Err(err) = lease.start(execute).await {
@@ -2181,7 +2324,184 @@ async fn run(
         return meta.error(&err, &Progress::default(), true);
     }
 
-    respond(shared, meta, lease, wait_end, buffer_size, session).await
+    respond(shared, meta, lease, wait_end, buffer_size, session, pool).await
+}
+
+/// `(name, value)` settings, in order.
+type SettingList = Vec<(String, String)>;
+
+/// The settings a statement runs with: the engine's (the session's, then the
+/// request's, without Loams's own) and all of them (Loams's own included, for
+/// time travel), as the chDB path builds them below.
+fn statement_settings(
+    session: Option<&SessionGuard>,
+    params: &[(String, String)],
+) -> (SettingList, SettingList) {
+    let request = || {
+        params
+            .iter()
+            .filter(|(k, _)| !k.starts_with("param_") && !NON_SETTINGS.contains(&k.as_str()))
+    };
+    let mut engine = Vec::new();
+    let mut all = Vec::new();
+    if let Some(guard) = session {
+        let state = guard.state();
+        engine.extend(state.settings.for_engine());
+        all.extend(state.settings.pairs().iter().cloned());
+    }
+    engine.extend(
+        request()
+            .filter(|(k, _)| !crate::settings::is_front_only(k))
+            .cloned(),
+    );
+    all.extend(request().cloned());
+    (engine, all)
+}
+
+/// A read for the Rust engine.
+struct RustStatement<'a> {
+    namespace: &'a str,
+    user: &'a UserMap,
+    sql: &'a str,
+    params: &'a [(String, String)],
+    database: &'a str,
+    /// The engine's settings: the session's and the request's.
+    settings: Vec<(String, String)>,
+    /// Every setting, Loams's own included (time travel).
+    all_settings: &'a [(String, String)],
+    format: &'a str,
+    query_id: &'a str,
+    process: Option<&'a crate::watchdog::ProcessGuard>,
+}
+
+/// How a read on the Rust engine went, up to its first output.
+enum RustRead {
+    /// Output has started, or the statement ended: answer from this lease
+    /// (boxed: a lease is large, and the other outcomes are not).
+    Answer(Box<WorkerLease>),
+    /// The client's answer: the Rust engine's error, or the front's refusal.
+    Failed(HouseError),
+    /// `prefer-rust`: the Rust planner refused it before any output; run it on
+    /// chDB.
+    FallBack(HouseError),
+    /// It goes to chDB (R39.6): the Rust engine cannot be given what it
+    /// reads yet.
+    Chdb,
+}
+
+/// Runs a read on a Rust worker (plan HE1 Task 39) up to its first output:
+/// `Resolve`, the deny list over the resolution, pins, `Execute`, then
+/// [`WorkerLease::until_output`].
+async fn rust_read(
+    shared: &Arc<Shared>,
+    rust_pool: &WorkerPool,
+    choice: QueryEngine,
+    statement: RustStatement<'_>,
+) -> RustRead {
+    let refused = |err: HouseError, output_started: bool| {
+        if engines::may_fall_back(choice, err.code(), output_started) {
+            RustRead::FallBack(err)
+        } else {
+            RustRead::Failed(err)
+        }
+    };
+    let mut lease = match rust_pool.acquire(statement.namespace).await {
+        Ok(lease) => lease,
+        Err(err) => return RustRead::Failed(err),
+    };
+    let resolution = match lease
+        .resolve(statement.sql, statement.params, statement.database)
+        .await
+    {
+        Ok(resolution) => resolution,
+        Err(err) => {
+            rust_pool.release(lease, Outcome::Completed);
+            return refused(err, false);
+        }
+    };
+    // The statement's own `SETTINGS` meet the front's check, as a URL
+    // setting does (the chDB path has its worker profile's constraints for
+    // them, R-ACL.1).
+    let known = shared.pool.known_settings();
+    if let Some(err) = resolution.settings.iter().find_map(|(name, value)| {
+        crate::settings::check(name, value, &shared.config.session_limits, &known).err()
+    }) {
+        rust_pool.release(lease, Outcome::Completed);
+        return RustRead::Failed(err);
+    }
+    let ctx = crate::read::ReadContext {
+        lake: shared.lake.as_deref(),
+        namespace: statement.user.namespace,
+        database: statement.database,
+        user: &statement.user.user,
+        grants: statement.user.grants.as_ref(),
+        batch: None,
+        front: Some(crate::read::Front {
+            processes: &shared.processes,
+            query_log: shared.observer.log.as_deref(),
+        }),
+        admin: statement.user.scopes.admin,
+    };
+    let tables = match engines::plan(ctx, &resolution, statement.all_settings).await {
+        Ok(Route::Rust(tables)) => tables,
+        Ok(Route::Chdb(_)) => {
+            rust_pool.release(lease, Outcome::Completed);
+            return RustRead::Chdb;
+        }
+        Err(err) => {
+            rust_pool.release(lease, Outcome::Completed);
+            return RustRead::Failed(err);
+        }
+    };
+    // The front's caps first, so a statement's own lower value wins (it was
+    // checked against them): what chDB's worker profile holds as constraints.
+    let caps = &shared.config.session_limits;
+    let mut settings = vec![
+        (
+            "max_execution_time".to_string(),
+            caps.max_execution_time_s.to_string(),
+        ),
+        (
+            "max_memory_usage".to_string(),
+            caps.max_memory_usage.to_string(),
+        ),
+        (
+            "max_result_bytes".to_string(),
+            caps.max_result_bytes.to_string(),
+        ),
+    ];
+    settings.extend(statement.settings);
+    let execute = Execute {
+        query_id: statement.query_id.to_string(),
+        session: None,
+        settings,
+        views: Vec::new(),
+        sql: statement.sql.to_string(),
+        format: statement.format.to_string(),
+        params: statement.params.to_vec(),
+        limits: Limits::default(),
+        input: None,
+        output: Output::Document {
+            max_buffered_bytes: shared.config.wait_end_of_query_max_bytes,
+        },
+        database: Some(statement.database.to_string()),
+        tables,
+        inline: Vec::new(),
+    };
+    if let Err(err) = lease.start(execute).await {
+        rust_pool.release(lease, Outcome::Completed);
+        return RustRead::Failed(err);
+    }
+    if let Some(process) = statement.process {
+        process.started(lease.kill_handle());
+    }
+    match lease.until_output().await {
+        Ok(()) => RustRead::Answer(Box::new(lease)),
+        Err(err) => {
+            rust_pool.release(lease, Outcome::Completed);
+            refused(err, false)
+        }
+    }
 }
 
 /// Everything a statement needs before a worker is asked.
@@ -2593,8 +2913,8 @@ async fn respond(
     wait_end: bool,
     buffer_size: usize,
     mut session: Option<SessionGuard>,
+    pool: WorkerPool,
 ) -> Response<HouseBody> {
-    let pool = shared.pool.clone();
     let mut encoder = meta.encoding.and_then(|e| Encoder::new(e).ok());
     let mut pending: Vec<u8> = Vec::new();
     let mut spool = wait_end.then(|| {

@@ -59,6 +59,10 @@ pub struct Target {
     /// corpus's setup, the baseline's tables are copied to it (`seed.rs`).
     #[serde(default)]
     pub seed: bool,
+    /// Run only when `--only` names it, like a seeded target: a House the
+    /// nightly job starts on its own (`house-rust-front`, plan HE1 Task 39).
+    #[serde(default)]
+    pub explicit: bool,
 }
 
 impl Targets {

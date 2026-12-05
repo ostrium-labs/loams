@@ -1,6 +1,6 @@
 [package]
 name = "loams-house-ipc"
-description = "The `hsw1` frame protocol between the Loams House front and its chDB worker processes: frame types and their codec, with no libchdb (HS1 Task 2, design §49 §4.2)."
+description = "The `hsw1` frame protocol between the Loams House front and its worker processes (chDB's and, from hsw1 v2, the Rust engine's): frame types, read pins and their codec, with neither libchdb nor DataFusion (HS1 Task 2, design §49 §4.2; D1578, plan HE1 Task 39)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -32,6 +32,9 @@ tokio = { workspace = true, features = ["io-util"] }
 
 [dev-dependencies]
 proptest.workspace = true
+# `a_pin_with_empty_fields_survives_postcard`: the House's `loams.ch.types`
+# JSON reads as the wire's `ChColumn`.
+serde_json.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "rt", "macros"] }
 
 [lints]

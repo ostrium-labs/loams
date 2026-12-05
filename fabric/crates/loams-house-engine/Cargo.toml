@@ -24,6 +24,11 @@ tokio = { workspace = true, features = ["rt-multi-thread", "time"] }
 # Seeding: the columns' types in `X-Loams-Columns`; Parquet bodies. MIT OR Apache-2.0, MIT.
 serde_json.workspace = true
 bytes.workspace = true
+# The Rust worker reads the bucket through `house-cache`'s loopback endpoint
+# with object_store's S3 client (plan HE1 Task 39, D766): DataFusion's own
+# object_store, the version and features `loams-connector-*` already build.
+# Apache-2.0.
+object_store = { version = "=0.13.2", default-features = false, features = ["aws"] }
 
 [dev-dependencies]
 tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
@@ -36,6 +41,12 @@ arrow-ipc.workspace = true
 [[bin]]
 name = "loams-house-engine-dev"
 path = "src/bin/loams-house-engine-dev.rs"
+
+# The House's Rust worker (plan HE1 Task 39, D1578): links no chDB
+# (`rworker_links_no_libchdb`).
+[[bin]]
+name = "loams-house-rworker"
+path = "src/bin/loams-house-rworker.rs"
 
 [lints]
 workspace = true

@@ -1656,6 +1656,8 @@ impl ViewWriter {
                 input: None,
                 output: Output::Blocks,
                 database: Some(view.database.clone()),
+                tables: Vec::new(),
+                inline: Vec::new(),
             })
             .await?;
         Ok(String::from_utf8_lossy(&out.bytes)

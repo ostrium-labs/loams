@@ -222,6 +222,8 @@ mod tests {
             input: None,
             output: loams_house_ipc::Output::Blocks,
             database: None,
+            tables: Vec::new(),
+            inline: Vec::new(),
         }
     }
 

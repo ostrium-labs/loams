@@ -33,7 +33,7 @@ use loams_house_sql::Registry;
 use loams_house_types::arrow::{CH_TYPE, data_type};
 use loams_house_types::{ChError, ChType};
 
-use crate::pin::{ReadMode, TablePin, ttl_rules};
+use crate::pin::{PinExt, ReadMode, TablePin, ttl_rules};
 use crate::provider::LakeTable;
 
 /// The name the inner scan has inside the view.
