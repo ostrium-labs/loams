@@ -925,9 +925,11 @@ pub fn control_ddl_shape(sql: &str) -> bool {
 }
 
 /// After `CREATE DICTIONARY `: `d.n (<name> <type>, …) PRIMARY KEY
-/// <name>[, <name>…] SOURCE(CLICKHOUSE(DB '<name>' TABLE '<name>'))
-/// LAYOUT(DIRECT())` or `LAYOUT(COMPLEX_KEY_DIRECT())` (HE1 R14.12): the
-/// source is the local server (no `HOST`), read by names alone.
+/// <name>[, <name>…] SOURCE(CLICKHOUSE([HOST '127.0.0.1'] DB '<name>' TABLE
+/// '<name>')) LAYOUT(DIRECT())` or `LAYOUT(COMPLEX_KEY_DIRECT())` (HE1 R14.12):
+/// the source is the local server, read by names alone. The one `HOST` is the
+/// loopback literal, which needs no lookup on a sealed worker (R14.16): no
+/// other address, no name, not `localhost`.
 fn dictionary_shape(text: &str) -> bool {
     let Some(rest) = after_qualified(text).and_then(|r| r.strip_prefix(" (")) else {
         return false;
@@ -960,7 +962,11 @@ fn dictionary_shape(text: &str) -> bool {
             None => break,
         }
     }
-    let Some(rest) = rest.strip_prefix(" SOURCE(CLICKHOUSE(DB ") else {
+    let Some(rest) = rest.strip_prefix(" SOURCE(CLICKHOUSE(") else {
+        return false;
+    };
+    let rest = rest.strip_prefix("HOST '127.0.0.1' ").unwrap_or(rest);
+    let Some(rest) = rest.strip_prefix("DB ") else {
         return false;
     };
     let plain_literal = |text: &str| -> Option<usize> {
@@ -1316,6 +1322,9 @@ mod tests {
             "CREATE DICTIONARY `default`.n (project_id UUID, h String, c Array(Tuple(UInt32, String))) \
              PRIMARY KEY project_id, h SOURCE(CLICKHOUSE(DB 'default' TABLE 'v')) \
              LAYOUT(COMPLEX_KEY_DIRECT())",
+            "CREATE DICTIONARY d.n (k UInt64, v String) PRIMARY KEY k \
+             SOURCE(CLICKHOUSE(HOST '127.0.0.1' DB 'd' TABLE '__loams_dictionary_n')) \
+             LAYOUT(DIRECT())",
         ] {
             assert!(control_ddl_shape(ok), "{ok}");
         }
@@ -1360,6 +1369,39 @@ mod tests {
         ] {
             assert!(!control_ddl_shape(bad), "{bad}");
         }
+        // HE1 R14.16: the loopback literal is the one host.
+        for host in [
+            "HOST 'localhost'",
+            "HOST '127.0.0.2'",
+            "HOST '127.1'",
+            "HOST '127.0.0.01'",
+            "HOST '2130706433'",
+            "HOST '0.0.0.0'",
+            "HOST '::1'",
+            "HOST '[::1]'",
+            "HOST '::ffff:127.0.0.1'",
+            "HOST '10.0.0.1'",
+            "HOST 'example.com'",
+            "HOST '127.0.0.1.nip.io'",
+            "HOST ' 127.0.0.1'",
+            "HOST '127.0.0.1:9000'",
+            "HOST \"127.0.0.1\"",
+            "host '127.0.0.1'",
+            "HOST '127.0.0.1' HOST 'x'",
+            "HOST '127.0.0.1' PORT 9000",
+            "HOST '127.0.0.1' SECURE 1",
+            "HOST '127.0.0.1'  ",
+            "HOST  '127.0.0.1'",
+        ] {
+            let bad = format!(
+                "CREATE DICTIONARY d.n (k UInt64) PRIMARY KEY k SOURCE(CLICKHOUSE({host} DB 'd' \
+                 TABLE 't')) LAYOUT(DIRECT())"
+            );
+            assert!(!control_ddl_shape(&bad), "{bad}");
+        }
+        let after = "CREATE DICTIONARY d.n (k UInt64) PRIMARY KEY k SOURCE(CLICKHOUSE(DB 'd' \
+                     TABLE 't' HOST '127.0.0.1')) LAYOUT(DIRECT())";
+        assert!(!control_ddl_shape(after), "{after}");
     }
 
     #[test]

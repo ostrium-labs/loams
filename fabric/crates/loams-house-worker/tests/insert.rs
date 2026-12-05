@@ -2238,6 +2238,15 @@ async fn dictionaries_read_the_namespaces_tables() {
         "344",
     )
     .await;
+    // The worker's own form (HE1 R14.16) is not a statement's: every `HOST`
+    // is another server to the front, the loopback included.
+    refused(
+        addr,
+        "CREATE DICTIONARY far (k UInt64, v String) PRIMARY KEY k \
+         SOURCE(CLICKHOUSE(HOST '127.0.0.1' DB 'default' TABLE 'kv')) LAYOUT(HASHED())",
+        "344",
+    )
+    .await;
     refused(
         addr,
         "CREATE DICTIONARY far (k UInt64, v String) PRIMARY KEY k \

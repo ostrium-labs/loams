@@ -38,7 +38,8 @@
 //! * for the control connection's dictionaries (HE1 R14.12): `CREATE`/`DROP
 //!   DICTIONARY` (outside `system` and `information_schema`), and `dictGet` for
 //!   both. A dictionary the House makes reads a read view of the statement
-//!   (`SOURCE(CLICKHOUSE(DB … TABLE …))`, the local server), never a source;
+//!   (`SOURCE(CLICKHOUSE(HOST '127.0.0.1' DB … TABLE …))`, the local server
+//!   with no lookup, R14.16), never a source;
 //! * for the control connection's read views (§49 §7): `CREATE`/`DROP VIEW`,
 //!   `CREATE`/`DROP DATABASE` (outside `system` and `information_schema`) and
 //!   `ALLOW SQL SECURITY NONE`. A read view names its columns and is `SQL SECURITY
