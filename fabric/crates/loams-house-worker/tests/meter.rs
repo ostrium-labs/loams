@@ -342,12 +342,12 @@ async fn duplicate_event_counted_once_in_windows() {
     let c = usage("q-3/1", "org_7", "2026-10-19T09:15:01Z", 5);
     // An emitter retry inside one batch, and a different subject.
     house.push(0, &[a.clone(), a.clone(), b.clone()]);
-    house.push(1, &[c.clone()]);
+    house.push(1, std::slice::from_ref(&c));
     house.drain().await;
     // A re-emission after a crash, in a later batch, and a D270
     // `CommitUnknown` re-append landing on another partition.
     house.push(0, &[a.clone(), b.clone()]);
-    house.push(1, &[a.clone()]);
+    house.push(1, std::slice::from_ref(&a));
     // A short batch waits for `loams_pipe_max_delay_ms` (2 s by default)
     // after the last commit.
     tokio::time::sleep(Duration::from_millis(2_100)).await;

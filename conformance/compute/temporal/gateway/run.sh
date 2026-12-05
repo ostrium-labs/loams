@@ -237,7 +237,7 @@ done
 for wf in hello timer_short; do
   n=${BURST_N:-100}
   [ "$wf" = timer_short ] && n=$((n / 2))
-  if go_run "workers/go && go build -o /tmp/corpus . && /tmp/corpus burst -address $addr -namespace default -no-search-attribute -workflow $wf -n $n" >"$out/burst-$wf.log" 2>&1; then
+  if go_run "burst-$wf" "workers/go && go build -o /tmp/corpus . && /tmp/corpus burst -address $addr -namespace default -no-search-attribute -workflow $wf -n $n" >"$out/burst-$wf.log" 2>&1; then
     case_ "gateway_burst_${wf}_go" pass
   else
     case_ "gateway_burst_${wf}_go" fail "$(tail -2 "$out/burst-$wf.log")"

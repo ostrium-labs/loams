@@ -46,6 +46,22 @@ pub fn mark_conditions(statement: &mut ast::Statement) {
             mark_set_expr(&mut query.body);
             ControlFlow::Continue(())
         }
+
+        // `NOT x` takes a number too (`NOT i64` is `i64 = 0`), but `SqlToRel`
+        // refuses a `NOT` whose operand is not boolean before any analyzer
+        // rule runs, so the operand is marked as a condition as well.
+        fn pre_visit_expr(&mut self, e: &mut SqlExpr) -> ControlFlow<()> {
+            if let SqlExpr::UnaryOp {
+                op: UnaryOperator::Not,
+                expr,
+            } = e
+                && !syntactically_boolean(expr)
+            {
+                let inner = std::mem::replace(&mut **expr, SqlExpr::Value(ast::Value::Null.into()));
+                **expr = cond(inner);
+            }
+            ControlFlow::Continue(())
+        }
     }
     let _ = statement.visit(&mut Marker);
 }
@@ -59,22 +75,7 @@ fn mark_set_expr(body: &mut SetExpr) {
             {
                 if !syntactically_boolean(c) {
                     let inner = std::mem::replace(c, SqlExpr::Value(ast::Value::Null.into()));
-                    *c = SqlExpr::Function(ast::Function {
-                        name: ObjectName::from(vec![Ident::with_quote('"', COND)]),
-                        uses_odbc_syntax: false,
-                        parameters: ast::FunctionArguments::None,
-                        args: ast::FunctionArguments::List(ast::FunctionArgumentList {
-                            duplicate_treatment: None,
-                            args: vec![ast::FunctionArg::Unnamed(ast::FunctionArgExpr::Expr(
-                                inner,
-                            ))],
-                            clauses: vec![],
-                        }),
-                        filter: None,
-                        null_treatment: None,
-                        over: None,
-                        within_group: vec![],
-                    });
+                    *c = cond(inner);
                 }
             }
         }
@@ -85,6 +86,24 @@ fn mark_set_expr(body: &mut SetExpr) {
         // A nested query is visited as a query of its own.
         _ => {}
     }
+}
+
+/// `inner` wrapped in [`COND`]`(…)`.
+fn cond(inner: SqlExpr) -> SqlExpr {
+    SqlExpr::Function(ast::Function {
+        name: ObjectName::from(vec![Ident::with_quote('"', COND)]),
+        uses_odbc_syntax: false,
+        parameters: ast::FunctionArguments::None,
+        args: ast::FunctionArguments::List(ast::FunctionArgumentList {
+            duplicate_treatment: None,
+            args: vec![ast::FunctionArg::Unnamed(ast::FunctionArgExpr::Expr(inner))],
+            clauses: vec![],
+        }),
+        filter: None,
+        null_treatment: None,
+        over: None,
+        within_group: vec![],
+    })
 }
 
 /// Whether DataFusion types `e` as a boolean whatever its operands are.

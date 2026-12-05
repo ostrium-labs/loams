@@ -38,7 +38,8 @@
 //! * for the control connection's dictionaries (HE1 R14.12): `CREATE`/`DROP
 //!   DICTIONARY` (outside `system` and `information_schema`), and `dictGet` for
 //!   both. A dictionary the House makes reads a read view of the statement
-//!   (`SOURCE(CLICKHOUSE(DB … TABLE …))`, the local server), never a source;
+//!   (`SOURCE(CLICKHOUSE(HOST '127.0.0.1' DB … TABLE …))`, the local server
+//!   with no lookup, R14.16), never a source;
 //! * for the control connection's read views (§49 §7): `CREATE`/`DROP VIEW`,
 //!   `CREATE`/`DROP DATABASE` (outside `system` and `information_schema`) and
 //!   `ALLOW SQL SECURITY NONE`. A read view names its columns and is `SQL SECURITY
@@ -614,9 +615,6 @@ mod tests {
             "SYSTEM",
             "INTROSPECTION",
             "CREATE TABLE",
-            "FUNCTION",
-            "DICTIONARY",
-            "dictGet",
             "INSERT",
             "DEFINER",
             "ALL ",
@@ -629,6 +627,14 @@ mod tests {
                 "{absent} must not be granted:\n{grants}"
             );
         }
+        // The control connection's SQL functions (HE1 R14.11) and
+        // dictionaries (R14.12), which the user connection's `readonly`
+        // takes away; nothing else of either kind.
+        let granted =
+            "CREATE FUNCTION, DROP FUNCTION, CREATE DICTIONARY, DROP DICTIONARY, dictGet ON *.*";
+        assert!(grants.contains(granted), "{granted}:\n{grants}");
+        assert_eq!(grants.matches("FUNCTION").count(), 2, "{grants}");
+        assert_eq!(grants.matches("DICTIONARY").count(), 2, "{grants}");
         assert!(users.contains("<max_rows_to_group_by><readonly/></max_rows_to_group_by>"));
         assert!(
             !users.contains("<max_block_size><readonly/>"),
