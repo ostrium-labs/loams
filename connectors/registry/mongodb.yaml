@@ -6,7 +6,7 @@
 # change-stream CDC with a snapshot handoff, and an exactly-once sink (one
 # multi-document transaction per batch with _loams_checkpoints, R16.9). Iggy's
 # mongodb_sink is the sink's fallback, and `debezium-mongodb` the CDC fallback
-# (OR-4). MongoDB is SSPL, so the suites run in PR CI against `mongo:8.0.30` as
+# (OR-4). MongoDB is SSPL, so the suites run in PR CI against `mongo:7.0.48` as
 # a ci-service image Loams never ships (OR-3); the row stays `planned` until
 # they are green (OR-23).
 apiVersion: loams.flow/v1
@@ -21,7 +21,7 @@ status: planned
 runtime:
   kind: native
   ref: loams_connector_mongodb::mongodb
-  version: "MongoDB wire protocol (OP_MSG), MongoDB 6.0+; tested on 8.0"
+  version: "MongoDB wire protocol (OP_MSG), MongoDB 6.0+; tested on 7.0"
   fallback:
     kind: iggy
     ref: mongodb                  # mongodb_sink

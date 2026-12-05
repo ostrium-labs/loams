@@ -11,7 +11,15 @@ use serde_json::Value;
 use wiremock::matchers::{header, method, path};
 use wiremock::{Mock, MockServer, ResponseTemplate};
 
+/// The test process is the host: the crate builds its clients with
+/// reqwest's `rustls-no-provider`, so whoever runs it installs a provider
+/// first (the loams binary installs ring). Idempotent.
+fn ring() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
 fn config(server: &MockServer) -> OpenMeterConfig {
+    ring();
     let mut c = OpenMeterConfig::new(server.uri());
     c.token = Some("om_test_token".into());
     c.retry = RetryPolicy {

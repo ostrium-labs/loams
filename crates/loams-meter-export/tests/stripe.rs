@@ -21,7 +21,15 @@ use wiremock::{Mock, MockServer, Request, ResponseTemplate};
 const P: i64 = 1_800_000_000;
 const H: i64 = 3600;
 
+/// The test process is the host: the crate builds its clients with
+/// reqwest's `rustls-no-provider`, so whoever runs it installs a provider
+/// first (the loams binary installs ring). Idempotent.
+fn ring() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
 fn config(server: &MockServer) -> StripeConfig {
+    ring();
     let mut c = StripeConfig::new("sk_test_loams");
     c.api_base = server.uri();
     c.retry = RetryPolicy {

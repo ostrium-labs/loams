@@ -1163,7 +1163,7 @@ name = "MongoDB Community Server"
 spdx = "SSPL-1.0"
 kind = "service"
 ci_only = true
-image = "mongo:8.0"
+image = "mongo:7.0"
 # Run as a replica set for change streams and transactions.
 used_by = ["mongodb", "debezium-mongodb"]
 source = "https://github.com/mongodb/mongo/blob/master/LICENSE-Community.txt"

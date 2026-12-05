@@ -39,6 +39,8 @@ time = { workspace = true, optional = true }
 
 [dev-dependencies]
 base64.workspace = true
+# The tests install ring as the process's provider, as the loams binary does.
+rustls = { workspace = true, features = ["ring", "std", "tls12"] }
 hmac.workspace = true
 hex.workspace = true
 sha2.workspace = true
