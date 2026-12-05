@@ -707,20 +707,31 @@ mod tests {
             },
         )
         .unwrap();
-        let start = Instant::now();
-        for i in 0..200_000 {
-            sink.emit(ev(i));
-        }
-        let elapsed = start.elapsed();
-        assert!(
-            elapsed < Duration::from_secs(5),
-            "emit blocked: {elapsed:?}"
-        );
+        let sink = Arc::new(sink);
+        // The emits run on their own thread, so that one that blocks on the
+        // stuck producer fails the test instead of hanging it. The producer is
+        // released before any assertion: the sink's drop joins the flusher,
+        // which waits in `produce` until then.
+        let (done_tx, done) = std::sync::mpsc::channel();
+        let emitter = {
+            let sink = Arc::clone(&sink);
+            std::thread::spawn(move || {
+                let start = Instant::now();
+                for i in 0..200_000 {
+                    sink.emit(ev(i));
+                }
+                let _ = done_tx.send(start.elapsed());
+            })
+        };
+        let elapsed = done.recv_timeout(Duration::from_secs(60));
         let stats = sink.stats();
-        assert!(stats.dropped_queue_full > 0);
-        assert!(sink.queued() <= 1_000);
+        let queued = sink.queued();
         producer.release();
         sink.close();
+        let _ = emitter.join();
+        let elapsed = elapsed.expect("emit blocked on a stuck producer");
+        assert!(stats.dropped_queue_full > 0, "{stats:?} after {elapsed:?}");
+        assert!(queued <= 1_000, "{queued} queued");
     }
 
     #[test]

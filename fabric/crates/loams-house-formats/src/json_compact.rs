@@ -67,7 +67,7 @@ mod tests {
         write(&cols, &[batch], &TextSettings::default(), &mut out).expect("write");
         assert_eq!(
             String::from_utf8(out).expect("utf8"),
-            "[\"plus(a, 1)\",\"s\"]\n[\"Int64\",\"Nullable(String)\"]\n[1,\"a\\/b\"]\n[2,null]\n"
+            "[\"plus(a, 1)\", \"s\"]\n[\"Int64\", \"Nullable(String)\"]\n[1, \"a\\/b\"]\n[2, null]\n"
         );
     }
 }

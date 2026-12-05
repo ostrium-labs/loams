@@ -13,24 +13,6 @@ task = "24"
 detail = 'baseline 3 rows, target error 48 (Code: 48. DB::Exception: Cannot infer common argument type for logical boolean operation UInt8 AND Boolean (the Loams Ho…)'
 
 [[mismatch]]
-case = "he1-24/bool_not_numbers"
-target = "house-rust"
-kind = "error"
-status = "bug"
-reason = 'a type-rule gap found by the oracle after Task 24 merged; to be fixed in a Task 24 follow-up'
-task = "24"
-detail = 'baseline 3 rows, target error 1 (Code: 1. DB::Exception: Error during planning: Unary operator ’NOT’ requires a boolean expression, got UInt8. (LOGICAL_E…)'
-
-[[mismatch]]
-case = "he1-24/bool_where_not_number"
-target = "house-rust"
-kind = "error"
-status = "bug"
-reason = 'a type-rule gap found by the oracle after Task 24 merged; to be fixed in a Task 24 follow-up'
-task = "24"
-detail = 'baseline 1 rows, target error 48 (Code: 48. DB::Exception: Unary operator ’NOT’ requires a boolean expression, got Int64 (the Loams House engine cannot pl…)'
-
-[[mismatch]]
 case = "he1-24/bool_where_null"
 target = "house-rust"
 kind = "error"
@@ -157,15 +139,6 @@ task = "24"
 detail = 'baseline 3 rows, target error 48 (Code: 48. DB::Exception: Cannot infer common argument type for comparison operation FixedSizeBinary(16) = Utf8 (the Loam…)'
 
 [[mismatch]]
-case = "he1-24/super_array"
-target = "house-rust"
-kind = "error"
-status = "bug"
-reason = 'array literals are planned by the array functions (Task 32)'
-task = "32"
-detail = 'baseline 3 rows, target error 1 (Code: 1. DB::Exception: This feature is not implemented: Could not plan array literal. Hint: Please try with `nested_exp…)'
-
-[[mismatch]]
 case = "he1-24/super_case_no_common"
 target = "house-rust"
 kind = "error"
@@ -183,33 +156,6 @@ task = "24"
 detail = 'row 0: ["x","a"] vs ["x","1"]'
 
 [[mismatch]]
-case = "he1-24/super_coalesce"
-target = "house-rust"
-kind = "error"
-status = "bug"
-reason = "if/multiIf/coalesce are not registered until the conditionals (Task 33); their supertype rule is Task 24's"
-task = "33"
-detail = 'baseline 3 rows, target error 1 (Code: 1. DB::Exception: Error during planning: Invalid function ’coalesce’.)'
-
-[[mismatch]]
-case = "he1-24/super_if"
-target = "house-rust"
-kind = "error"
-status = "bug"
-reason = "if/multiIf/coalesce are not registered until the conditionals (Task 33); their supertype rule is Task 24's"
-task = "33"
-detail = 'baseline 3 rows, target error 48 (Code: 48. DB::Exception: Invalid function ’if’.)'
-
-[[mismatch]]
-case = "he1-24/super_multiif"
-target = "house-rust"
-kind = "error"
-status = "bug"
-reason = "if/multiIf/coalesce are not registered until the conditionals (Task 33); their supertype rule is Task 24's"
-task = "33"
-detail = 'baseline 3 rows, target error 48 (Code: 48. DB::Exception: Invalid function ’multiIf’.)'
-
-[[mismatch]]
 case = "he1-25/alias_swap"
 target = "house-rust"
 kind = "values"
@@ -219,13 +165,13 @@ task = "25"
 detail = 'row 1: ["y",2] vs ["x",3]'
 
 [[mismatch]]
-case = "he1-25/lambda_shadows_column"
+case = "he1-25/subquery_from_counts_first"
 target = "house-rust"
-kind = "error"
+kind = "types"
 status = "bug"
-reason = 'arrayMap and tupleElement come with the array and tuple functions (Task 32); the name resolution is in place'
-task = "32"
-detail = 'baseline 3 rows, target error 48 (Code: 48. DB::Exception: Invalid function ’arrayMap’.)'
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 25 merged while the job failed, so it was never triaged; to be fixed in a Task 25 follow-up (R23.6)'
+task = "25"
+detail = '["Nullable(Int64)", "Int64"] vs ["Int64", "Int64"]'
 
 [[mismatch]]
 case = "he1-25/subquery_in_name"
@@ -237,28 +183,591 @@ task = "35"
 detail = 'baseline 3 rows, target error 48 (Code: 48. DB::Exception: Physical plan does not support logical expression InSubquery(InSubquery { expr: Column(Column {…)'
 
 [[mismatch]]
-case = "he1-25/ternary"
+case = "he1-25/subquery_names"
+target = "house-rust"
+kind = "types"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 25 merged while the job failed, so it was never triaged; to be fixed in a Task 25 follow-up (R23.6)'
+task = "25"
+detail = '["Nullable(Int64)", "Nullable(Int64)", "Nullable(Int64)"] vs ["Int64", "Int64", "Int64"]'
+
+[[mismatch]]
+case = "he1-28/array_if"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 28 merged while the job failed, so it was never triaged; to be fixed in a Task 28 follow-up (R23.6)'
+task = "28"
+detail = 'as multisets: 1 rows only in the baseline, 1 only in the target; baseline has [Int("78"), Int("12")]; target has [Int("78"), Int("0")]'
+
+[[mismatch]]
+case = "he1-28/distinct"
+target = "house-rust"
+kind = "names"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 28 merged while the job failed, so it was never triaged; to be fixed in a Task 28 follow-up (R23.6)'
+task = "28"
+detail = "[\"sumDistinct(equals(g, 'x'))\", \"sumDistinct(greater(u8, 3))\", \"countDistinct(e)\", \"avgDistinct(greater(i16, 0))\", \"sumDistinctIf(b, greater(u8, 2))\", \"sumIfDistinct(b, greater(u8, 2))\", \"groupArrayDistinct(e)\"] vs [\"sumDistinct(equals(g, 'x'))\", \"sum(greater(u8, 3))\", \"countDistinct(e)\", \"avgDistinct(greater(i16, 0))\", \"sumDistinctIf(b, greater(u8, 2))\", \"sumIfDistinct(b, greater(u8, 2))\", \"groupArrayDistinct(e)\"]"
+
+[[mismatch]]
+case = "he1-28/funnel_one_step"
 target = "house-rust"
 kind = "error"
 status = "bug"
-reason = 'the ternary is rewritten to if(), which comes with the conditionals (Task 33)'
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 28 merged while the job failed, so it was never triaged; to be fixed in a Task 28 follow-up (R23.6)'
+task = "28"
+detail = 'baseline 1 rows, target error 1 (Code: 1. DB::Exception: Internal error: Physical input schema should be the same as the one converted from logical input…)'
+
+[[mismatch]]
+case = "he1-28/funnel_strict_increase"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 28 merged while the job failed, so it was never triaged; to be fixed in a Task 28 follow-up (R23.6)'
+task = "28"
+detail = 'baseline 40 rows, target error 1 (Code: 1. DB::Exception: Internal error: Physical input schema should be the same as the one converted from logical input…)'
+
+[[mismatch]]
+case = "he1-28/group_uniq_array"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 28 merged while the job failed, so it was never triaged; to be fixed in a Task 28 follow-up (R23.6)'
+task = "28"
+detail = 'row 1: ["y",["y"],["p","q"],["c"]] vs ["y",["y"],["q","p"],["c"]]'
+
+[[mismatch]]
+case = "he1-28/if_or_null"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 28 merged while the job failed, so it was never triaged; to be fixed in a Task 28 follow-up (R23.6)'
+task = "28"
+detail = 'as multisets: 1 rows only in the baseline, 1 only in the target; baseline has [Null, Null, Null, Int("0"), Int("35")]; target has [Null, Null, Null, Null, Int("35")]'
+
+[[mismatch]]
+case = "he1-28/or_null"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 28 merged while the job failed, so it was never triaged; to be fixed in a Task 28 follow-up (R23.6)'
+task = "28"
+detail = 'baseline 1 rows, target error 1 (Code: 1. DB::Exception: Arrow error: Invalid argument error: column types must match schema types, expected List(non-nul…)'
+
+[[mismatch]]
+case = "he1-30/date_diff"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'row 1: [2,55,660,2839,-45660,477006,0,0,0] vs [2,55,660,2839,19876,477006,0,0,0]'
+
+[[mismatch]]
+case = "he1-30/date_diff_literals"
+target = "house-rust"
+kind = "names"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = "[\"dateDiff('day', toDate('2024-01-01'), toDate('2024-03-05'))\", \"dateDiff('hour', toDateTime('2024-01-01 10:59:59'), toDateTime('2024-01-01 11:00:00'))\", \"dateDiff('month', toDate('2024-01-31'), toDate('2024-02-01'))\", \"dateDiff('year', toDate('2023-12-31'), toDate('2024-01-01'))\", \"dateDiff('second', toDateTime64('2024-01-01 00:00:00.9', 3), toDateTime64('2024-01-01 00:00:01.1', 3))\", \"dateDiff('week', toDate('2024-03-02'), toDate('2024-03-04'))\", \"dateDiff('minute', toDateTime('2024-01-01 00:00:00'), toDate('2024-01-02'))\", \"dateDiff('quarter', toDate('2024-03-31'), toDate('2024-04-01'))\"] vs [\"dateDiff('day', toDate('2024-01-01'), toDate('2024-03-05'))\", \"dateDiff('hour', toDateTime('2024-01-01 10:59:59'), toDateTime('2024-01-01 11:00:00'))\", \"dateDiff('month', toDate('2024-01-31'), toDate('2024-02-01'))\", \"dateDiff('year', toDate('2023-12-31'), toDate('2024-01-01'))\", \"dateDiff('second', toDateTime64('2024-01-01 00:00:00.9', 3), toDateTime64('2024-01-01 00:00:01.1', 3))\", \"dateDiff('week', toDate('2024-03-02'), toDate('2024-03-04'))\", \"dateDiff('minute', toDateTime('2024-01-01 00:00:00'), toDate('2024-01-02'))\", \"DATE_DIFF('quarter', toDate('2024-03-31'), toDate('2024-04-01'))\"]"
+
+[[mismatch]]
+case = "he1-30/interval_arith"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'row 1: [2,"1970-01-02 00:00:00","1970-01-01","1969-12-25 00:00:00.000","1970-01-01 08:30:00","1970-01-01 19:00:00","1969-12-31 20:00:00","1970-01-03"] vs [2,"1970-01-02 00:00:00","2149-05-07","1969-12-25 00:00:00.000","1970-01-01 08:30:00","1970-01-01 19:00:00","1969-12-31 20:00:00","1970-01-03"]'
+
+[[mismatch]]
+case = "he1-30/intervals"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'baseline 1 rows, target error 62 (Code: 62. DB::Exception: sql parser error: INTERVAL requires a unit after the literal value at Line: 1, Column: 82. (SYN…)'
+
+[[mismatch]]
+case = "he1-30/mined_openpanel_window"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'baseline 5 rows, target error 43 (Code: 43. DB::Exception: Illegal type of toDecimal() scale UInt8. (ILLEGAL_TYPE_OF_ARGUMENT))'
+
+[[mismatch]]
+case = "he1-30/mined_umami_format"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'row 1: [2,"1970-01-02 00:00:00"] vs [2,"1970-01-01 05:30:00"]'
+
+[[mismatch]]
+case = "he1-30/null_literals"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'baseline 1 rows, target error 43 (Code: 43. DB::Exception: Illegal types Nothing and IntervalDay of arguments of function plus. (ILLEGAL_TYPE_OF_ARGUMENT))'
+
+[[mismatch]]
+case = "he1-30/start_of"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'row 1: [2,"1970-01-01 00:00:00","1970-01-01 05:30:00","1970-01-01 00:00:00","1970-01-01 00:00:00","1970-01-01 00:00:00","1970-01-01 00:00:00"] vs [2,"1970-01-01 00:00:00","1970-01-01 05:30:00","1969-12-31 19:00:00","1970-01-01 00:00:00","1970-01-01 00:00:00","1970-01-01 00:00:00"]'
+
+[[mismatch]]
+case = "he1-30/start_of_dates"
+target = "house-rust"
+kind = "types"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = '["UInt32", "Date", "Date", "Date", "Date", "Date", "Date", "Date", "Date"] vs ["UInt32", "Date", "Date", "Date", "Date", "Date", "Date", "Date", "Date32"]'
+
+[[mismatch]]
+case = "he1-30/start_of_dates"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'row 4: [5,"2149-06-01","2106-01-01","2106-01-01","2149-06-02","2149-06-01","2106-02-01","2149-06-06","2149-06-06"] vs [5,"2149-06-01","2106-01-01","2106-01-01","2149-06-02","2149-06-01","2106-02-01","2149-06-06","2299-12-01"]'
+
+[[mismatch]]
+case = "he1-30/start_of_interval"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'row 1: [2,"1970-01-01 00:00:00","1970-01-01 05:30:00","1970-01-01 00:00:00","1970-01-01 00:00:00","1970-01-01 00:00:00.000","1970-01-01 00:00:00.000000"] vs [2,"1970-01-01 00:00:00","1970-01-01 05:30:00","1969-12-31 19:00:00","1970-01-01 00:00:00","1970-01-01 00:00:00.000","1970-01-01 00:00:00.000000"]'
+
+[[mismatch]]
+case = "he1-30/to_datetime64_bound_uint"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'baseline 1 rows, target error 43 (Code: 43. DB::Exception: Illegal type of toDecimal() scale UInt8. (ILLEGAL_TYPE_OF_ARGUMENT))'
+
+[[mismatch]]
+case = "he1-30/to_datetime_columns"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'row 4: [5,"2013-04-29 17:31:44","2106-02-07 11:58:15","2027-10-18 11:03:27","1990-01-27 10:50:44","2027-10-17 11:03:28","2106-02-07 06:28:15"] vs [5,"2106-02-07 06:28:15","2106-02-07 11:58:15","2027-10-18 11:03:27","1990-01-27 10:50:44","2027-10-17 11:03:28","2106-02-07 06:28:15"]'
+
+[[mismatch]]
+case = "he1-30/to_datetime_zone"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'row 4: [5,"2106-02-07 11:58:15","2013-04-29 17:31:44","2106-02-07 11:58:15"] vs [5,"2106-02-07 11:58:15","2106-02-07 01:28:15","2106-02-07 11:58:15"]'
+
+[[mismatch]]
+case = "he1-30/to_timezone"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'row 4: [5,"2106-02-07 11:58:15","2262-04-11 19:47:16.854775","2106-02-07 06:28:15"] vs [5,"2106-02-07 11:58:15","2262-04-11 18:47:16.854775","2106-02-07 06:28:15"]'
+
+[[mismatch]]
+case = "he1-30/unix"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 30 merged while the job failed, so it was never triaged; to be fixed in a Task 30 follow-up (R23.6)'
+task = "30"
+detail = 'row 4: [5,4294967295,1367256704,4294967295,4294967295,4294967295] vs [5,4294967295,4294967295,4294967295,4294967295,4294967295]'
+
+[[mismatch]]
+case = "he1-31/city_hash_lengths"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 31 merged while the job failed, so it was never triaged; to be fixed in a Task 31 follow-up (R23.6)'
+task = "31"
+detail = "baseline 1 rows, target error 1 (Code: 1. DB::Exception: Error during planning: Invalid function 'repeat'.)"
+
+[[mismatch]]
+case = "he1-31/ilike_basic"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 31 merged while the job failed, so it was never triaged; to be fixed in a Task 31 follow-up (R23.6)'
+task = "31"
+detail = 'row 3: [4,0,0,1,0,0] vs [4,0,0,1,0,1]'
+
+[[mismatch]]
+case = "he1-31/multi_search_any"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 31 merged while the job failed, so it was never triaged; to be fixed in a Task 31 follow-up (R23.6)'
+task = "31"
+detail = 'baseline 5 rows, target error 1 (Code: 1. DB::Exception: Invalid argument error: column types must match schema types, expected UInt8 but found Dictionar…)'
+
+[[mismatch]]
+case = "he1-31/position_bytes"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 31 merged while the job failed, so it was never triaged; to be fixed in a Task 31 follow-up (R23.6)'
+task = "31"
+detail = 'baseline 5 rows, target error 43 (Code: 43. DB::Exception: Illegal type Int64 of argument 3 of function position. (ILLEGAL_TYPE_OF_ARGUMENT))'
+
+[[mismatch]]
+case = "he1-31/position_syntax"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 31 merged while the job failed, so it was never triaged; to be fixed in a Task 31 follow-up (R23.6)'
+task = "31"
+detail = 'baseline 1 rows, target error 43 (Code: 43. DB::Exception: Illegal type Int64 of argument 3 of function position. (ILLEGAL_TYPE_OF_ARGUMENT))'
+
+[[mismatch]]
+case = "he1-32/array_distinct"
+target = "house-rust"
+kind = "types"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 32 merged while the job failed, so it was never triaged; to be fixed in a Task 32 follow-up (R23.6)'
+task = "32"
+detail = '["UInt32", "Array(String)", "Array(UInt8)", "Array(String)"] vs ["UInt32", "Array(String)", "Array(Nullable(UInt8))", "Array(LowCardinality(String))"]'
+
+[[mismatch]]
+case = "he1-32/array_element"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 32 merged while the job failed, so it was never triaged; to be fixed in a Task 32 follow-up (R23.6)'
+task = "32"
+detail = 'baseline error 135 (Code: 135. DB::Exception: Array indices are 1-based: while executing function arrayElement on arguments __table1.nums Ar…), target 3 rows'
+
+[[mismatch]]
+case = "he1-32/array_literals"
+target = "house-rust"
+kind = "error"
+status = "incompatibility"
+reason = 'ClickHouse 26.9 answers a Variant where there is no common type; Variant has no Arrow layout, so the engine refuses with 48 (R24.5, R21.3)'
+detail = 'baseline 1 rows, target error 48 (Code: 48. DB::Exception: A common type of Float64, Int64 (ClickHouse 26.9 answers a Variant here) is not supported by th…)'
+
+[[mismatch]]
+case = "he1-32/lambda_sort"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 32 merged while the job failed, so it was never triaged; to be fixed in a Task 32 follow-up (R23.6)'
+task = "32"
+detail = "baseline 3 rows, target error 48 (Code: 48. DB::Exception: Unary operator '-' only supports signed numeric, interval and timestamp types (the Loams House …)"
+
+[[mismatch]]
+case = "he1-32/map_keys_values"
+target = "house-rust"
+kind = "types"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 32 merged while the job failed, so it was never triaged; to be fixed in a Task 32 follow-up (R23.6)'
+task = "32"
+detail = '["UInt32", "Array(String)", "Array(UInt64)", "Array(String)"] vs ["UInt32", "Array(LowCardinality(String))", "Array(UInt64)", "Array(String)"]'
+
+[[mismatch]]
+case = "he1-32/map_literal"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 32 merged while the job failed, so it was never triaged; to be fixed in a Task 32 follow-up (R23.6)'
+task = "32"
+detail = "baseline error 62 (Code: 62. DB::Exception: Syntax error: failed at position 37 ('x') (line 1, col 37): 'x': 1}['x'], map('a', 1)['zz']), target error 48 (Code: 48. DB::Exception: A Nullable map key (Map(Nothing, Nothing)) is not supported by the Loams House engine. (NOT_IMP…)"
+
+[[mismatch]]
+case = "he1-32/range"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 32 merged while the job failed, so it was never triaged; to be fixed in a Task 32 follow-up (R23.6)'
+task = "32"
+detail = 'baseline 3 rows, target error 43 (Code: 43. DB::Exception: Illegal type Decimal(20, 0) of argument 2 of function range. (ILLEGAL_TYPE_OF_ARGUMENT))'
+
+[[mismatch]]
+case = "he1-33/accurate_cast"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
 task = "33"
-detail = 'baseline 3 rows, target error 48 (Code: 48. DB::Exception: Invalid function ’if’.)'
+detail = 'as multisets: 1 rows only in the baseline, 1 only in the target; baseline has [Int("255"), Null, Null, Int("0")]; target has [Int("255"), Null, Null, Int("255")]'
 
 [[mismatch]]
-case = "he1-25/untuple"
+case = "he1-33/cast_as"
 target = "house-rust"
 kind = "error"
 status = "bug"
-reason = 'arrayMap and tupleElement come with the array and tuple functions (Task 32); the name resolution is in place'
-task = "32"
-detail = 'baseline 3 rows, target error 1 (Code: 1. DB::Exception: Error during planning: Invalid function ’tupleElement’.)'
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = "baseline 4 rows, target error 62 (Code: 62. DB::Exception: sql parser error: Expected: literal int, found: 'UTC' at Line: 1, Column: 84. (SYNTAX_ERROR))"
 
 [[mismatch]]
-case = "he1-25/untuple_alias"
+case = "he1-33/cast_datetime_to_date"
 target = "house-rust"
 kind = "error"
 status = "bug"
-reason = 'arrayMap and tupleElement come with the array and tuple functions (Task 32); the name resolution is in place'
-task = "32"
-detail = 'baseline 3 rows, target error 1 (Code: 1. DB::Exception: Error during planning: Invalid function ’tupleElement’.)'
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = "baseline 4 rows, target error 62 (Code: 62. DB::Exception: sql parser error: Expected: literal int, found: 'UTC' at Line: 1, Column: 72. (SYNTAX_ERROR))"
+
+[[mismatch]]
+case = "he1-33/cast_null_to_non_nullable"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = "baseline error 70 (Code: 70. DB::Exception: Cannot convert NULL to a non-nullable type: In scope SELECT CAST(NULL, 'UInt8'). (CANNOT_CONVER…), target error 349 (Code: 349. DB::Exception: Cannot convert NULL value to non-Nullable type UInt8. (CANNOT_INSERT_NULL_IN_ORDINARY_COLUMN))"
+
+[[mismatch]]
+case = "he1-33/cast_to_date_bad"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = "baseline 1 rows, target error 38 (Code: 38. DB::Exception: Cannot parse date: value is not a date '2026-13-45'. (CANNOT_PARSE_DATE))"
+
+[[mismatch]]
+case = "he1-33/cast_to_datetime"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = "baseline 1 rows, target error 62 (Code: 62. DB::Exception: sql parser error: Expected: literal int, found: 'UTC' at Line: 1, Column: 47. (SYNTAX_ERROR))"
+
+[[mismatch]]
+case = "he1-33/cast_to_datetime_zone"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = "baseline 1 rows, target error 62 (Code: 62. DB::Exception: sql parser error: Expected: literal int, found: 'Europe/Berlin' at Line: 1, Column: 47. (SYNTAX…)"
+
+[[mismatch]]
+case = "he1-33/exists_subquery"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = 'baseline 4 rows, target error 48 (Code: 48. DB::Exception: Physical plan does not support logical expression Exists(Exists { subquery: <subquery>, negated…)'
+
+[[mismatch]]
+case = "he1-33/float_nan_to_int"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = "baseline error 70 (Code: 70. DB::Exception: Unexpected inf or nan to integer conversion: while executing 'FUNCTION toInt64(__table1.f :: 1)…), target 1 rows"
+
+[[mismatch]]
+case = "he1-33/if_int64_float64"
+target = "house-rust"
+kind = "error"
+status = "incompatibility"
+reason = 'ClickHouse 26.9 answers a Variant where there is no common type; Variant has no Arrow layout, so the engine refuses with 48 (R24.5, R21.3)'
+detail = 'baseline 4 rows, target error 48 (Code: 48. DB::Exception: A common type of Int64, Float64 (ClickHouse 26.9 answers a Variant here) is not supported by th…)'
+
+[[mismatch]]
+case = "he1-33/if_no_supertype"
+target = "house-rust"
+kind = "error"
+status = "incompatibility"
+reason = 'ClickHouse 26.9 answers a Variant where there is no common type; Variant has no Arrow layout, so the engine refuses with 48 (R24.5, R21.3)'
+detail = 'baseline 4 rows, target error 48 (Code: 48. DB::Exception: A common type of String, UInt8 (ClickHouse 26.9 answers a Variant here) is not supported by the…)'
+
+[[mismatch]]
+case = "he1-33/if_not_finite"
+target = "house-rust"
+kind = "error"
+status = "incompatibility"
+reason = 'ClickHouse 26.9 answers a Variant where there is no common type; Variant has no Arrow layout, so the engine refuses with 48 (R24.5, R21.3)'
+detail = 'baseline 4 rows, target error 48 (Code: 48. DB::Exception: A common type of Float64, Int64 (ClickHouse 26.9 answers a Variant here) is not supported by th…)'
+
+[[mismatch]]
+case = "he1-33/if_nullable_condition"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = 'baseline error 43 (Code: 43. DB::Exception: Illegal type Int32 of first argument (condition) of function if. Must be UInt8: In scope SELECT…), target 4 rows'
+
+[[mismatch]]
+case = "he1-33/json_extract_raw"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = 'row 1: [2,"{\"k\":18446744073709551615}","[]","\"yé\""] vs [2,"{\"k\":18446744073709551615}","[]","\"y\\u00e9\""]'
+
+[[mismatch]]
+case = "he1-33/json_extract_string"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = 'row 0: [1,"x","{\"k\":-3,\"f\":1.5}",""] vs [1,"x","",""]'
+
+[[mismatch]]
+case = "he1-33/json_extract_typed"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = 'row 2: [3,[],null,0] vs [3,[],"",0]'
+
+[[mismatch]]
+case = "he1-33/json_has_length_type"
+target = "house-rust"
+kind = "types"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = "[\"UInt32\", \"UInt8\", \"UInt64\", \"Enum8('Null' = 0, 'String' = 34, 'Array' = 91, 'Bool' = 98, 'Double' = 100, 'Int64' = 105, 'UInt64' = 117, 'Object' = 123)\", \"Enum8('Null' = 0, 'String' = 34, 'Array' = 91, 'Bool' = 98, 'Double' = 100, 'Int64' = 105, 'UInt64' = 117, 'Object' = 123)\", \"Enum8('Null' = 0, 'String' = 34, 'Array' = 91, 'Bool' = 98, 'Double' = 100, 'Int64' = 105, 'UInt64' = 117, 'Object' = 123)\"] vs [\"UInt32\", \"UInt8\", \"UInt64\", \"Enum8('Null' = 0, 'String' = 34, 'Array' = 91, 'Object' = 123, 'Int64' = 105, 'UInt64' = 117, 'Double' = 100, 'Bool' = 98)\", \"Enum8('Null' = 0, 'String' = 34, 'Array' = 91, 'Object' = 123, 'Int64' = 105, 'UInt64' = 117, 'Double' = 100, 'Bool' = 98)\", \"Enum8('Null' = 0, 'String' = 34, 'Array' = 91, 'Object' = 123, 'Int64' = 105, 'UInt64' = 117, 'Double' = 100, 'Bool' = 98)\"]"
+
+[[mismatch]]
+case = "he1-33/round"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = 'row 3: [4,1e+300,1e+300,3.4e+38,100000000000000,-9223372036854775800,0] vs [4,1e+300,1e+300,3.4e+38,100000000000000,-9223372036854775806,0]'
+
+[[mismatch]]
+case = "he1-33/simple_json"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = 'row 1: [2,"yé",0,0,18446744073709551615,0,0,"[]"] vs [2,"yé",0,-1,18446744073709551615,0,0,"[]"]'
+
+[[mismatch]]
+case = "he1-33/to_int_from_empty_string"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = "baseline error 32 (Code: 32. DB::Exception: Attempt to read after eof: Cannot parse Int32 from String, because value is too short: while ex…), target error 6 (Code: 6. DB::Exception: Cannot parse string '' as Int32: syntax error. (CANNOT_PARSE_TEXT))"
+
+[[mismatch]]
+case = "he1-33/to_numbers_from_columns"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = "baseline error 70 (Code: 70. DB::Exception: Unexpected inf or nan to integer conversion: while executing 'FUNCTION toInt32(__table1.f :: 1)…), target 4 rows"
+
+[[mismatch]]
+case = "he1-33/to_x_or_null"
+target = "house-rust"
+kind = "values"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 33 merged while the job failed, so it was never triaged; to be fixed in a Task 33 follow-up (R23.6)'
+task = "33"
+detail = 'row 0: [1,42,42,42,null,null] vs [1,42,42,42,null,"1970-01-01 00:00:42"]'
+
+[[mismatch]]
+case = "he1-36/all_csv_with_names"
+target = "house-rust"
+kind = "bytes"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 36 merged while the job failed, so it was never triaged; to be fixed in a Task 36 follow-up (R23.6)'
+task = "36"
+detail = '884 bytes vs 863 bytes, first difference at byte 185: "n\",\"arr\",\"arrn\",\"m\",\"tup.1\",\"tup.2\",\"ntup.a\",\"ntup.b\"\n1,0,0,0,0," vs "n\",\"arr\",\"arrn\",\"m\",\"tup\",\"ntup\"\n1,0,0,0,0,-128,-32768,-21474836"'
+
+[[mismatch]]
+case = "he1-36/all_csv_with_names_and_types"
+target = "house-rust"
+kind = "bytes"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 36 merged while the job failed, so it was never triaged; to be fixed in a Task 36 follow-up (R23.6)'
+task = "36"
+detail = '1367 bytes vs 1362 bytes, first difference at byte 185: "n\",\"arr\",\"arrn\",\"m\",\"tup.1\",\"tup.2\",\"ntup.a\",\"ntup.b\"\n\"UInt32\",\"" vs "n\",\"arr\",\"arrn\",\"m\",\"tup\",\"ntup\"\n\"UInt32\",\"UInt8\",\"UInt16\",\"UInt"'
+
+[[mismatch]]
+case = "he1-36/all_json"
+target = "house-rust"
+kind = "bytes"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 36 merged while the job failed, so it was never triaged; to be fixed in a Task 36 follow-up (R23.6)'
+task = "36"
+detail = '3335 bytes vs 3265 bytes, first difference at byte 2463: "rn\": [null,1],\n\t\t\t\"m\": {\n\t\t\t\t\"k\": 1\n\t\t\t},\n\t\t\t\"tup\": [\n\t\t\t\t1,\n\t\t\t" vs "rn\": [null,1],\n\t\t\t\"m\": {\"k\":1},\n\t\t\t\"tup\": [1,\"x\"],\n\t\t\t\"ntup\": {\""'
+
+[[mismatch]]
+case = "he1-36/all_native"
+target = "house-rust"
+kind = "bytes"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 36 merged while the job failed, so it was never triaged; to be fixed in a Task 36 follow-up (R23.6)'
+task = "36"
+detail = "986 bytes vs 993 bytes, first difference at byte 368: \"\\0\\0\\u{3}d32\\u{6}Date32!�����\\0\\0\\u{2}dt\\u{8}DateTime\\u{b}��j\\0\\0\\0\\0\\u{4}dt64\\u{14}DateTime64(3, 'UT\" vs \"\\0\\0\\u{3}d32\\u{6}Date32!�����\\0\\0\\u{2}dt\\u{f}DateTime('UTC')\\u{b}��j\\0\\0\\0\\0\\u{4}dt64\\u{14}DateTime64\""
+
+[[mismatch]]
+case = "he1-36/all_pretty"
+target = "house-rust"
+kind = "bytes"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 36 merged while the job failed, so it was never triaged; to be fixed in a Task 36 follow-up (R23.6)'
+task = "36"
+detail = '1272 bytes vs 6632 bytes, first difference at byte 0: "Row 1:\n──────\nid:    1\nu8:  " vs "   ┏━━━━┳━━━━━┳�"'
+
+[[mismatch]]
+case = "he1-36/all_pretty_compact"
+target = "house-rust"
+kind = "bytes"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 36 merged while the job failed, so it was never triaged; to be fixed in a Task 36 follow-up (R23.6)'
+task = "36"
+detail = '1272 bytes vs 3391 bytes, first difference at byte 0: "Row 1:\n──────\nid:    1\nu8:  " vs "   ┌─id─┬──u8─┬───"'
+
+[[mismatch]]
+case = "he1-36/empty_native"
+target = "house-rust"
+kind = "bytes"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 36 merged while the job failed, so it was never triaged; to be fixed in a Task 36 follow-up (R23.6)'
+task = "36"
+detail = '0 bytes vs 21 bytes, first difference at byte 0: "" vs "\u{2}\0\u{2}id\u{6}UInt32\u{1}s\u{6}String"'
+
+[[mismatch]]
+case = "he1-37/bare_union"
+target = "house-rust"
+kind = "error"
+status = "bug"
+reason = 'a dev gap found when the oracle job first ran past the lake fixtures (2026-12-04): the corpus of Task 37 merged while the job failed, so it was never triaged; to be fixed in a Task 37 follow-up (R23.6)'
+task = "37"
+detail = 'baseline error 558 (Code: 558. DB::Exception: Expected ALL or DISTINCT after UNION. Write `UNION ALL` to keep duplicate rows or `UNION DISTI…), target error 559 (Code: 559. DB::Exception: Expected ALL or DISTINCT in SelectWithUnion query, because setting (union_default_mode) is emp…)'

@@ -2,28 +2,67 @@
 //! 38): constants of the statement, registered for each statement with its
 //! current database and its session's zone ([`for_statement`]).
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
-use datafusion::arrow::datatypes::DataType;
-use datafusion::common::ScalarValue;
-use datafusion::logical_expr::{ColumnarValue, Volatility, create_udf};
+use datafusion::arrow::datatypes::{DataType, Field, FieldRef};
+use datafusion::common::{Result, ScalarValue, plan_err};
+use datafusion::logical_expr::{
+    ColumnarValue, ReturnFieldArgs, ScalarFunctionArgs, ScalarUDF, ScalarUDFImpl, Signature,
+    Volatility,
+};
 use loams_house_sql::Registry;
+use loams_house_types::arrow::CH_TYPE;
 
 use crate::settings::SERVER_TIMEZONE;
 
-fn constant(name: &str, value: &str) -> datafusion::logical_expr::ScalarUDF {
-    let value = value.to_string();
-    create_udf(
-        name,
-        vec![],
-        DataType::Utf8,
-        Volatility::Immutable,
-        Arc::new(move |_args: &[ColumnarValue]| {
-            Ok(ColumnarValue::Scalar(ScalarValue::Utf8(Some(
-                value.clone(),
-            ))))
-        }),
-    )
+/// A function answering one `String` for the statement. Its field is not
+/// nullable and carries the ClickHouse type, so `timezone()` is `String`, as
+/// on the oracle, not the `Nullable(String)` a plain UDF's field would read
+/// as.
+#[derive(Debug, PartialEq, Eq, Hash)]
+struct Constant {
+    name: String,
+    value: String,
+    signature: Signature,
+}
+
+impl ScalarUDFImpl for Constant {
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    fn signature(&self) -> &Signature {
+        &self.signature
+    }
+
+    fn return_type(&self, _arg_types: &[DataType]) -> Result<DataType> {
+        Ok(DataType::Utf8)
+    }
+
+    fn return_field_from_args(&self, args: ReturnFieldArgs) -> Result<FieldRef> {
+        if !args.arg_fields.is_empty() {
+            return plan_err!("{} takes no arguments", self.name);
+        }
+        let metadata = HashMap::from([(CH_TYPE.to_string(), "String".to_string())]);
+        Ok(Arc::new(
+            Field::new(&self.name, DataType::Utf8, false).with_metadata(metadata),
+        ))
+    }
+
+    fn invoke_with_args(&self, _args: ScalarFunctionArgs) -> Result<ColumnarValue> {
+        Ok(ColumnarValue::Scalar(ScalarValue::Utf8(Some(
+            self.value.clone(),
+        ))))
+    }
+}
+
+fn constant(name: &str, value: &str) -> ScalarUDF {
+    ScalarUDF::new_from_impl(Constant {
+        name: name.to_string(),
+        value: value.to_string(),
+        signature: Signature::nullary(Volatility::Stable),
+    })
 }
 
 fn set(r: &mut Registry, database: &str, timezone: &str) {

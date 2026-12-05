@@ -100,9 +100,9 @@ async fn system_tables_list_the_catalog() {
     .unwrap();
     assert_eq!(
         out,
-        "[\"name\",\"engine\",\"sorting_key\",\"primary_key\",\"total_rows\"]\n\
-         [\"String\",\"String\",\"String\",\"String\",\"Nullable(UInt64)\"]\n\
-         [\"t\",\"MergeTree\",\"a\",\"a\",3]\n"
+        "[\"name\", \"engine\", \"sorting_key\", \"primary_key\", \"total_rows\"]\n\
+         [\"String\", \"String\", \"String\", \"String\", \"Nullable(UInt64)\"]\n\
+         [\"t\", \"MergeTree\", \"a\", \"a\", 3]\n"
     );
     let out = run(
         &e,
@@ -112,7 +112,7 @@ async fn system_tables_list_the_catalog() {
     .await
     .unwrap();
     assert!(
-        out.ends_with("[\"a\",\"Int64\",1,1]\n[\"s\",\"String\",2,0]\n"),
+        out.ends_with("[\"a\", \"Int64\", 1, 1]\n[\"s\", \"String\", 2, 0]\n"),
         "{out}"
     );
     let out = run(&e, "SELECT name FROM system.databases ORDER BY name")
@@ -127,7 +127,7 @@ async fn system_tables_list_the_catalog() {
     )
     .await
     .unwrap();
-    assert!(out.ends_with("[\"tuple()\",3]\n"), "{out}");
+    assert!(out.ends_with("[\"tuple()\", 3]\n"), "{out}");
     // SigNoz's existence check and Langfuse's listing.
     let out = run(
         &e,
@@ -167,19 +167,19 @@ async fn describe_matches_the_oracle() {
     let out = run(&e, "DESCRIBE TABLE t").await.unwrap();
     assert_eq!(
         out,
-        "[\"name\",\"type\",\"default_type\",\"default_expression\",\"comment\",\"codec_expression\",\"ttl_expression\"]\n\
-         [\"String\",\"String\",\"String\",\"String\",\"String\",\"String\",\"String\"]\n\
-         [\"a\",\"Int64\",\"\",\"\",\"\",\"\",\"\"]\n\
-         [\"s\",\"String\",\"\",\"\",\"text\",\"ZSTD(1)\",\"\"]\n"
+        "[\"name\", \"type\", \"default_type\", \"default_expression\", \"comment\", \"codec_expression\", \"ttl_expression\"]\n\
+         [\"String\", \"String\", \"String\", \"String\", \"String\", \"String\", \"String\"]\n\
+         [\"a\", \"Int64\", \"\", \"\", \"\", \"\", \"\"]\n\
+         [\"s\", \"String\", \"\", \"\", \"text\", \"ZSTD(1)\", \"\"]\n"
     );
     let out = run(&e, "DESC system.one").await.unwrap();
     assert!(
-        out.ends_with("[\"dummy\",\"UInt8\",\"\",\"\",\"\",\"\",\"\"]\n"),
+        out.ends_with("[\"dummy\", \"UInt8\", \"\", \"\", \"\", \"\", \"\"]\n"),
         "{out}"
     );
     let out = run(&e, "DESCRIBE system.tables").await.unwrap();
     assert!(
-        out.contains("[\"table\",\"String\",\"ALIAS\",\"name\",\"\",\"\",\"\"]"),
+        out.contains("[\"table\", \"String\", \"ALIAS\", \"name\", \"\", \"\", \"\"]"),
         "{out}"
     );
     assert_eq!(run(&e, "DESCRIBE nope").await.unwrap_err().code, 60);
@@ -237,7 +237,7 @@ async fn safe_table_functions_run() {
     let out = run(&e, "SELECT currentDatabase(), timezone()")
         .await
         .unwrap();
-    assert!(out.ends_with("[\"d38\",\"UTC\"]\n"), "{out}");
+    assert!(out.ends_with("[\"d38\", \"UTC\"]\n"), "{out}");
 }
 
 #[tokio::test]
@@ -311,9 +311,9 @@ async fn system_functions_list_the_engine_registry() {
     .await
     .unwrap();
     // `toStartOfDay` is registered since Task 30, so it is listed.
-    assert!(out.contains("[\"DATABASE\",\"currentDatabase\"]"), "{out}");
-    assert!(out.contains("[\"version\",\"\"]"), "{out}");
-    assert!(out.contains("[\"toStartOfDay\",\"\"]"), "{out}");
+    assert!(out.contains("[\"DATABASE\", \"currentDatabase\"]"), "{out}");
+    assert!(out.contains("[\"version\", \"\"]"), "{out}");
+    assert!(out.contains("[\"toStartOfDay\", \"\"]"), "{out}");
 }
 
 /// The cluster tables' shapes are the front's (`loams-house/src/system.rs`):

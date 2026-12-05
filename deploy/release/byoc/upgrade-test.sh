@@ -13,7 +13,7 @@ grep -qx 'ssh -p 2222 -i /k ubuntu@203.0.113.10 <remote script>' <<<"$out" || fa
 grep -qx 'remote: dir=loams version=0.1.0 mode=upgrade yes=1' <<<"$out" || fail "args: $out"
 "$here/upgrade.sh" --dry-run h --to latest >/dev/null 2>&1 && fail "a non-version --to was accepted"
 "$here/upgrade.sh" --dry-run h >/dev/null 2>&1 && fail "a missing --to was accepted"
-"$here/upgrade.sh" --dry-run h --to 0.1.0 | grep -q -- ' -t ' || fail "no TTY without --yes"
+grep -q -- ' -t ' <<<"$("$here/upgrade.sh" --dry-run h --to 0.1.0)" || fail "no TTY without --yes"
 
 # The remote script, with the target's CLI already fetched.
 script="$(sed -n '/^remote script:$/,$p' <<<"$out" | tail -n +2)"
