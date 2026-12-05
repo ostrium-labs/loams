@@ -277,7 +277,10 @@ async fn sighup_reloads_at_once() {
 }
 
 /// The compose stack's engine-gateway files (deploy/release/engines) parse
-/// as the gateway reads them.
+/// as the gateway reads them. gateway.toml has a `[spark]` section (SP-a),
+/// which only a build with the image's `spark` feature accepts
+/// (Containerfile.loams-gateway's GATEWAY_FEATURES).
+#[cfg(feature = "spark")]
 #[test]
 fn compose_engine_gateway_files_parse() {
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../deploy/release/engines");
@@ -286,6 +289,7 @@ fn compose_engine_gateway_files_parse() {
     )
     .unwrap();
     assert_eq!(config.risingwave.self_signed_names.len(), 2);
+    assert_eq!(config.spark.as_ref().unwrap().routes.len(), 1);
     let routes = std::fs::read_to_string(format!("{root}/routes.toml")).unwrap();
     let t = RouteTable::parse(&routes, &config.pg.dedicated_ports.0, false).unwrap();
     assert!(t.risingwave.by_port(4566).is_some());

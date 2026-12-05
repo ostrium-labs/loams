@@ -99,6 +99,25 @@ ignore = [
     { id = "RUSTSEC-2026-0398", reason = "zstd-safe Seekable::decompress length past capacity, via zstd 0.13/0.14 (iceberg, apache-avro, datafusion 55); no Fabric code uses the seekable format; the fixed zstd-safe 8.2.0 is under the 14-day rule; revisit 2026-11-10" },
     { id = "RUSTSEC-2026-0403", reason = "zstd-safe uninitialized memory when a legacy (v0.4-v0.7) frame fails to stream-decompress, via zstd 0.13/0.14 (iceberg, apache-avro, datafusion 55): the fixed zstd-safe 8.2.0 is under the 14-day rule; revisit 2026-11-10" },
     { id = "RUSTSEC-2026-0410", reason = "zstd-sys wasm32 allocator shim, via zstd 0.13/0.14 (iceberg, apache-avro, datafusion 55): reachable only on wasm32, and Fabric builds zstd for native targets only; the fixed zstd-sys 2.1.2 is under the 14-day rule; revisit 2026-11-10" },
+    # chrono and chrono-tz are soft-deprecated upstream (chronotope/chrono#1768,
+    # which recommends jiff); no release is fixed. arrow 58/59, datafusion 55,
+    # parquet, iceberg, deltalake and object_store depend on chrono, and
+    # loams-house-types and loams-house-exec use both directly (as the root
+    # deny.toml). Revisit 2027-03-01 or when arrow drops chrono.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained (soft-deprecated, chronotope/chrono#1768): no fixed release; arrow, datafusion 55, iceberg, deltalake and object_store depend on it; moving to jiff is its own change; revisit 2027-03-01" },
+    { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained (soft-deprecated with chrono, chronotope/chrono#1768): no fixed release; arrow-array 59 and datafusion-functions 55 depend on it, as do loams-house-types and loams-house-exec; revisit 2027-03-01" },
+    # curve25519-dalek 4.1.3 (async-nats > nkeys > ed25519-dalek 2, the NATS
+    # connector) and 5.0.0 (russh 0.65 > ed25519-dalek 3, the SFTP connector).
+    # The bug is in the AVX-512 backend only: 4.x selects it only on a nightly
+    # rustc, and 5.0.0 only with `--cfg curve25519_dalek_backend="avx512"` or a
+    # build with target_feature avx512ifma/avx512vl (e.g. target-cpu=native).
+    # Fabric builds with stable rustc for generic targets
+    # and sets none of these. The fix, 5.1.0, was published 2026-11-29, under
+    # the 14-day rule, and 4.x has none. Revisit on or after 2026-12-13.
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek AVX-512 backend, via nkeys (async-nats) and russh: not reachable; 4.1.3 selects it only on nightly and 5.0.0 only with the avx512 cfg or target features, none of which Fabric's stable, generic-target builds set; the fixed 5.1.0 is from 2026-11-29, under the 14-day rule; revisit 2026-12-13" },
+    # As the root deny.toml: every pin-project-lite release before 0.2.19 is
+    # yanked, and 0.2.19 was published 2026-12-02, under the 14-day rule.
+    { crate = "pin-project-lite@0.2.17", reason = "yanked with every release before 0.2.19 (compile-time checks of the macro's input tightened); the replacement 0.2.19 is from 2026-12-02, under the 14-day rule (revisit 2026-12-16)" },
 ]
 
 [sources]

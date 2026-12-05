@@ -113,7 +113,7 @@ async fn array_functions_match_the_oracle() {
             "SELECT nums[1], nums[-1], nums[10], arrayElement(nums, 0) FROM t32 ORDER BY id"
         )
         .await,
-        vec!["[10,30,0,0]", "[0,0,0,0]"]
+        vec!["[10, 30, 0, 0]", "[0, 0, 0, 0]"]
     );
     assert_eq!(
         rows(
@@ -121,7 +121,7 @@ async fn array_functions_match_the_oracle() {
             "SELECT has(arr, 'b'), indexOf(arr, 'b'), length(arr), empty(arr), notEmpty(arr) FROM t32 ORDER BY id"
         )
         .await,
-        vec!["[1,2,2,0,1]", "[0,0,0,1,0]"]
+        vec!["[1, 2, 2, 0, 1]", "[0, 0, 0, 1, 0]"]
     );
     assert_eq!(
         rows(
@@ -129,7 +129,7 @@ async fn array_functions_match_the_oracle() {
             "SELECT arraySlice(nums, 2), arraySlice(nums, -2, 1), arrayReverse(nums), arrayEnumerate(arr) FROM t32 WHERE id = 1"
         )
         .await,
-        vec!["[[20,30],[20],[30,20,10],[1,2]]"]
+        vec!["[[20,30], [20], [30,20,10], [1,2]]"]
     );
     assert_eq!(
         rows(
@@ -137,15 +137,15 @@ async fn array_functions_match_the_oracle() {
             "SELECT arrayConcat(arr, ['c']), arrayStringConcat(arr, '-'), arrayDistinct(arrayConcat(arr, arr)), arrayEnumerateUniq(arrayConcat(arr, arr)) FROM t32 WHERE id = 1"
         )
         .await,
-        vec![r#"[["a","b","c"],"a-b",["a","b"],[1,1,2,2]]"#]
+        vec![r#"[["a","b","c"], "a-b", ["a","b"], [1,1,2,2]]"#]
     );
     assert_eq!(
         rows(&e, "SELECT arrayZip(arr, ['x', 'y']), hasAll(arr, ['a']), hasAny(arr, ['z']) FROM t32 WHERE id = 1").await,
-        vec![r#"[[["a","x"],["b","y"]],1,0]"#]
+        vec![r#"[[["a","x"],["b","y"]], 1, 0]"#]
     );
     assert_eq!(
         rows(&e, "SELECT m['k'], m['zz'], mapKeys(m), mapValues(m), mapContains(m, 'k') FROM t32 ORDER BY id").await,
-        vec![r#"[1,0,["k"],[1],1]"#, "[0,0,[],[],0]"]
+        vec![r#"[1, 0, ["k"], [1], 1]"#, "[0, 0, [], [], 0]"]
     );
     assert_eq!(
         rows(
@@ -153,7 +153,7 @@ async fn array_functions_match_the_oracle() {
             "SELECT tupleElement(tup, 2), tup.1, tuple(id, 'z') FROM t32 WHERE id = 1"
         )
         .await,
-        vec![r#"["x",7,[1,"z"]]"#]
+        vec![r#"["x", 7, [1,"z"]]"#]
     );
     assert_eq!(
         rows(
@@ -161,7 +161,7 @@ async fn array_functions_match_the_oracle() {
             "SELECT mapFromArrays(arr, arr)['b'], {'a': 1}['a'] FROM t32 WHERE id = 1"
         )
         .await,
-        vec![r#"["b",1]"#]
+        vec![r#"["b", 1]"#]
     );
     // Arrays of different lengths are 190, as ClickHouse.
     let err = e
@@ -191,7 +191,7 @@ async fn lambdas_over_several_arrays() {
             "SELECT arrayMap((x, i) -> i, arr, arrayEnumerate(arr)), arrayFilter((x, n) -> n > 15, nums, nums), arrayExists(x -> x = 'b', arr), arrayFirstIndex(x -> x = 'b', arr), arrayCount(x -> x > 10, nums) FROM t32 WHERE id = 1"
         )
         .await,
-        vec!["[[1,2],[20,30],1,2,2]"]
+        vec!["[[1,2], [20,30], 1, 2, 2]"]
     );
     assert_eq!(
         rows(
@@ -199,7 +199,7 @@ async fn lambdas_over_several_arrays() {
             "SELECT arraySort((x, k) -> k, arr, [2, 1]), arrayFirst(x -> x > 10, nums), arrayAll(x -> x > 5, nums), arraySum(nums) FROM t32 WHERE id = 1"
         )
         .await,
-        vec![r#"[["b","a"],20,1,60]"#]
+        vec![r#"[["b","a"], 20, 1, 60]"#]
     );
     assert_eq!(
         rows(
@@ -207,7 +207,7 @@ async fn lambdas_over_several_arrays() {
             "SELECT mapFilter((k, v) -> v > 0, m), mapFilter(kv -> kv.1 = 'zz', m) FROM t32 WHERE id = 1"
         )
         .await,
-        vec![r#"[{"k":1},{}]"#]
+        vec![r#"[{"k":1}, {}]"#]
     );
     // A lambda reads the row's other columns too.
     assert_eq!(
@@ -226,15 +226,36 @@ async fn lambdas_over_several_arrays() {
     assert_eq!(err.code, 190, "{err}");
 }
 
+/// A lambda inside another lambda's body reads the outer lambda's
+/// parameters (corpus he1-32 `lambda_several_arrays`, Langfuse), and an inner
+/// parameter shadows an outer one of the same name. The answers are the
+/// oracle's (clickhouse-server 26.9).
+#[tokio::test]
+async fn nested_lambdas_read_the_outer_parameters() {
+    let e = engine();
+    assert_eq!(
+        answer(
+            &e,
+            "SELECT arrayExists((v, i) -> arrayFirstIndex(n -> n = arr[i], arr) = i, arr, arrayEnumerate(arr)) AS a, arrayMap(x -> arrayMap(y -> y + x, nums), nums) AS b, arrayMap(x -> arrayMap(y -> y + x, [1, 2]), nums) AS c, arrayMap(x -> arrayFilter(x -> x > 15, nums), [1]) AS d FROM t32 WHERE id = 1"
+        )
+        .await,
+        vec![
+            r#"["a", "b", "c", "d"]"#,
+            r#"["UInt8", "Array(Array(UInt16))", "Array(Array(UInt16))", "Array(Array(UInt8))"]"#,
+            "[1, [[20,30,40],[30,40,50],[40,50,60]], [[11,12],[21,22],[31,32]], [[20,30]]]",
+        ]
+    );
+}
+
 #[tokio::test]
 async fn untuple_expands_into_columns() {
     let e = engine();
     let lines = answer(&e, "SELECT untuple(tup) FROM t32 WHERE id = 1").await;
     assert_eq!(
         lines[0],
-        r#"["tupleElement(tup, '1')","tupleElement(tup, '2')"]"#
+        r#"["tupleElement(tup, '1')", "tupleElement(tup, '2')"]"#
     );
-    assert_eq!(lines[2], r#"[7,"x"]"#);
+    assert_eq!(lines[2], r#"[7, "x"]"#);
 }
 
 /// Every Tier 0 function of this family in `profile.toml` is registered,
@@ -273,6 +294,13 @@ fn every_tier0_array_function_is_registered() {
     assert!(tier0.len() >= 30, "{tier0:?}");
     let registry = loams_house_engine::registry::registry();
     for f in &tier0 {
+        // `untuple` is not a function in ClickHouse either: it is not in the
+        // oracle's `system.functions` (`functions.tsv`), its analyzer expands
+        // it, and so does the House's scope (R32.6), which
+        // `untuple_expands_into_columns` checks.
+        if f == "untuple" {
+            continue;
+        }
         let known = loams_house_sql::functions::resolve(f).unwrap_or_else(|| panic!("{f}"));
         let internal = loams_house_sql::functions::internal_name(&known.canonical);
         assert!(

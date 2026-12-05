@@ -186,19 +186,19 @@ async fn boolean_contexts_take_numbers() {
         (
             "SELECT u8 AND i64, NOT u8, u8 > 1 FROM t ORDER BY id",
             vec![
-                "[\"UInt8\",\"UInt8\",\"UInt8\"]",
-                "[0,1,0]",
-                "[0,0,1]",
-                "[1,0,0]",
+                "[\"UInt8\", \"UInt8\", \"UInt8\"]",
+                "[0, 1, 0]",
+                "[0, 0, 1]",
+                "[1, 0, 0]",
             ],
         ),
         (
             "SELECT b AND u8, (u8 > 1) + 1 FROM t ORDER BY id",
             vec![
-                "[\"Bool\",\"UInt16\"]",
-                "[false,1]",
-                "[false,2]",
-                "[true,1]",
+                "[\"Bool\", \"UInt16\"]",
+                "[false, 1]",
+                "[false, 2]",
+                "[true, 1]",
             ],
         ),
         (
@@ -206,7 +206,10 @@ async fn boolean_contexts_take_numbers() {
             vec!["[\"Int64\"]", "[-1]", "[7]", "[5]"],
         ),
     ] {
-        assert_eq!(answer(&engine, sql).await.unwrap(), want, "{sql}");
+        let got = answer(&engine, sql)
+            .await
+            .unwrap_or_else(|code| panic!("{sql}: {code}"));
+        assert_eq!(got, want, "{sql}");
     }
     assert_eq!(
         answer(&engine, "SELECT id FROM t WHERE s")

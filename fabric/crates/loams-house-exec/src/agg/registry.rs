@@ -39,16 +39,10 @@ pub fn no_params(function: &str) -> ChError {
 /// ClickHouse's error for arguments or parameters the function refuses, and
 /// `48` for a function or combinator the engine does not have.
 pub fn build(name: &AggregateName, args: &[ChType]) -> Result<AggRef, ChError> {
-    // `LowCardinality` arguments are read as their values
-    // (`convertLowCardinalityTypesToNested`); the `Decode` accumulator and the
+    // `LowCardinality` arguments are read as their values, nested ones too
+    // (`recursiveRemoveLowCardinality`); the `Decode` accumulator and the
     // combinators' own decoding read them so.
-    let args: Vec<ChType> = args
-        .iter()
-        .map(|t| match t {
-            ChType::LowCardinality(inner) => (**inner).clone(),
-            other => other.clone(),
-        })
-        .collect();
+    let args: Vec<ChType> = args.iter().map(super::without_low_cardinality).collect();
     if args.iter().any(ChType::is_nullable) {
         return combinators::null(name, &args);
     }

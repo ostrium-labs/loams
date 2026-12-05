@@ -109,9 +109,14 @@ impl SumKind {
             ChType::UInt8 | ChType::UInt16 | ChType::UInt32 | ChType::UInt64 | ChType::Bool => {
                 (Self::U64, ChType::UInt64)
             }
-            ChType::Int8 | ChType::Int16 | ChType::Int32 | ChType::Int64 => {
-                (Self::I64, ChType::Int64)
-            }
+            // An `Enum` sums as its numbers (`sum(Enum8(…))` is `Int64` on
+            // the oracle; `avg` of one is `43`).
+            ChType::Int8
+            | ChType::Int16
+            | ChType::Int32
+            | ChType::Int64
+            | ChType::Enum8(_)
+            | ChType::Enum16(_) => (Self::I64, ChType::Int64),
             ChType::Float32 | ChType::Float64 => (Self::F64, ChType::Float64),
             ChType::Decimal { precision, scale } if *precision <= 38 => (
                 Self::Dec128(*scale),
