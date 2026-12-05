@@ -1,6 +1,6 @@
 export { lint, hasErrors, formatIssue, RULES, FIRST_PARTY_NAMESPACES, type LintIssue, type LintOptions } from './lint.js';
 export { fromPackageDir, fromPackageJson, toPackageJson, integrityOf, normaliseRepository, PackageError } from './from-package.js';
-export { buildIndex, writeIndex, canonical, IndexError, type Index, type IndexEntry, type BuildResult } from './index-build.js';
+export { buildIndex, writeIndex, canonical, IndexError, type Index, type IndexEntry, type IndexV2, type IndexEntryV2, type BuildResult } from './index-build.js';
 export { validateAgainst, readSchema } from './schema.js';
 export { compare, isRange } from './semver.js';
 export { main } from './cli.js';

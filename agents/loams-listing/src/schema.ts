@@ -5,13 +5,13 @@ import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.
 
 const SCHEMAS = new URL('../../../schemas/marketplace/', import.meta.url);
 
-export type SchemaName = 'listing.v1.json' | 'listing-v2.schema.json' | 'index.v1.json' | 'revocations.v1.json';
+export type SchemaName = 'listing.v1.json' | 'listing-v2.schema.json' | 'index.v1.json' | 'index.v2.json' | 'revocations.v1.json' | 'verified.v1.json' | 'publisher.v1.json';
 
 export function readSchema(name: SchemaName): Record<string, unknown> {
   return JSON.parse(readFileSync(new URL(name, SCHEMAS), 'utf8')) as Record<string, unknown>;
 }
 
-const NAMES: SchemaName[] = ['listing.v1.json', 'listing-v2.schema.json', 'index.v1.json', 'revocations.v1.json'];
+const NAMES: SchemaName[] = ['listing.v1.json', 'listing-v2.schema.json', 'index.v1.json', 'index.v2.json', 'revocations.v1.json', 'verified.v1.json', 'publisher.v1.json'];
 
 export const LISTING_V2_SCHEMA_ID = 'https://loams.dev/schemas/listing/v2.json';
 

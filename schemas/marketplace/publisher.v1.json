@@ -1,0 +1,91 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://loams.dev/schemas/publisher/v1.json",
+  "title": "Loams Marketplace publisher, v1",
+  "description": "publishers/<ns>.json (OP2-B decision 7): pins a namespace to a GitHub account by numeric id, lists its maintainers, and may suspend it. The index build expands `suspended` into one disable revocation per listing of the namespace.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "namespace",
+    "github",
+    "maintainers"
+  ],
+  "properties": {
+    "namespace": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9-]{0,38}$"
+    },
+    "github": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "login",
+        "id",
+        "type"
+      ],
+      "properties": {
+        "login": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 39
+        },
+        "id": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "User",
+            "Organization"
+          ]
+        }
+      }
+    },
+    "maintainers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "login",
+          "id"
+        ],
+        "properties": {
+          "login": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 39
+          },
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    "security_contact": {
+      "type": "string",
+      "minLength": 1
+    },
+    "suspended": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "date"
+      ],
+      "properties": {
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        }
+      }
+    }
+  }
+}
