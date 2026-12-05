@@ -449,7 +449,7 @@ spec:
         app.kubernetes.io/instance: loams-connectors
         app.kubernetes.io/component: flow
       annotations:
-        loams.dev/fleet-config-hash: "3d19f52eebcd7f16"
+        loams.dev/fleet-config-hash: "7ff6b88ace1a875e"
     spec:
       serviceAccountName: loams-connectors-flow
       automountServiceAccountToken: true

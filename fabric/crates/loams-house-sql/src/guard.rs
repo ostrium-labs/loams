@@ -49,11 +49,11 @@
 use std::collections::BTreeSet;
 
 use datafusion::sql::sqlparser::ast::{
-    AccessExpr, Array, BinaryOperator, CaseWhen, CastKind, Cte, DictionaryField, Distinct, Expr,
-    Function, FunctionArg, FunctionArgExpr, FunctionArgumentList, FunctionArguments, GroupByExpr,
-    Ident, Join, JoinConstraint, JoinOperator, LambdaFunction, LimitClause, Map, MapEntry,
-    NamedWindowDefinition, NamedWindowExpr, ObjectName, ObjectNamePart, Offset,
-    OneOrManyWithParens, OrderBy, OrderByExpr, OrderByKind, OrderByOptions, Query, Select,
+    AccessExpr, Array, BinaryOperator, CaseWhen, CastKind, CeilFloorKind, Cte, DateTimeField,
+    DictionaryField, Distinct, Expr, Function, FunctionArg, FunctionArgExpr, FunctionArgumentList,
+    FunctionArguments, GroupByExpr, Ident, Join, JoinConstraint, JoinOperator, LambdaFunction,
+    LimitClause, Map, MapEntry, NamedWindowDefinition, NamedWindowExpr, ObjectName, ObjectNamePart,
+    Offset, OneOrManyWithParens, OrderBy, OrderByExpr, OrderByKind, OrderByOptions, Query, Select,
     SelectFlavor, SelectItem, SetExpr, Setting, Subscript, TableAlias, TableFactor,
     TableFunctionArgs, TableWithJoins, TrimWhereField, UnaryOperator, Value, ValueWithSpan,
     WindowFrame, WindowSpec, WindowType, With,
@@ -224,6 +224,24 @@ fn special_form(e: &Expr) -> Result<Option<Expr>, ChError> {
                 ));
             }
             call(trim_function(trim_where.as_ref()), args)
+        }
+        // `floor(x)`, `ceil(x, n)`: sqlparser reads these as its own
+        // `CEIL`/`FLOOR` forms, ClickHouse as the functions.
+        Expr::Ceil { expr, field } | Expr::Floor { expr, field } => {
+            let name = if matches!(e, Expr::Ceil { .. }) {
+                "ceil"
+            } else {
+                "floor"
+            };
+            match field {
+                CeilFloorKind::DateTimeField(DateTimeField::NoDateTime) => {
+                    call(name, vec![b(expr)])
+                }
+                CeilFloorKind::Scale(scale) => {
+                    call(name, vec![b(expr), Expr::Value(scale.clone())])
+                }
+                CeilFloorKind::DateTimeField(_) => return Err(refuse("CEIL/FLOOR … TO")),
+            }
         }
         _ => return Ok(None),
     }))
