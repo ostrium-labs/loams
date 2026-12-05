@@ -1784,8 +1784,9 @@ fn every_target_names_an_existing_family_and_profile() {
         );
     }
 
-    // Every profile file is named by a manifest, or by a note of the one manifest that
-    // serves two engines (Aurora's MySQL engine, chosen by its `engine` setting).
+    // Every profile file is named by a manifest, or by a note: of the one manifest that
+    // serves two engines (Aurora's MySQL engine, chosen by its `engine` setting), or of
+    // the kafka manifest, whose instances choose `confluent-cloud` (CC1 Task 2).
     let noted: String = registry
         .all()
         .flat_map(|spec| spec.notes.iter())
@@ -1806,12 +1807,15 @@ fn every_target_names_an_existing_family_and_profile() {
         );
     }
     // Task 2's table: 12 target profiles a manifest names, Aurora's `aurora-mysql`, and
-    // the 20 HTTP-API profiles of Task 20.
-    assert_eq!(files, 33, "CN2 Task 2's profile set");
+    // the 20 HTTP-API profiles of Task 20; then CC1 Task 2's `confluent-cloud`.
+    assert_eq!(
+        files, 34,
+        "CN2 Task 2's profile set and CC1's confluent-cloud"
+    );
     assert_eq!(
         used.len(),
         32,
-        "every profile but aurora-mysql is a manifest's own"
+        "every profile but aurora-mysql and confluent-cloud is a manifest's own"
     );
 }
 

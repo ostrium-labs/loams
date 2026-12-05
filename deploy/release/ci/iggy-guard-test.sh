@@ -52,14 +52,11 @@ out="$(sh "$guard" KAFKA_TEST_PW 2>&1)" && status=0 || status=$?
 # an unedited .env is refused).
 cfg="$(COMPOSE_PROFILES=iggy LOAMS_POSTGRES_COMPOSE=./postgres-off.yaml \
   docker compose --env-file .env.example config --format json)"
-for pair in iggy:IGGY_ROOT_PASSWORD; do
-  s="${pair%%:*}" v="${pair#*:}"
-  jq -e --arg s "$s" --arg v "$v" --arg pw "$example" '.services[$s]
-     | (.entrypoint == ["/bin/sh", "/etc/loams/iggy-guard.sh", $v])
-       and (.environment[$v] == $pw)
-       and ([.volumes[] | select(.target == "/etc/loams/iggy-guard.sh" and .read_only == true)] | length == 1)' \
-    <<<"$cfg" >/dev/null || { echo "FAIL: $s does not start through the guard with $v"; fail=1; }
-done
+jq -e --arg v IGGY_ROOT_PASSWORD --arg pw "$example" '.services.iggy
+   | (.entrypoint == ["/bin/sh", "/etc/loams/iggy-guard.sh", $v])
+     and (.environment[$v] == $pw)
+     and ([.volumes[] | select(.target == "/etc/loams/iggy-guard.sh" and .read_only == true)] | length == 1)' \
+  <<<"$cfg" >/dev/null || { echo "FAIL: iggy does not start through the guard with IGGY_ROOT_PASSWORD"; fail=1; }
 
 [[ $fail == 0 ]] || exit 1
 echo "iggy guard self-test ok"

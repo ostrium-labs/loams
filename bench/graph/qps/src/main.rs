@@ -166,7 +166,9 @@ fn load(graph: &Graph, args: &Args, shard: u64) -> Result<(u64, u64), String> {
     for &a in &person_ids {
         for _ in 0..args.degree {
             let b = person_ids[rng.below(persons) as usize];
-            session.create_edge(a, b, "KNOWS");
+            session
+                .create_edge(a, b, "KNOWS")
+                .map_err(|e| e.to_string())?;
         }
     }
     for uid in 0..users {
@@ -184,8 +186,12 @@ fn load(graph: &Graph, args: &Args, shard: u64) -> Result<(u64, u64), String> {
                     ],
                 )
                 .map_err(|e| e.to_string())?;
-            session.create_edge(user, fact, "REMEMBERS");
-            session.create_edge(fact, person_ids[rng.below(persons) as usize], "ABOUT");
+            session
+                .create_edge(user, fact, "REMEMBERS")
+                .map_err(|e| e.to_string())?;
+            session
+                .create_edge(fact, person_ids[rng.below(persons) as usize], "ABOUT")
+                .map_err(|e| e.to_string())?;
         }
     }
     // Indexes after the load: Grafeo builds a property index from the nodes present.

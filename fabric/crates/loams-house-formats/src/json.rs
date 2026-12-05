@@ -132,11 +132,13 @@ impl<W: Write> JsonWriter<W> {
         Ok(w)
     }
 
+    /// A `JSONCompact*EachRowWithNames…` header line: ClickHouse separates the
+    /// items with `, ` (measured on chDB 26.9: `["a", "b"]`).
     fn header_line(&mut self, items: &[String]) {
         self.buf.push(b'[');
         for (i, item) in items.iter().enumerate() {
             if i > 0 {
-                self.buf.push(b',');
+                self.buf.extend_from_slice(b", ");
             }
             json_string(item.as_bytes(), &self.settings.text, &mut self.buf);
         }
@@ -238,9 +240,12 @@ impl<W: Write> JsonWriter<W> {
                     json_string(c.name.as_bytes(), &self.settings.text, out);
                     out.push(b':');
                 }
+                // `, ` between a row's fields, as in `JSONCompact`'s `data`;
+                // nested values stay tight (measured on chDB 26.9:
+                // `[1, "x", [1,2], {"k":1}]`).
                 Layout::CompactEachRow => {
                     if n > 0 {
-                        out.push(b',');
+                        out.extend_from_slice(b", ");
                     }
                 }
             }

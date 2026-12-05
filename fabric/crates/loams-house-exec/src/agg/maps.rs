@@ -43,6 +43,13 @@ pub fn mapped_arrays(base: &str, args: &[ChType]) -> Result<AggRef, ChError> {
         [ChType::Tuple(elements)] => (true, elements.iter().map(|(_, t)| t.clone()).collect()),
         _ => (false, args.to_vec()),
     };
+    // One argument that is not a tuple of arrays is the wrong type, not too
+    // few arguments (`sumMap(UInt8)` is `43` on the oracle).
+    if let [one] = args
+        && !tuple
+    {
+        return Err(illegal_type(one, &function));
+    }
     if arrays.len() < 2 {
         return Err(arity(&function, "at least two arguments", arrays.len()));
     }
@@ -63,10 +70,10 @@ pub fn mapped_arrays(base: &str, args: &[ChType]) -> Result<AggRef, ChError> {
                 }
                 ChType::Int8 | ChType::Int16 | ChType::Int32 | ChType::Int64 => ChType::Int64,
                 ChType::Float32 | ChType::Float64 => ChType::Float64,
-                ChType::Decimal { precision, scale } => ChType::Decimal {
-                    precision: if *precision <= 38 { 38 } else { 76 },
-                    scale: *scale,
-                },
+                // A decimal keeps its own type (`sumMap` of
+                // `Array(Decimal(9, 2))` values is `Array(Decimal(9, 2))` on
+                // the oracle), unlike `sum`'s.
+                d @ ChType::Decimal { .. } => d.clone(),
                 other => return Err(illegal_type(other, &function)),
             },
             _ => v.strip_nullable().clone(),

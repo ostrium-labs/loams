@@ -97,8 +97,11 @@ pub fn window_funnel(params: &[Param], args: &[ChType]) -> Result<AggRef, ChErro
             )));
         }
     }
+    // `Bool` is ClickHouse's `UInt8` underneath and is a timestamp too (on
+    // the oracle).
     match &args[0] {
         ChType::UInt8
+        | ChType::Bool
         | ChType::UInt16
         | ChType::UInt32
         | ChType::UInt64

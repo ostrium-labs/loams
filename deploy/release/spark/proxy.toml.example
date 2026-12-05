@@ -18,6 +18,10 @@ host_suffix = "spark.loams.dev"
 max_message_bytes = 134217728   # Spark's own default inbound limit (128 MiB)
 sweep_interval_secs = 30
 
+# API keys: inline rows or a JSON file {"keys": [...]} (a mounted Secret).
+# Only the SHA-256 of a key is stored. `loams-spark-proxy mint-key` makes one.
+keys_file = "/etc/loams-spark-proxy/keys.json"
+
 [limits]
 max_sessions = 8              # open Spark sessions per Loams namespace
 max_operations = 16           # calls in flight per namespace
@@ -39,9 +43,7 @@ model_id = "01J..."
 preshared_key_env = "OPENFGA_PRESHARED_KEY"
 cache_ttl_secs = 10
 
-# API keys: inline rows or a JSON file {"keys": [...]} (a mounted Secret).
-# Only the SHA-256 of a key is stored. `loams-spark-proxy mint-key` makes one.
-keys_file = "/etc/loams-spark-proxy/keys.json"
+# Inline API keys ([[keys]] rows; `keys_file` above is the file form):
 # [[keys]]
 # id = "01JABCDEFGHJKMNPQRSTVWXYZ0"
 # sha256 = "<64 hex>"
