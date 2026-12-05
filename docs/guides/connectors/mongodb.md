@@ -2,7 +2,9 @@
 
 The native MongoDB connector (`fabric/crates/loams-connector-mongodb`, CN2 Task 16) serves the `mongodb` manifest. It is first-party Rust on the connector SDK. It has its own MongoDB wire-protocol client (`OP_MSG`, BSON, SCRAM-SHA-256), and every connection goes through the SDK's egress check after DNS. It does not use the `mongodb` driver crate (plan ruling R16.1).
 
-**Tested against:** MongoDB 8.0 (`mongo:8.0.30`, pinned by digest), as two compose services in the `connectors-ci-only` profile:
+**Tested against:** MongoDB 7.0 (`mongo:7.0.48`, pinned by digest), as two compose services in the `connectors-ci-only` profile. Not 8.0: its builds refuse to start on the Linux 6.19-7.0.13 kernels that CI runners now boot (MongoDB SERVER-121912, SERVER-125742).
+
+The two services:
 
 - `mongodb`, a one-member replica set;
 - `mongodb-standalone`, a standalone server.
