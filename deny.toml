@@ -62,14 +62,9 @@ allow-wildcard-paths = true
 
 # Known findings with no entry below, because the advisory database cargo-deny
 # reads does not fail on them (GitHub's advisory database reports them, so they
-# show as Dependabot alerts). Revisit both by 2026-11-30.
+# show as Dependabot alerts). Revisit by 2026-11-30. (thrift 0.17.0,
+# GHSA-2f9f-gq7v-9h6m, left with parquet 58.4.2, which moves to thrift 0.23.)
 #
-# * thrift 0.17.0, GHSA-2f9f-gq7v-9h6m (allocation of an excessive size; fixed in
-#   0.23.0). Only parquet 58.4.0 brings it, which asks for thrift `^0.17`, and only
-#   loams-graph uses parquet: portable snapshots (snapshot/portable.rs) that Loams
-#   writes under the graph's own store prefix and reads back on restore. parquet
-#   59 drops thrift, but it needs arrow 59 while the workspace (and DataFusion) is
-#   on arrow 58; lifted with the workspace's move to arrow 59 or later.
 # * rand 0.7.3, GHSA-cq8v-f236-94qc / RUSTSEC-2026-0097 (unsound with a custom
 #   logger that calls thread_rng). No 0.7.x release is fixed. It comes only through
 #   qdrant-edge 0.8.0 > permutation_iterator 0.1.2 (loams-hnsw), which asks for
@@ -96,6 +91,49 @@ ignore = [
     { id = "RUSTSEC-2026-0391", reason = "zstd stream context reuse leaks an abandoned stream's data, via zstd 0.13.3 only (arrow-ipc 58 pins it; datafusion, lance in loams-collection); no 0.13.x fix; remove with arrow 59" },
     { id = "RUSTSEC-2026-0398", reason = "zstd-safe 7.3.0 Seekable::decompress length past capacity, via zstd 0.13.3 (arrow-ipc 58); no Loams code uses the seekable format; remove with arrow 59" },
     { id = "RUSTSEC-2026-0403", reason = "zstd-safe 7.3.0 uninitialized memory when a legacy (v0.4-v0.7) frame fails to stream-decompress, via zstd 0.13.3 (arrow-ipc 58): no 7.x fix; remove with arrow 59" },
+    # chrono and chrono-tz are soft-deprecated upstream (chronotope/chrono#1768,
+    # which recommends jiff), and humantime is marked unmaintained because it
+    # wraps chrono. No release is fixed. arrow 58, datafusion 54, lance,
+    # object_store and parquet all depend on chrono, and Loams crates use it
+    # directly (loams-agentd-*, loams-temporal-*); moving to jiff is a
+    # workspace-wide change of its own. Revisit 2027-03-01 or when arrow drops
+    # chrono.
+    { id = "RUSTSEC-2026-0543", reason = "chrono unmaintained (soft-deprecated, chronotope/chrono#1768): no fixed release; arrow 58, datafusion 54, lance and object_store depend on it; moving to jiff is its own change; revisit 2027-03-01" },
+    { id = "RUSTSEC-2026-0555", reason = "chrono-tz unmaintained (soft-deprecated with chrono, chronotope/chrono#1768): no fixed release; arrow-array 58 and datafusion-functions 54 depend on it, as does loams-temporal-schedule; revisit 2027-03-01" },
+    { id = "RUSTSEC-2026-0542", reason = "humantime unmaintained because it wraps chrono: no fixed release; object_store, lance, qdrant-edge and iggy_common depend on it, as do loams-confluent, loams-postgres and loams-quickwit; revisit 2027-03-01" },
+    # curve25519-dalek 4.1.3, through age 0.11.5 > x25519-dalek 2.0.1
+    # (loams-ca, loams-meter, loams-pg-control). The bug is in the AVX-512
+    # backend only, which 4.x selects only when built with a nightly rustc;
+    # the workspace builds with stable (rust-toolchain.toml) and sets no
+    # curve25519_dalek_backend cfg. x25519-dalek's x-only multiplication is
+    # unaffected either way. The fix, 5.1.0, was published 2026-11-29, under
+    # the 14-day rule, and needs x25519-dalek 3 (an age bump). Revisit on or
+    # after 2026-12-13.
+    { id = "RUSTSEC-2026-0620", reason = "curve25519-dalek 4.1.3 AVX-512 backend, via age 0.11.5 > x25519-dalek 2: not reachable; 4.x selects that backend only on nightly, Loams builds with stable, and x-only multiplication is unaffected; the fixed 5.1.0 is from 2026-11-29, under the 14-day rule; revisit 2026-12-13" },
+    # kube-client 3.1.0 (kube =3.1.0 in the workspace Cargo.toml). The flaw is
+    # in the openssl-tls connector only; the workspace builds kube with
+    # default-features = false and rustls-tls, and no Loams code calls the
+    # ConfigExt openssl_* methods. The fixes, 4.2.1 and 5.2.0, were published
+    # 2026-11-24, under the 14-day rule, and both are major bumps. Revisit on
+    # or after 2026-12-08.
+    { id = "RUSTSEC-2026-0600", reason = "kube-client 3.1.0 openssl-tls trusts OpenSSL's default CA store: not reachable; kube is built with rustls-tls only and no Loams code calls the openssl_* connectors; the fixed 4.2.1/5.2.0 are from 2026-11-24, under the 14-day rule (and major bumps); revisit 2026-12-08" },
+    # libsqlite3-sys 0.30.1 (bundled SQLite), through rusqlite 0.32
+    # (loams-agentd-store, loams-agentd-sessions, loams-migrate) and the
+    # Resonate fork's resonate-sql/resonate-server-sqlite. The fix is
+    # libsqlite3-sys 0.39, and the crate links `sqlite3`, so the graph may hold
+    # one version only: sqlx-sqlite 0.8.6 (resonate-sql) asks for `^0.30.1` and
+    # sqlx-sqlite 0.9 for `<0.38`. The bug needs a database file and a
+    # crafted `-wal` sibling written by a less trusted party; Loams opens only
+    # its own data-directory files. Lifted when sqlx and Resonate allow
+    # libsqlite3-sys 0.39.
+    { id = "RUSTSEC-2026-0459", reason = "bundled SQLite page-cache leak with a crafted -wal file, via rusqlite 0.32 and resonate-sql: Loams opens only its own data-directory SQLite files; the fixed libsqlite3-sys 0.39 cannot be locked while sqlx-sqlite 0.8.6 (resonate-sql) asks for ^0.30.1 and sqlx-sqlite 0.9 for <0.38; lifted with sqlx/Resonate support for 0.39" },
+    # pin-project-lite: every release before 0.2.19 is yanked (0.2.18 and
+    # 0.2.19 fix the macro accepting a handwritten Drop alongside PinnedDrop,
+    # and similar misuse). The macro check runs at compile time on the code
+    # that uses it, which is tokio, futures and the like; nothing changes at
+    # run time. 0.2.19 was published 2026-12-02, under the 14-day rule.
+    # Remove with the bump on or after 2026-12-16.
+    { crate = "pin-project-lite@0.2.17", reason = "yanked with every release before 0.2.19 (compile-time checks of the macro's input tightened); the replacement 0.2.19 is from 2026-12-02, under the 14-day rule (revisit 2026-12-16)" },
 ]
 
 [sources]

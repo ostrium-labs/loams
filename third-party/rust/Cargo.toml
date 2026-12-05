@@ -16,10 +16,10 @@ path = "lib.rs"
 age = { package = "age", version = "=0.11.5", default-features = true }
 anyhow = { package = "anyhow", version = "=1.0.104", default-features = true, features = ["std"] }
 argon2 = { package = "argon2", version = "=0.6.0", default-features = true, features = ["alloc", "getrandom", "password-hash"] }
-arrow-array = { package = "arrow-array", version = "=58.4.0", default-features = false, features = ["chrono-tz", "ffi"] }
+arrow-array = { package = "arrow-array", version = "=58.4.2", default-features = false, features = ["chrono-tz", "ffi"] }
 arrow-flight = { package = "arrow-flight", version = "=58.4.0", default-features = true, features = ["flight-sql", "flight-sql-experimental"] }
-arrow-ipc = { package = "arrow-ipc", version = "=58.4.0", default-features = true, features = ["lz4", "lz4_flex", "zstd"] }
-arrow-schema = { package = "arrow-schema", version = "=58.4.0", default-features = false, features = ["bitflags", "canonical_extension_types", "ffi"] }
+arrow-ipc = { package = "arrow-ipc", version = "=58.4.2", default-features = true, features = ["lz4", "lz4_flex", "zstd"] }
+arrow-schema = { package = "arrow-schema", version = "=58.4.2", default-features = false, features = ["bitflags", "canonical_extension_types", "ffi"] }
 async-trait = { package = "async-trait", version = "=0.1.92", default-features = false }
 aws-lc-rs = { package = "aws-lc-rs", version = "=1.18.2", default-features = true, features = ["alloc", "aws-lc-sys", "prebuilt-nasm", "ring-io", "ring-sig-verify"] }
 axum = { package = "axum", version = "=0.8.9", default-features = true, features = ["form", "http1", "http2", "json", "matched-path", "original-uri", "query", "tokio", "tower-log", "tracing"] }
@@ -112,7 +112,7 @@ nucleo-matcher = { package = "nucleo-matcher", version = "=0.3.1", default-featu
 object_store = { package = "object_store", version = "=0.14.2", default-features = true, features = ["aws", "aws-base", "aws-lc-rs", "azure", "azure-base", "base64", "cloud-base", "crc-fast", "form_urlencoded", "fs", "gcp", "gcp-base", "http-body-util", "httparse", "hyper", "md-5", "nix", "quick-xml", "rand", "reqwest", "rustls-pki-types", "serde", "serde_json", "serde_urlencoded", "tokio", "walkdir", "windows-sys"] }
 openfga-client = { package = "openfga-client", version = "=0.6.1", default-features = false }
 openraft = { package = "openraft", version = "=0.10.0-alpha.34", default-features = false, features = ["serde", "tokio-rt"] }
-parquet = { package = "parquet", version = "=58.4.0", default-features = false, features = ["arrow", "arrow-array", "arrow-buffer", "arrow-data", "arrow-ipc", "arrow-schema", "arrow-select", "async", "base64", "futures", "lz4", "lz4_flex", "object_store", "snap", "tokio", "zstd"] }
+parquet = { package = "parquet", version = "=58.4.2", default-features = false, features = ["arrow", "arrow-array", "arrow-buffer", "arrow-data", "arrow-ipc", "arrow-schema", "arrow-select", "async", "base64", "futures", "lz4", "lz4_flex", "object_store", "snap", "tokio", "zstd"] }
 percent-encoding = { package = "percent-encoding", version = "=2.3.2", default-features = true, features = ["alloc", "std"] }
 portable-pty = { package = "portable-pty", version = "=0.9.0", default-features = true }
 postcard = { package = "postcard", version = "=1.1.3", default-features = true, features = ["alloc", "heapless", "heapless-cas", "use-std"] }
@@ -121,7 +121,7 @@ prost = { package = "prost", version = "=0.14.4", default-features = true, featu
 prost-build = { package = "prost-build", version = "=0.14.4", default-features = true, features = ["cleanup-markdown", "format"] }
 prost-reflect = { package = "prost-reflect", version = "=0.16.5", default-features = false, features = ["miette", "serde", "text-format"] }
 prost-types = { package = "prost-types", version = "=0.14.4", default-features = true, features = ["std"] }
-pulldown-cmark = { package = "pulldown-cmark", version = "=0.13.5", default-features = true, features = ["getopts", "html", "pulldown-cmark-escape"] }
+pulldown-cmark = { package = "pulldown-cmark", version = "=0.13.6", default-features = true, features = ["getopts", "html", "pulldown-cmark-escape"] }
 qdrant-edge = { package = "qdrant-edge", version = "=0.8.0", default-features = false }
 quinn = { package = "quinn", version = "=0.11.12", default-features = true, features = ["aws-lc-rs", "bloom", "futures-io", "log", "platform-verifier", "ring", "runtime-tokio", "rustls", "rustls-aws-lc-rs", "rustls-ring"] }
 rand-0_10 = { package = "rand", version = "=0.10.3", default-features = true, features = ["alloc", "chacha", "std", "std_rng", "sys_rng", "thread_rng"] }
@@ -148,7 +148,7 @@ rpassword = { package = "rpassword", version = "=7.5.4", default-features = fals
 rquickjs = { package = "rquickjs", version = "=0.14.0", default-features = false, features = ["array-buffer", "loader", "properties", "std"] }
 rusqlite = { package = "rusqlite", version = "=0.32.1", default-features = false, features = ["backup", "bundled", "modern_sqlite"] }
 rustc-hash = { package = "rustc-hash", version = "=2.1.3", default-features = true, features = ["std"] }
-rustix = { package = "rustix", version = "=1.1.5", default-features = true, features = ["alloc", "event", "fs", "net", "param", "pipe", "process", "std", "system", "termios", "thread", "time"] }
+rustix = { package = "rustix", version = "=1.1.6", default-features = true, features = ["alloc", "event", "fs", "net", "param", "pipe", "process", "std", "system", "termios", "thread", "time"] }
 rustls = { package = "rustls", version = "=0.23.46", default-features = true, features = ["aws-lc-rs", "aws_lc_rs", "log", "logging", "prefer-post-quantum", "ring", "std", "tls12"] }
 rustls-native-certs = { package = "rustls-native-certs", version = "=0.8.5", default-features = false }
 rustls-pki-types = { package = "rustls-pki-types", version = "=1.15.1", default-features = true, features = ["alloc", "std", "web", "web-time"] }
@@ -193,7 +193,7 @@ tracing-subscriber = { package = "tracing-subscriber", version = "=0.3.23", defa
 ts-rs = { package = "ts-rs", version = "=12.0.1", default-features = true, features = ["chrono", "chrono-impl", "no-serde-warnings", "serde-compat", "serde-json-impl", "serde_json", "uuid", "uuid-impl"] }
 ulid = { package = "ulid", version = "=3.0.0", default-features = true, features = ["std"] }
 unicode-segmentation = { package = "unicode-segmentation", version = "=1.13.3", default-features = false }
-url = { package = "url", version = "=2.5.8", default-features = true, features = ["serde", "std"] }
+url = { package = "url", version = "=2.5.9", default-features = true, features = ["serde", "std"] }
 uuid = { package = "uuid", version = "=1.28.0", default-features = true, features = ["fast-rng", "js", "rng", "serde", "std", "v4", "v7", "zerocopy"] }
 webbrowser = { package = "webbrowser", version = "=1.2.4", default-features = false }
 webpki-roots = { package = "webpki-roots", version = "=1.0.10", default-features = false }
