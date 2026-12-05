@@ -1,11 +1,11 @@
 //! `uint64_key_filter_reads_one_row_group` (BQ1-house, 2026-10-28): a point
-//! lookup on a `UInt64` key reads one Parquet row group of sixteen through a
-//! read view that carries the House's pushed-down key filter
-//! (`loams_house::pushdown`), and all sixteen without it.
+//! lookup on a `UInt64` key reads one Parquet row group of the file's several
+//! through a read view that carries the House's pushed-down key filter
+//! (`loams_house::pushdown`), and all of them without it.
 //!
 //! The data is laid out as the House writes a `UInt64` column: Iceberg
 //! `decimal(20, 0)`, read back with `CAST(…, 'UInt64')`, in row groups of
-//! `loams_house_lake::write::ROW_GROUP_ROWS` rows, sorted by the key. The
+//! about `loams_house_lake::write::ROW_GROUP_ROWS` rows, sorted by the key. The
 //! count is chDB's own `ParquetReadRowGroups` event, read from `system.events`
 //! before and after; this binary runs this one test, so nothing else moves it.
 
@@ -57,11 +57,31 @@ fn uint64_key_filter_reads_one_row_group() {
         )
         .unwrap();
     let source = format!("file('{}', Parquet)", file.display());
+    // How many row groups chDB wrote: its writer takes the row group size as
+    // a target (measured on 26.9.2.1: 9 groups of 130818 rows, not 16 of
+    // 65536), so a full read is counted against the file, not the setting.
+    let groups: u64 = String::from_utf8(
+        session
+            .query(
+                &format!(
+                    "SELECT num_row_groups FROM file('{}', ParquetMetadata)",
+                    file.display()
+                ),
+                "TSVRaw",
+                &[],
+            )
+            .unwrap(),
+    )
+    .unwrap()
+    .trim()
+    .parse()
+    .unwrap();
+    assert!(groups > 1, "the file has several row groups: {groups}");
     let sql = "SELECT v FROM kv WHERE id = 424242";
     let filters = key_filters(sql, "default", "kv", "default", &["id"]);
     assert_eq!(
         filters,
-        vec![format!("{SOURCE_ALIAS}.`id` = toDecimal128('424242', 0)")]
+        vec![format!("{SOURCE_ALIAS}.id = toDecimal128('424242', 0)")]
     );
     let view = |where_: &str| {
         format!(
@@ -71,7 +91,7 @@ fn uint64_key_filter_reads_one_row_group() {
     };
     for (where_, expected) in [
         (format!(" WHERE {}", filters.join(" AND ")), 1),
-        (String::new(), ROWS.div_ceil(group as u64)),
+        (String::new(), groups),
     ] {
         session.query(&view(&where_), "TSV", &[]).unwrap();
         let before = row_groups_read(&session);

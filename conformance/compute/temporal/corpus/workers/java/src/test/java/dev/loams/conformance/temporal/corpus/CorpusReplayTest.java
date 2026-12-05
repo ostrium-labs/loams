@@ -2,6 +2,8 @@ package dev.loams.conformance.temporal.corpus;
 
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import io.temporal.api.enums.v1.EventType;
+import io.temporal.api.history.v1.History;
 import io.temporal.common.WorkflowExecutionHistory;
 import io.temporal.testing.WorkflowReplayer;
 import java.io.IOException;
@@ -23,6 +25,12 @@ import org.junit.jupiter.api.TestFactory;
  * CORPUS_WORKFLOW_ID_PREFIX the generator's ID prefix (default corpus-java-). The replayer is given
  * the original workflow ID: child workflow IDs derive from it. Without CORPUS_HISTORIES, a missing committed corpus skips the test (it lands
  * after the first generation); a directory named by CORPUS_HISTORIES must exist.
+ *
+ * <p>A history that ends in WORKFLOW_EXECUTION_TERMINATED replays without that last event: SDK
+ * 1.40.0's replayer rejects it ("Unexpected event", in WorkflowStateMachines) for every history
+ * upstream Temporal recorded for the terminated scenario (go, ts, dotnet, php and ruby alike).
+ * The server writes it, not the workflow code, so it holds nothing to check for determinism;
+ * every event before it still replays.
  */
 class CorpusReplayTest {
   static Path dir() {
@@ -65,8 +73,24 @@ class CorpusReplayTest {
                       String name = Scenarios.scenarioOf(f.getFileName().toString());
                       String json = Files.readString(f, StandardCharsets.UTF_8);
                       WorkflowExecutionHistory history =
-                          WorkflowExecutionHistory.fromJson(json, prefix() + name);
+                          withoutTermination(
+                              WorkflowExecutionHistory.fromJson(json, prefix() + name),
+                              prefix() + name);
                       WorkflowReplayer.replayWorkflowExecution(history, impls[0], more);
                     }));
+  }
+
+  /** The history without a final WORKFLOW_EXECUTION_TERMINATED event (see the class comment). */
+  static WorkflowExecutionHistory withoutTermination(
+      WorkflowExecutionHistory history, String workflowId) {
+    History h = history.getHistory();
+    int n = h.getEventsCount();
+    if (n == 0
+        || h.getEvents(n - 1).getEventType() != EventType.EVENT_TYPE_WORKFLOW_EXECUTION_TERMINATED) {
+      return history;
+    }
+    return new WorkflowExecutionHistory(
+        h.toBuilder().clearEvents().addAllEvents(h.getEventsList().subList(0, n - 1)).build(),
+        workflowId);
   }
 }
