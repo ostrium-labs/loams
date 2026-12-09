@@ -341,34 +341,6 @@ def test_python_default_namespace_refuses_neither_before_any_call(
     assert server.requests == [], "the refusal went over the network"
 
 
-@pytest.mark.parametrize("kind", KINDS)
-def test_python_default_namespace_leaves_a_namespace_field_outside_the_app_packages_alone(
-    kind: str,
-) -> None:
-    """`loams.live.v1.CreateAppRequest.namespace` is free text naming an app's
-    environment: R11 must neither fill it nor refuse it."""
-    from loams.live.v1.admin_pb2 import CreateAppRequest
-    from loams.runtime.call import prepare_request
-
-    create_app = next(
-        call
-        for module in MODULES
-        for call in module.calls
-        if call.rpc == "loams.live.v1.LiveAdminService/CreateApp"
-    )
-    request = CreateAppRequest(name="shop")
-    for namespace in (None, "app"):
-        assert prepare_request(create_app, request, namespace, "v1:s1/p0@1") is request
-    # And through each client's plan: no refusal, nothing filled.
-    if kind == "sync":
-        with Loams("http://127.0.0.1:1", namespace="app") as client:
-            plan = client._invoker._plan(create_app, CallOptions(), request)
-    else:
-        client_async = AsyncLoams("http://127.0.0.1:1", namespace="app")
-        plan = client_async._invoker._plan(create_app, CallOptions(), request)
-    assert getattr(plan[0], "namespace") == ""
-
-
 def test_python_default_namespace_leaves_the_callers_request_alone(
     make_server: Callable[[Answer], _AppServer],
 ) -> None:

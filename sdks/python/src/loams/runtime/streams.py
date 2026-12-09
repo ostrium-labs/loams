@@ -3,20 +3,19 @@
 The API has server streams only (D420): no client streaming, no bidi, because a
 browser cannot do it over fetch and half-duplex works through every proxy. In
 Python a server stream is an **iterator** for `Loams` and an **async iterator**
-for `AsyncLoams`, which is what `for ... in loams.live.watch(...)` and
+for `AsyncLoams`, which is what `for ... in loams.modules["admin.audit"].watch(...)` and
 `async for ... in` want respectively (design §44 §7.1).
 
 A stream is the one call where "retry it" is not just "send it again": the server
 hands out cursors, and a reconnect has to resume from the last one or the client
 silently misses everything that changed in between. So `watch` tracks the cursor
 of every message and, on a retryable failure, re-opens the stream from it. The
-request that resumes is the stream's own business — `loams.live`'s
-`WatchRequest.resume`, for instance — so the caller passes a `resume` function
+request that resumes is the stream's own business — a request's own
+resume field, for instance — so the caller passes a `resume` function
 and the runtime supplies the cursor.
 
-**The only server stream (`LiveService/Watch`) is never served in any variant**,
-so `python_stream_resume_with_cursor` drives a stub: a fixture for an RPC the
-server refuses would test the refusal, not the resume.
+`python_stream_resume_with_cursor` drives a stub: no recorded fixture covers a
+stream that drops mid-way, so the resume is tested against a fake stream.
 """
 
 from __future__ import annotations
@@ -37,7 +36,7 @@ __all__ = ["CursorOf", "ResumeOptions", "async_watch", "cursor_field", "watch"]
 MSG = TypeVar("MSG", bound=Message)
 REQ = TypeVar("REQ", bound=Message)
 
-#: The request-message field `loams.live.v1.WatchRequest` resumes from. Read from
+#: The request-message field a stream request resumes from. Read from
 #: the descriptor rather than hard-coded per call, so a second stream gets it too.
 RESUME_FIELD = "resume"
 

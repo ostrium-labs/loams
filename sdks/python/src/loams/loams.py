@@ -6,7 +6,7 @@
 
     loams = Loams(os.environ["LOAMS_ENDPOINT"], api_key=os.environ["LOAMS_API_KEY"])
     info = loams.instance.get_instance(GetInstanceRequest())
-    for transition in loams.live.watch(request):
+    for event in loams.modules["admin.audit"].watch(request):
         ...
 
 What is generated and what is hand-written, once more, because it decides where a
@@ -39,9 +39,7 @@ from loams._gen.facade import (
     CallBinding,
     GraphModuleSync,
     InstanceModuleSync,
-    LiveModuleSync,
     ModuleBinding,
-    TablesModuleSync,
     VectorModuleSync,
 )
 from loams.app import attach_app_calls
@@ -75,7 +73,7 @@ class _Module:
 
     One function per generated call, each delegating to the same invoker. A
     server-streaming call returns the iterator directly rather than a promise of
-    one, so `for t in loams.live.watch(...)` reads the way design §44 §7.1 says
+    one, so `for e in loams.modules["admin.audit"].watch(...)` reads the way design §44 §7.1 says
     it should. `loams.stream()` wraps the same call with cursor resume.
     """
 
@@ -149,10 +147,6 @@ class Loams:
 
     #: `loams.instance` — what this instance is, and who the caller is.
     instance: InstanceModuleSync
-    #: `loams.live` — the live sync session half. Its package is `unstable`.
-    live: LiveModuleSync
-    #: `loams.tables` — the table half of the same service (design §44 §7.2).
-    tables: TablesModuleSync
     #: The module catalogue, feature detection and the version check.
     system: SystemApi
 
@@ -256,8 +250,6 @@ class Loams:
         #: caller asks what this build can do before naming one.
         self.modules: Mapping[str, Any] = modules
         self.instance = cast(InstanceModuleSync, modules["instance"])
-        self.live = cast(LiveModuleSync, modules["live"])
-        self.tables = cast(TablesModuleSync, modules["tables"])
         #: `loams.namespaces`: the containers every collection and stream live in.
         self.namespaces = cast(NamespacesNamespace, modules["namespaces"])
         #: `loams.collections`: collections, their schemas, aliases and versions.
@@ -394,7 +386,7 @@ class Loams:
     ) -> Iterator[Message]:
         """A server stream that reconnects from its cursor (runtime contract R7).
 
-            for transition in loams.stream("live", "watch", request, resume_options=ResumeOptions(resume=set_resume)):
+            for event in loams.stream("admin.audit", "watch", request, resume_options=ResumeOptions(resume=set_resume)):
 
         `resume_options.resume` is how the stream re-opens: the runtime supplies
         the last cursor it applied and the caller says what to do with it.

@@ -270,7 +270,7 @@ export function injectFault(request, response, sendFrames) {
   if (framed) {
     // A trailers-only gRPC-Web answer: one frame with the high bit set and the
     // status in it, which is byte-for-byte the shape the corpus recorded for
-    // `live_query_grpc_web`.
+    // a recorded gRPC-Web refusal.
     const trailers = {
       'grpc-status': String(fault.grpcStatus),
       'grpc-message': fault.code,

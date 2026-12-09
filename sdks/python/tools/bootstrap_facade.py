@@ -34,8 +34,8 @@ this file's provenance; it reads the same table either way, so the swap is a
 regeneration and a diff.
 
 Why the stubs land inside the ``loams`` package rather than beside it: protoc
-writes imports that are absolute in the proto tree (``from loams.live.v1 import
-value_pb2``), because the proto package *is* called ``loams``. Emitting into
+writes imports that are absolute in the proto tree (``from loams.collection.v1 import
+query_pb2``), because the proto package *is* called ``loams``. Emitting into
 ``src/`` therefore puts them at ``loams.<proto package>``, which is both what
 the generated code imports and the package name design §44 §9 row 2 reserves.
 """
@@ -424,7 +424,7 @@ class ModuleBinding:
     package: str
     unstable: bool
     #: True for a second facade name for the same RPCs, which has no summary of
-    #: its own (``loams.tables`` on ``loams.live.v1.LiveService``, §44 §7.2).
+    #: its own (``loams.vector`` on ``loams.collection.v1.QueryService``, §44 §7.2).
     derived: bool
     calls: tuple[CallBinding, ...]
 

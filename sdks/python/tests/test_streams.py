@@ -8,24 +8,22 @@ reconnect starts.
 
 Two halves, because they fail differently:
 
-* **Over the wire**, against the recorded `live_watch` fixture: the refusal
-  arrives *inside* the Connect streaming envelope with an HTTP 200, so an SDK
-  that only looks at the status reports a healthy empty stream. That is a real
-  recorded case and `live.watch` is bound, so it runs here.
-* **Against a stub**, for the reconnect itself. The corpus's three stream-resume
+* **Over the wire**, against an in-process server that answers HTTP 200 with the
+  refusal *inside* the Connect streaming envelope: an SDK that only looks at the
+  status reports a healthy empty stream. `admin.audit.watch` is bound, so it
+  runs here.
+* **Against a stub**, for the reconnect itself. The corpus's stream-resume
   scenarios and its heartbeat scenario are all `WatchApprovals`, which no SDK
   binds -- `loams.approvals.v1` carries no `loams.options.v1.module` option, so
   the generator emits no binding and there is nothing to call. They are named in
   `test_conformance_corpus.py`'s account of what cannot be run, rather than here:
   `check-languages.mjs` counts fixtures per language by scanning sources for the
   names in `manifest.required`, so mentioning one here would report it as run.
-  A fixture for an RPC the SDK cannot call would test the refusal, not the
-  resume, so the resume semantics are driven against a stub here and the corpus
-  half waits for a bound RPC.
+  The resume semantics are driven against a stub here.
 
-`Transition` carries no `cursor` field, so the reader and the re-open request are
-supplied by the caller -- which is the shape `streams.py` documents for exactly
-this case.
+`WatchAuditEventsResponse` carries a `cursor` field, which is the default reader;
+the re-open request is supplied by the caller -- which is the shape `streams.py`
+documents.
 """
 
 from __future__ import annotations
@@ -34,7 +32,6 @@ import asyncio
 import base64
 import http.server
 import json
-import pathlib
 import threading
 
 import pytest
@@ -52,46 +49,52 @@ from loams import (
 )
 from loams._gen.facade import MODULES
 from loams.errors.v1.errors_pb2 import ErrorInfo
-from loams.live.v1.live_pb2 import QuerySet, Resume, StateVersion, Transition, WatchRequest
+from loams.admin.v1.audit_pb2 import (
+    AuditEvent,
+    Heartbeat,
+    WatchAuditEventsRequest,
+    WatchAuditEventsResponse,
+)
 from loams.runtime.streams import ResumeOptions, async_watch, watch
 from loams.runtime.token_source import refreshing
 
-WATCH_RPC = "loams.live.v1.LiveService/Watch"
+WATCH_RPC = "loams.admin.v1.AuditService/WatchAuditEvents"
 
 
 def _watch_binding():
     for module in MODULES:
-        if module.name != "live":
+        if module.name != "admin.audit":
             continue
         for call in module.calls:
             if call.name == "watch":
                 return call
-    raise AssertionError("live.watch is not in the generated facade")
+    raise AssertionError("admin.audit.watch is not in the generated facade")
 
 
-def _version(ts: int) -> StateVersion:
-    return StateVersion(query_set=1, identity=1, ts=ts)
+def _event(n: int) -> WatchAuditEventsResponse:
+    """One appended event whose cursor is `ts:<n>`."""
+    return WatchAuditEventsResponse(append=AuditEvent(), cursor=f"ts:{n}")
 
 
-def _transition(ts: int) -> Transition:
-    """One transition ending at `ts`. The end version is the cursor for live."""
-    return Transition(session_id="s1", start=_version(ts - 1), end=_version(ts))
+def _heartbeat() -> WatchAuditEventsResponse:
+    """A heartbeat carries no cursor."""
+    return WatchAuditEventsResponse(heartbeat=Heartbeat())
 
 
-def _encode(cursor: str) -> int:
-    """The cursor as a string, standing in for whatever a stream's cursor is."""
-    return int(cursor.removeprefix("ts:"))
+def _n(message: WatchAuditEventsResponse) -> int:
+    """The position a message stands for: its cursor, or -1 for a heartbeat."""
+    return int(message.cursor.removeprefix("ts:")) if message.cursor else -1
 
 
-def _decode(version: StateVersion) -> str:
-    return f"ts:{version.ts}"
+def _fresh() -> WatchAuditEventsRequest:
+    return WatchAuditEventsRequest(snapshot_size=1)
 
 
-def _resume_request(cursor: str | None, original: WatchRequest) -> WatchRequest:
-    """Re-open at or after the last version, as `WatchRequest.resume` documents."""
+def _resume_request(cursor: str | None, original: WatchAuditEventsRequest) -> WatchAuditEventsRequest:
+    """Re-open after the last cursor, as `WatchAuditEventsRequest.resume_cursor` documents."""
     if cursor is None:
-        return WatchRequest(initial=QuerySet(version=1))
-    return WatchRequest(resume=Resume(last_version=_version(_encode(cursor)), query_set=QuerySet(version=1)))
+        return _fresh()
+    return WatchAuditEventsRequest(resume_cursor=cursor)
 
 
 def test_python_stream_resume_with_cursor() -> None:
@@ -99,30 +102,29 @@ def test_python_stream_resume_with_cursor() -> None:
     binding = _watch_binding()
     reopened: list[str | None] = []
 
-    def open_stream(request: WatchRequest, options: object = None):
+    def open_stream(request: WatchAuditEventsRequest, options: object = None):
         # The first open is a fresh session; the reconnect carries a resume.
-        reopened.append(None if request.HasField("resume") else request.initial.version and "fresh")
+        reopened.append(None if request.resume_cursor else "fresh")
         if len(reopened) == 1:
-            yield _transition(1)
-            yield _transition(2)
-            yield _transition(3)
+            yield _event(1)
+            yield _event(2)
+            yield _event(3)
             raise UnavailableError("the node went away", code=Code.UNAVAILABLE)
         # The reconnect starts where the client left off, not at the beginning.
-        assert request.resume.last_version.ts == 3, (
-            f"the reconnect resumed at ts={request.resume.last_version.ts}, want 3"
+        assert request.resume_cursor == "ts:3", (
+            f"the reconnect resumed at {request.resume_cursor!r}, want ts:3"
         )
-        yield _transition(4)
-        yield _transition(5)
+        yield _event(4)
+        yield _event(5)
 
     seen: list[int] = []
     resume = ResumeOptions(
         resume=_resume_request,
-        cursor=lambda transition: _decode(transition.end),
-        max_retries=3,
-        on_cursor=lambda cursor, message: seen.append(_encode(cursor or "")),
+                max_retries=3,
+        on_cursor=lambda cursor, message: seen.append(int((cursor or "ts:0").removeprefix("ts:"))),
     )
 
-    versions = [t.end.ts for t in watch(binding, open_stream, WatchRequest(initial=QuerySet(version=1)), None, resume)]
+    versions = [_n(t) for t in watch(binding, open_stream, _fresh(), None, resume)]
 
     # Five transitions, no gap and no repeat: the reconnect resumed at 3 and
     # carried on with 4. Restarting would have replayed 1,2,3 and losing the
@@ -134,30 +136,29 @@ def test_python_stream_resume_with_cursor() -> None:
 def test_a_message_without_a_cursor_does_not_erase_the_remembered_one() -> None:
     """A heartbeat carries no cursor and must not reset the position to none."""
     binding = _watch_binding()
-    reopened: list[WatchRequest] = []
+    reopened: list[WatchAuditEventsRequest] = []
 
-    def open_stream(request: WatchRequest, options: object = None):
+    def open_stream(request: WatchAuditEventsRequest, options: object = None):
         reopened.append(request)
         if len(reopened) == 1:
-            yield _transition(1)
-            # A heartbeat: a Transition that repeats the current version and so
-            # has nothing new, which is what keeps an idle watch alive.
-            yield _transition(1)
+            yield _event(1)
+            # A heartbeat: it carries no cursor and so has nothing new, which is
+            # what keeps an idle watch alive.
+            yield _heartbeat()
             raise UnavailableError("the node went away", code=Code.UNAVAILABLE)
-        yield _transition(2)
+        yield _event(2)
 
     resume = ResumeOptions(
         resume=_resume_request,
-        cursor=lambda transition: _decode(transition.end),
-        max_retries=2,
+                max_retries=2,
     )
     versions = [
-        t.end.ts
-        for t in watch(binding, open_stream, WatchRequest(initial=QuerySet(version=1)), None, resume)
+        _n(t)
+        for t in watch(binding, open_stream, _fresh(), None, resume)
     ]
-    assert versions == [1, 1, 2]
-    assert reopened[1].resume.last_version.ts == 1, (
-        f"the reconnect resumed at ts={reopened[1].resume.last_version.ts}, want 1"
+    assert versions == [1, -1, 2]
+    assert reopened[1].resume_cursor == "ts:1", (
+        f"the reconnect resumed at {reopened[1].resume_cursor!r}, want 1"
     )
 
 
@@ -166,7 +167,7 @@ def test_a_failure_a_retry_cannot_answer_is_reported_not_spun_on() -> None:
     binding = _watch_binding()
     opens = 0
 
-    def open_stream(request: WatchRequest, options: object = None):
+    def open_stream(request: WatchAuditEventsRequest, options: object = None):
         nonlocal opens
         opens += 1
         raise UnimplementedError(
@@ -176,7 +177,7 @@ def test_a_failure_a_retry_cannot_answer_is_reported_not_spun_on() -> None:
 
     resume = ResumeOptions(resume=_resume_request, max_retries=5)
     with pytest.raises(UnimplementedError):
-        list(watch(binding, open_stream, WatchRequest(initial=QuerySet(version=1)), None, resume))
+        list(watch(binding, open_stream, _fresh(), None, resume))
     assert opens == 1, f"an unimplemented stream was opened {opens} times, want 1"
 
 
@@ -188,22 +189,22 @@ def test_without_a_resume_policy_the_stream_reopens_from_the_beginning() -> None
     notice the repeat.
     """
     binding = _watch_binding()
-    requests: list[WatchRequest] = []
+    requests: list[WatchAuditEventsRequest] = []
 
-    def open_stream(request: WatchRequest, options: object = None):
+    def open_stream(request: WatchAuditEventsRequest, options: object = None):
         requests.append(request)
         if len(requests) == 1:
-            yield _transition(1)
+            yield _event(1)
             raise UnavailableError("the node went away", code=Code.UNAVAILABLE)
-        yield _transition(2)
+        yield _event(2)
 
     versions = [
-        t.end.ts for t in watch(binding, open_stream, WatchRequest(initial=QuerySet(version=1)))
+        _n(t) for t in watch(binding, open_stream, _fresh())
     ]
     assert versions == [1, 2]
     assert len(requests) == 2
-    assert requests[1].HasField("initial"), "the default re-opened with a resume cursor"
-    assert requests[1].initial.version == 1, "and from the caller's original query set"
+    assert requests[1].resume_cursor == "", "the default re-opened with a resume cursor"
+    assert requests[1].snapshot_size == 1, "and from the caller's original request"
 
 
 class _EnvelopeServer:
@@ -225,7 +226,7 @@ class _EnvelopeServer:
             {
                 "error": {
                     "code": "unimplemented",
-                    "message": "loams.live.v1.LiveService/Watch is not in the standard variant",
+                    "message": "loams.admin.v1.AuditService/WatchAuditEvents is not in the standard variant",
                     "details": [json.loads(detail)],
                 }
             }
@@ -265,7 +266,7 @@ def test_a_stream_refusal_is_read_out_of_the_envelope() -> None:
 
     R7 and R8 on a stream: the refusal has to arrive as the reason the server
     gave, not as an empty stream and not as a bare `InternalError`. This is the
-    behaviour `live_watch` exists to pin against the corpus.
+    behaviour the former `live_watch` recording pinned against the corpus.
     """
     started = _EnvelopeServer("feature_not_in_variant")
     try:
@@ -274,95 +275,13 @@ def test_a_stream_refusal_is_read_out_of_the_envelope() -> None:
         # case below for why the corpus cannot serve that here.
         with Loams(started.url, proto_json=True) as client:
             with pytest.raises(FeatureNotInVariantError) as caught:
-                list(client.live.watch(WatchRequest(initial=QuerySet(version=1))))
+                list(client.modules["admin.audit"].watch(_fresh()))
     finally:
         started.close()
     assert caught.value.reason == "feature_not_in_variant", (
         f"the reason came back as {caught.value.reason!r}"
     )
     assert caught.value.hint is None or isinstance(caught.value.hint, str)
-
-
-def test_the_recorded_watch_case_replays_and_reports_the_refusal() -> None:
-    """The corpus half, which used to be an xfail on a premise that turned out false.
-
-    This test asserted that `live_watch` could not be replayed, on the reasoning
-    that connectrpc "cannot read this recording in any configuration" -- asking
-    for proto and getting the `+proto` label meant it parsed JSON as proto and
-    failed. Replaying the recorded bytes directly says otherwise:
-
-        messages: 0 | error: FeatureNotInVariantError: ... not in the standard variant
-
-    The recording is a valid Connect stream: one empty data frame, then a
-    JSON-encoded end-of-stream frame, under `application/connect+proto`. The
-    Connect protocol defines that end frame as JSON *whatever the codec is*, and
-    connectrpc implements it that way. `verify-corpus.mjs` was flagging the
-    same recording, because its encoder check judged every frame against the
-    codec label; both are corrected, and this is now an assertion rather than a
-    standing excuse.
-
-    It is worth being explicit about how that went wrong, because the failure mode
-    was not a bug report -- it was a plausible story. The observation that
-    connect-go reads the bytes happily sat next to "connectrpc cannot", and
-    the tidy conclusion was that connect-go sniffs where connectrpc is strict,
-    so the recording must be at fault. Both halves of that were unverified. The
-    cheap check nobody ran was: serve the exact bytes at the exact content-type and
-    see what the client does.
-    """
-    root = pathlib.Path(__file__).resolve().parent.parent.parent
-    recorded = json.loads((root / "fixtures" / "recorded" / "live_watch.json").read_text())
-    response_type = recorded["response"]["headers"]["content-type"]
-    body = base64.b64decode(recorded["response"]["bodyBase64"])
-
-    assert response_type == "application/connect+proto", (
-        f"the recording changed to {response_type!r}; the reason a proto client "
-        "reads is the JSON end frame the protocol requires under that label"
-    )
-
-    # The refusal is still in there, and still says what it is for.
-    payload = json.loads(body[5:].decode("utf-8"))
-    assert "error" in payload, "the recorded frame no longer carries a refusal"
-    assert payload["error"]["code"] == "unimplemented", (
-        f"the recorded refusal changed to {payload['error']['code']!r}"
-    )
-
-    class Handler(http.server.BaseHTTPRequestHandler):
-        protocol_version = "HTTP/1.1"
-
-        def log_message(self, *args: object) -> None:
-            """Keep the test output clean."""
-
-        def do_POST(self) -> None:
-            self.close_connection = True
-            self.rfile.read(int(self.headers.get("content-length", "0")))
-            self.send_response(200)
-            self.send_header("content-type", response_type)
-            self.send_header("content-length", str(len(body)))
-            self.send_header("connection", "close")
-            self.end_headers()
-            self.wfile.write(body)
-
-    httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    url = f"http://127.0.0.1:{httpd.server_address[1]}"
-    # Binding is not serving: without this the socket accepts into the backlog and
-    # every request hangs instead of erroring.
-    serving = threading.Thread(target=httpd.serve_forever, daemon=True)
-    serving.start()
-    try:
-        with Loams(url) as client:
-            with pytest.raises(FeatureNotInVariantError) as caught:
-                list(
-                    client.live.watch(WatchRequest(initial=QuerySet(version=1)))
-                )
-    finally:
-        httpd.shutdown()
-        httpd.server_close()
-        serving.join(timeout=5)
-
-    assert caught.value.reason == "feature_not_in_variant", (
-        f"the reason came back as {caught.value.reason!r}, so the recorded "
-        "refusal is not surviving the round trip"
-    )
 
 
 def test_the_async_stream_resumes_rather_than_restarts() -> None:
@@ -375,26 +294,26 @@ def test_the_async_stream_resumes_rather_than_restarts() -> None:
     binding = _watch_binding()
     reopened: list[str | None] = []
 
-    async def open_stream(request: WatchRequest, options: object = None):
-        reopened.append(None if request.HasField("resume") else "fresh")
+    async def open_stream(request: WatchAuditEventsRequest, options: object = None):
+        reopened.append(None if request.resume_cursor else "fresh")
         if len(reopened) == 1:
-            yield _transition(1)
-            yield _transition(2)
-            yield _transition(3)
+            yield _event(1)
+            yield _event(2)
+            yield _event(3)
             raise UnavailableError("the node went away", code=Code.UNAVAILABLE)
-        assert request.resume.last_version.ts == 3, (
-            f"the reconnect resumed at ts={request.resume.last_version.ts}, want 3"
+        assert request.resume_cursor == "ts:3", (
+            f"the reconnect resumed at {request.resume_cursor!r}, want ts:3"
         )
-        yield _transition(4)
-        yield _transition(5)
+        yield _event(4)
+        yield _event(5)
 
-    resume = ResumeOptions(resume=_resume_request, cursor=lambda t: _decode(t.end), max_retries=3)
+    resume = ResumeOptions(resume=_resume_request, max_retries=3)
 
     async def walk():
         return [
-            t.end.ts
+            _n(t)
             async for t in async_watch(
-                binding, open_stream, WatchRequest(initial=QuerySet(version=1)), None, resume
+                binding, open_stream, _fresh(), None, resume
             )
         ]
 
@@ -404,31 +323,31 @@ def test_the_async_stream_resumes_rather_than_restarts() -> None:
 
 
 def test_a_heartbeat_does_not_erase_the_cursor_on_the_async_path() -> None:
-    """A repeated version is not a cursor, and must not reset the reconnect."""
+    """A heartbeat is not a cursor, and must not reset the reconnect."""
     binding = _watch_binding()
-    reopened: list[WatchRequest] = []
+    reopened: list[WatchAuditEventsRequest] = []
 
-    async def open_stream(request: WatchRequest, options: object = None):
+    async def open_stream(request: WatchAuditEventsRequest, options: object = None):
         reopened.append(request)
         if len(reopened) == 1:
-            yield _transition(1)
-            yield _transition(1)
+            yield _event(1)
+            yield _heartbeat()
             raise UnavailableError("the node went away", code=Code.UNAVAILABLE)
-        yield _transition(2)
+        yield _event(2)
 
-    resume = ResumeOptions(resume=_resume_request, cursor=lambda t: _decode(t.end), max_retries=2)
+    resume = ResumeOptions(resume=_resume_request, max_retries=2)
 
     async def walk():
         return [
-            t.end.ts
+            _n(t)
             async for t in async_watch(
-                binding, open_stream, WatchRequest(initial=QuerySet(version=1)), None, resume
+                binding, open_stream, _fresh(), None, resume
             )
         ]
 
-    assert asyncio.run(walk()) == [1, 1, 2]
-    assert reopened[1].resume.last_version.ts == 1, (
-        f"the async reconnect resumed at ts={reopened[1].resume.last_version.ts}, want 1"
+    assert asyncio.run(walk()) == [1, -1, 2]
+    assert reopened[1].resume_cursor == "ts:1", (
+        f"the async reconnect resumed at {reopened[1].resume_cursor!r}, want 1"
     )
 
 
@@ -437,7 +356,7 @@ def test_an_unimplemented_async_stream_is_reported_not_spun_on() -> None:
     binding = _watch_binding()
     opens = 0
 
-    async def open_stream(request: WatchRequest, options: object = None):
+    async def open_stream(request: WatchAuditEventsRequest, options: object = None):
         nonlocal opens
         opens += 1
         raise UnimplementedError(
@@ -451,7 +370,7 @@ def test_an_unimplemented_async_stream_is_reported_not_spun_on() -> None:
         return [
             t
             async for t in async_watch(
-                binding, open_stream, WatchRequest(initial=QuerySet(version=1)), None, resume
+                binding, open_stream, _fresh(), None, resume
             )
         ]
 
@@ -474,7 +393,7 @@ def test_an_async_stream_refusal_is_read_out_of_the_envelope() -> None:
     async def walk() -> None:
         try:
             async with AsyncLoams(started.url, proto_json=True) as client:
-                async for _ in client.live.watch(WatchRequest(initial=QuerySet(version=1))):
+                async for _ in client.modules["admin.audit"].watch(_fresh()):
                     pass
         finally:
             started.close()
@@ -489,7 +408,7 @@ def test_an_async_stream_refusal_is_read_out_of_the_envelope() -> None:
 def test_async_loams_stream_reaches_the_same_failure() -> None:
     """`AsyncLoams.stream(...)` is a third door into the same machinery.
 
-    The module call (`client.live.watch`) and the generic `stream` are separate
+    The module call (`client.modules["admin.audit"].watch`) and the generic `stream` are separate
     wirings into `async_watch`, and the coroutine bug took out both. This one
     takes explicit `resume_options`, so it is the shape a caller who cares about
     the cursor would reach for.
@@ -500,10 +419,10 @@ def test_async_loams_stream_reaches_the_same_failure() -> None:
         try:
             async with AsyncLoams(started.url, proto_json=True) as client:
                 async for _ in client.stream(
-                    "live",
+                    "admin.audit",
                     "watch",
-                    WatchRequest(initial=QuerySet(version=1)),
-                    resume_options=ResumeOptions(resume=_resume_request, cursor=lambda t: _decode(t.end)),
+                    _fresh(),
+                    resume_options=ResumeOptions(resume=_resume_request, ),
                 ):
                     pass
         finally:
@@ -525,7 +444,7 @@ def test_a_binding_error_is_raised_when_the_stream_is_opened_not_iterated() -> N
     async def open_bad_module() -> None:
         async with AsyncLoams("http://127.0.0.1:1") as client:
             with pytest.raises(LoamsError) as caught:
-                client.stream("nosuchmodule", "watch", WatchRequest(initial=QuerySet(version=1)))
+                client.stream("nosuchmodule", "watch", _fresh())
             assert "nosuchmodule" in str(caught.value)
 
     asyncio.run(open_bad_module())
@@ -580,7 +499,7 @@ class _ExpiringStreamServer:
         ).encode()
         refusal_frame = bytes([0x02]) + len(refusal).to_bytes(4, "big") + refusal
 
-        message = _transition(1).SerializeToString()
+        message = _event(1).SerializeToString()
         message_frame = bytes([0x00]) + len(message).to_bytes(4, "big") + message
         # The end-of-stream frame carries the end-stream JSON document, which in
         # Connect is at least `{}`. A zero-length payload here parses as nothing
@@ -676,7 +595,7 @@ def test_a_stream_refreshes_its_token_and_reconnects() -> None:
     fetches, source = _expiring_fetch()
     try:
         with Loams(started.url, auth=source) as client:
-            versions = [t.end.ts for t in client.live.watch(WatchRequest(initial=QuerySet(version=1)))]
+            versions = [_n(t) for t in client.modules["admin.audit"].watch(_fresh())]
     finally:
         started.close()
 
@@ -712,8 +631,8 @@ def test_an_async_stream_refreshes_its_token_and_reconnects() -> None:
     async def walk() -> list[int]:
         async with AsyncLoams(started.url, auth=async_refreshing(fetch)) as client:
             return [
-                t.end.ts
-                async for t in client.live.watch(WatchRequest(initial=QuerySet(version=1)))
+                _n(t)
+                async for t in client.modules["admin.audit"].watch(_fresh())
             ]
 
     try:
@@ -739,7 +658,7 @@ def test_a_stream_refreshes_at_most_once() -> None:
     try:
         with Loams(started.url, auth=source) as client:
             with pytest.raises(TokenExpiredError):
-                list(client.live.watch(WatchRequest(initial=QuerySet(version=1))))
+                list(client.modules["admin.audit"].watch(_fresh()))
     finally:
         started.close()
 
@@ -752,7 +671,7 @@ def test_a_stream_refreshes_at_most_once() -> None:
 def test_the_sync_client_stream_reads_a_message() -> None:
     """`Loams.stream(module, call, request)` -- the generic door -- on the sync side.
 
-    `client.live.watch(...)` is the other door, and it is covered. This one was
+    `client.modules["admin.audit"].watch(...)` is the other door, and it is covered. This one was
     not called at all: the sync generic path had only its *refusals* tested, which
     is the shape of gap that leaves the success path unexecuted -- the same shape
     as `AsyncLoams.stream` returning a coroutine, which the async refusals never
@@ -764,9 +683,9 @@ def test_the_sync_client_stream_reads_a_message() -> None:
     try:
         with Loams(started.url, api_key="fresh") as client:
             versions = [
-                t.end.ts
+                _n(t)
                 for t in client.stream(
-                    "live", "watch", WatchRequest(initial=QuerySet(version=1))
+                    "admin.audit", "watch", _fresh()
                 )
             ]
     finally:
@@ -774,40 +693,35 @@ def test_the_sync_client_stream_reads_a_message() -> None:
     assert versions == [1], f"the sync generic stream produced {versions}"
 
 
-def test_a_resume_with_no_cursor_restarts_from_the_original_request() -> None:
-    """`ResumeOptions(resume=...)` with no `cursor` cannot build a resume field.
+def test_a_resume_that_returns_the_original_request_restarts_from_it() -> None:
+    """`ResumeOptions(resume=...)` decides what the reconnect sends.
 
-    `WatchRequest.resume` is a message, not a string, so a cursor has to be packed
-    into it. With no `cursor=` given, `cursor_field` is asked for a `cursor` field
-    that `Transition` does not have, so there is nothing to resume from and the
-    reconnect replays the original request. That is the documented fallback, and
-    it is the *only* correct answer: sending a resume with an empty cursor would
-    tell the server to resume from nothing, which reads as "from the beginning of
-    time" or as a malformed request depending on the server.
+    A resume callable that hands back the original request re-opens from the
+    beginning, which is correct -- and loses nothing but time -- for a stream
+    whose snapshot is complete. The cursor is still tracked, but the caller chose
+    not to use it, and the SDK does not second-guess that.
     """
     binding = _watch_binding()
-    requests: list[WatchRequest] = []
+    requests: list[WatchAuditEventsRequest] = []
 
-    def open_stream(request: WatchRequest, options: object = None):
+    def open_stream(request: WatchAuditEventsRequest, options: object = None):
         requests.append(request)
         if len(requests) == 1:
-            yield _transition(1)
+            yield _event(1)
             raise UnavailableError("the node went away", code=Code.UNAVAILABLE)
-        yield _transition(2)
+        yield _event(2)
 
-    # A resume callable, but no cursor: the default cursor lookup finds nothing.
+    # A resume callable that ignores the cursor.
     resume = ResumeOptions(
         resume=lambda _cursor, original: original,
         max_retries=3,
     )
 
-    versions = [t.end.ts for t in watch(binding, open_stream, WatchRequest(initial=QuerySet(version=1)), None, resume)]
+    versions = [_n(t) for t in watch(binding, open_stream, _fresh(), None, resume)]
 
     assert versions == [1, 2], f"the stream produced {versions}"
     assert len(requests) == 2, f"the stream was opened {len(requests)} times, want 2"
-    assert not requests[1].HasField("resume"), (
-        "a resume was sent with no cursor, which the server cannot act on"
-    )
+    assert requests[1].resume_cursor == "", "the reconnect sent a cursor the caller did not ask for"
 
 
 def test_on_cursor_sees_every_message_and_the_latest_value() -> None:
@@ -818,16 +732,15 @@ def test_on_cursor_sees_every_message_and_the_latest_value() -> None:
 
     resume = ResumeOptions(
         resume=_resume_request,
-        cursor=lambda t: _decode(t.end),
-        on_cursor=lambda cursor, message: seen.append((cursor, message.end.ts)),
+        on_cursor=lambda cursor, message: seen.append((cursor, _n(message))),
     )
 
     versions = [
-        t.end.ts
+        _n(t)
         for t in watch(
             binding,
-            lambda request, options=None: iter([_transition(1), _transition(2), _transition(3)]),
-            WatchRequest(initial=QuerySet(version=1)),
+            lambda request, options=None: iter([_event(1), _event(2), _event(3)]),
+            _fresh(),
             None,
             resume,
         )
@@ -850,7 +763,7 @@ def test_resume_options_can_declare_a_call_unsafe() -> None:
     binding = _watch_binding()
     opens = 0
 
-    def open_stream(request: WatchRequest, options: object = None):
+    def open_stream(request: WatchAuditEventsRequest, options: object = None):
         nonlocal opens
         opens += 1
         raise UnavailableError("the node went away", code=Code.UNAVAILABLE)
@@ -863,7 +776,7 @@ def test_resume_options_can_declare_a_call_unsafe() -> None:
             watch(
                 binding,
                 open_stream,
-                WatchRequest(initial=QuerySet(version=1)),
+                _fresh(),
                 None,
                 resume,
             )
@@ -875,8 +788,8 @@ def test_resume_options_can_declare_a_call_unsafe() -> None:
 
 
 def test_a_module_and_its_repr_name_themselves() -> None:
-    """`repr(loams.live)` is what a debugger shows, so it has to say which module
+    """`repr(loams.sql)` is what a debugger shows, so it has to say which module
     and which service -- two modules over the same service otherwise look alike."""
     with Loams("http://127.0.0.1:1") as client:
-        text = repr(client.live)
-    assert "live" in text and "LiveService" in text, f"the module repr was {text!r}"
+        text = repr(client.vector)
+    assert "vector" in text and "QueryService" in text, f"the module repr was {text!r}"

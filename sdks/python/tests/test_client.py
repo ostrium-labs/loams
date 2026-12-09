@@ -31,7 +31,7 @@ import pytest
 from loams import AsyncLoams, Loams
 from loams._gen.facade import PROTO_PACKAGES, PROTO_REV
 from loams.instance.v1.instance_pb2 import GetInstanceRequest
-from loams.live.v1.live_pb2 import WatchRequest
+from loams.admin.v1.audit_pb2 import WatchAuditEventsRequest
 from loams.runtime.errors import LoamsError
 
 ENDPOINT = "http://127.0.0.1:1"  # never dialled by these tests
@@ -123,8 +123,8 @@ def test_the_session_store_is_empty_on_both_clients(factory) -> None:
 @pytest.mark.parametrize("factory", [Loams, AsyncLoams])
 def test_binding_names_the_rpc_it_will_call(factory) -> None:
     client = factory(ENDPOINT)
-    binding = client.binding("live", "watch")
-    assert binding.rpc == "loams.live.v1.LiveService/Watch", (
+    binding = client.binding("admin.audit", "watch")
+    assert binding.rpc == "loams.admin.v1.AuditService/WatchAuditEvents", (
         f"the binding named {binding.rpc!r}, which is not the RPC"
     )
     assert binding.streaming == "server"
@@ -140,7 +140,7 @@ def test_binding_refuses_a_module_the_generator_has_not_seen(factory) -> None:
     # `loams.vector` is a second facade name on `QueryService/Search` (SDKP P0a).
     assert client.binding("vector", "search").method == "Search"
     with pytest.raises(LoamsError):
-        client.binding("live", "nosuchcall")
+        client.binding("admin.audit", "nosuchcall")
 
 
 # -- invalidating the catalogue ------------------------------------------------
@@ -214,11 +214,11 @@ def test_paginate_refuses_a_call_the_binding_does_not_name(factory) -> None:
 @pytest.mark.parametrize("factory", [Loams, AsyncLoams])
 def test_stream_refuses_an_unknown_module_and_call(factory) -> None:
     client = factory(ENDPOINT)
-    request = WatchRequest()
+    request = WatchAuditEventsRequest()
     if factory is Loams:
         for module, call, expected in (
             ("nosuchmodule", "watch", "nosuchmodule"),
-            ("live", "nosuchcall", "nosuchcall"),
+            ("admin.audit", "nosuchcall", "nosuchcall"),
         ):
             with pytest.raises(LoamsError) as caught:
                 client.stream(module, call, request)
@@ -229,7 +229,7 @@ def test_stream_refuses_an_unknown_module_and_call(factory) -> None:
         with pytest.raises(LoamsError) as by_module:
             client.stream("nosuchmodule", "watch", request)
         with pytest.raises(LoamsError) as by_call:
-            client.stream("live", "nosuchcall", request)
+            client.stream("admin.audit", "nosuchcall", request)
         assert "nosuchmodule" in str(by_module.value)
         assert "nosuchcall" in str(by_call.value)
 
@@ -277,12 +277,12 @@ def test_no_credential_at_all_builds_no_token_source(factory) -> None:
 
 @pytest.mark.parametrize("factory", [Loams, AsyncLoams])
 def test_a_module_repr_names_its_module_and_service(factory) -> None:
-    """`repr(loams.live)` is what a debugger prints, and `tables` and `live` are two
+    """`repr(loams.sql)` is what a debugger prints, and `vector` and `search` are two
     names over the same service -- so the repr has to carry both to tell them
     apart."""
     client = factory(ENDPOINT)
-    assert repr(client.live) == "<loams.live (loams.live.v1.LiveService)>"
-    assert repr(client.tables) == "<loams.tables (loams.live.v1.LiveService)>"
+    assert repr(client.search) == "<loams.search (loams.collection.v1.QueryService)>"
+    assert repr(client.vector) == "<loams.vector (loams.collection.v1.QueryService)>"
     assert repr(client.instance) == "<loams.instance (loams.instance.v1.InstanceService)>"
 
 
@@ -304,10 +304,10 @@ def test_paginate_names_a_call_the_module_does_not_have(factory) -> None:
     request = GetInstanceRequest()
 
     async def drain() -> None:
-        async for _ in client.paginate("live", "nosuchcall", request):
+        async for _ in client.paginate("admin.audit", "nosuchcall", request):
             pass
 
     message = _refusal(lambda: drain() if factory is AsyncLoams else list(
-        client.paginate("live", "nosuchcall", request)
+        client.paginate("admin.audit", "nosuchcall", request)
     ))
     assert "nosuchcall" in message, f"the refusal does not name the call: {message}"

@@ -5,7 +5,7 @@ were actually **run**, because `required.mjs` is explicit that `ran` is the only
 thing that counts: "a test that passes without touching a required fixture has
 not run it."
 
-All 28 required fixtures are exercised through the Connect runtime and the
+All 23 required fixtures are exercised through the Connect runtime and the
 typed error hierarchy, meeting the 100% bar of design §44 §10.4 (D617).
 """
 
@@ -31,12 +31,6 @@ from loams.instance.v1.instance_pb2 import (
     GetInstanceResponse,
     WhoAmIRequest,
     WhoAmIResponse,
-)
-from loams.live.v1.live_pb2 import (
-    QueryRequest,
-    QueryResponse,
-    WatchRequest,
-    Transition,
 )
 from loams.approvals.v1.approvals_pb2 import (
     DecideApprovalRequest,
@@ -76,11 +70,6 @@ REACHABLE_FIXTURES = (
     "instance_who_am_i_grpc_web_json",
     "instance_who_am_i_json",
     "instance_who_am_i_proto",
-    "live_query_grpc_web",
-    "live_query_grpc_web_json",
-    "live_query_json",
-    "live_query_proto",
-    "live_watch",
     "mock_error_approval_already_decided",
     "mock_error_approval_expired",
     "mock_error_approval_stale_revision",
@@ -118,26 +107,6 @@ RPC_INFOS: dict[str, tuple[MethodInfo, bool]] = {
             idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
         ),
         False,
-    ),
-    "/loams.live.v1.LiveService/Query": (
-        MethodInfo(
-            name="Query",
-            service_name="loams.live.v1.LiveService",
-            input=QueryRequest,
-            output=QueryResponse,
-            idempotency_level=IdempotencyLevel.NO_SIDE_EFFECTS,
-        ),
-        False,
-    ),
-    "/loams.live.v1.LiveService/Watch": (
-        MethodInfo(
-            name="Watch",
-            service_name="loams.live.v1.LiveService",
-            input=WatchRequest,
-            output=Transition,
-            idempotency_level=IdempotencyLevel.UNKNOWN,
-        ),
-        True,
     ),
     "/loams.approvals.v1.ApprovalService/DecideApproval": (
         MethodInfo(

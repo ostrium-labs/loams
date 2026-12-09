@@ -16,11 +16,7 @@
 // ## The two servers, and why both are needed
 //
 // `loams dev` is the **primary** target (D617). It answers a successful unary
-// call and both structured-reason refusals, in every encoding. It is run with
-// `--no-live`: the unavailable-service cases are `loams.live.v1` refusing with
-// `feature_not_in_variant`, which is what that package answers while Live is not
-// running. With Live on (the default since LV1 Task 12) the same RPCs reach the
-// running Live server instead and answer `not_found`.
+// call in every encoding.
 //
 // It cannot answer a paged list, an idempotency-keyed mutation or a resumable
 // stream, because `loams.collection.v1` has not landed and the app packages are
@@ -111,17 +107,6 @@ const RPCS = [
     reason: null,
     pinnedBy: ['R9'],
   },
-  {
-    name: 'live_query',
-    path: '/loams.live.v1.LiveService/Query',
-    about:
-      'The unavailable-service path on a unary RPC: the corpus is recorded from ' +
-      '`loams dev --no-live`, so `loams.live.v1` is not running and every one of ' +
-      'its RPCs answers `unimplemented` with reason `feature_not_in_variant` and ' +
-      'the variant in `metadata`.',
-    reason: 'feature_not_in_variant',
-    pinnedBy: ['R5', 'R8'],
-  },
 ];
 
 /** The encodings a case is recorded in. */
@@ -155,24 +140,6 @@ const ENCODINGS = [
     bodyBase64: 'AAAAAAJ7fQ==',
   },
 ];
-
-/**
- * The refusal on a server stream. It is its own case because the answer is not
- * an HTTP status: the refusal arrives inside the Connect streaming envelope, so
- * a client that only reads status codes sees a 200 and no error.
- */
-const STREAM_CASE = {
-  name: 'live_watch',
-  path: '/loams.live.v1.LiveService/Watch',
-  about:
-    'The unavailable-service path on a server stream: the refusal arrives ' +
-    'inside the Connect streaming envelope, not as an HTTP status. An SDK that ' +
-    'reports it has to read the envelope.',
-  reason: 'feature_not_in_variant',
-  contentType: 'application/connect+proto',
-  // flags 0, length 0, then a zero-length request message.
-  bodyBase64: 'AAAAAAA=',
-};
 
 /** Headers worth recording; `date` and friends change on every call. */
 const KEEP = ['content-type', 'grpc-status', 'grpc-message', 'loams-consistency-token'];
@@ -214,7 +181,7 @@ const VOLATILE_BY_FIXTURE = {
   instance_get_instance_grpc_web_json: ['response.bodyBase64'],
 };
 
-/** Builds the `loams dev` case list: each RPC in each encoding, plus the stream. */
+/** Builds the `loams dev` case list: each RPC in each encoding. */
 function loamsDevCases() {
   const out = [];
   for (const rpc of RPCS) {
@@ -244,22 +211,6 @@ function loamsDevCases() {
       });
     }
   }
-  out.push({
-    name: STREAM_CASE.name,
-    about: STREAM_CASE.about,
-    kind: 'error',
-    transport: 'connect',
-    required: LOAMS_DEV_REQUIRED,
-    pinnedBy: ['R5', 'R7', 'R8'],
-    request: {
-      method: 'POST',
-      path: STREAM_CASE.path,
-      headers: { 'content-type': STREAM_CASE.contentType },
-      bodyBase64: STREAM_CASE.bodyBase64,
-    },
-    expect: { status: 200, reason: STREAM_CASE.reason },
-    framed: true,
-  });
   return out;
 }
 
@@ -1652,10 +1603,11 @@ const UNPRODUCIBLE_REASONS = [
     reason: 'feature_not_in_variant',
     code: 'unimplemented',
     why:
-      'Recorded, but only from `loams dev` — `loams-apps-mock` serves every ' +
-      'package it has, so there is no variant to be outside of. That is the ' +
-      'point of the case, and it is why the primary target keeps it.',
-    standIn: 'live_query_json',
+      "Recorded from `loams dev`'s default build, which carries no `graph` " +
+      'feature, so the graph app steps are refused with this reason ' +
+      '(`app_graph`); `loams-apps-mock` serves every package it has, so there ' +
+      'is no variant to be outside of.',
+    standIn: 'app_graph',
   },
   {
     reason: 'invalid_argument',
@@ -2797,7 +2749,7 @@ async function main() {
     const base = process.env.LOAMS_TEST_ENDPOINT;
     if (!base) {
       throw new Error(
-        'LOAMS_TEST_ENDPOINT is not set; `loams dev --no-live` must be running to record the ' +
+        'LOAMS_TEST_ENDPOINT is not set; `loams dev` must be running to record the ' +
           'primary half of the corpus (see sdks/conformance/run.sh)',
       );
     }
