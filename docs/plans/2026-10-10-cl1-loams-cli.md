@@ -61,14 +61,14 @@ The exit is the checklist under "Exit criteria for production", with the owning 
 **Spec:**
 - [§30](../design/30-loams-cli.md) (all), D281–D299 and Q281–Q294 in the [decision log](../design/13-decision-log.md).
 - [§44](../design/44-unified-api-and-sdks.md) §4–§7 (API rules, the catalogue, `feature_not_in_variant`, streams), including its paragraph on the binary variants.
-- [§45](../design/45-loams-live-production.md) §13 (`@loams/live-cli`, `loams live deploy`) and [LV1](2026-10-08-lv1-live-production.md) Tasks 10, 12, 13, 23, 29, 30, 37.
-- [§46](../design/46-loams-postgres-production.md) §4 (the API), §18 (single-node mode, D719) and [PG2](2026-10-08-pg2-postgres-production.md) Tasks 1, 9, 25, 56, 57.
-- [§47](../design/47-loams-sql-production.md) §11 (`loams.sqldb.v1`) and [SQ1 (TiDB)](2026-10-08-sq1-loams-sql-tidb.md) Tasks 7, 12, 20.
+- §45 §13 (`@loams/live-cli`, `loams live deploy`) and LV1 Tasks 10, 12, 13, 23, 29, 30, 37.
+- §46 §4 (the API), §18 (single-node mode, D719) and PG2 Tasks 1, 9, 25, 56, 57.
+- §47 §11 (`loams.sqldb.v1`) and SQ1 (TiDB) Tasks 7, 12, 20.
 - [§48](../design/48-loams-graph-production.md) and [GR1](2026-10-08-gr1-graph-production.md) Tasks 1–8 (`loams.graph.v1`, the `graph` feature, Q675).
-- [§49](../design/49-loams-house-production.md) §17–§18.2 and [HS1](2026-10-08-hs1-house-production.md) Tasks 7, 8, 26, 28 (`loams-fabric house`, `loams.house.v1`, the analytics-engine download).
+- §49 §17–§18.2 and HS1 Tasks 7, 8, 26, 28 (`loams-fabric house`, `loams.house.v1`, the analytics-engine download).
 - [§19](../design/19-console-identity-and-agents.md) §5 and [MT1](2026-10-02-mt1-authentik-identity.md) Task 5 (`loams login`, the device flow, the `loams-cli` OAuth client).
 - [§50](../design/50-loams-desktop-daemon.md) and [DD1](2026-10-09-dd1-desktop-daemon.md) Task 9 (the daemon supervises the desktop's `loams dev`).
-- [§41](../design/41-multitenant-byoc-control-plane.md) §5 (`cluster enrol`, renamed `loams byoc enrol` by Q-CL1-4).
+- §41 §5 (`cluster enrol`, renamed `loams byoc enrol` by Q-CL1-4).
 
 ## Global Constraints
 

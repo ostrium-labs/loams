@@ -34,7 +34,7 @@
 - [`docs/design/40-loams-systemone.md`](../design/40-loams-systemone.md): §7.3, §7.4, §7.5, §8, §9.5, §12; [decision log](../design/13-decision-log.md) (D528–D530, D538, D537).
 - [`docs/design/50-loams-desktop-daemon.md`](../design/50-loams-desktop-daemon.md): §3 (architecture), §4.1 (crates, `loams-agentd-link` kept for Loams Bot), §4.3 (headless guard), §5.2 (runtime directory), §7 (RPC security, roles, scoped run tokens), §10.4 to §10.6 (tools, approvals, harnesses), §12 (secrets), §15 (packaging).
 - [`docs/design/53-studio-ade.md`](../design/53-studio-ade.md): §4.1 (manifest `modes`), §4.5 (what both modes share: settings, dock, notifications), §6.1 to §6.3 (`loams.agentd.v1`, the desktop proxy, the remote `studio` role), §8.3 (plugin trust tiers).
-- [`docs/design/39-software-factory-and-loams-bot.md`](../design/39-software-factory-and-loams-bot.md) §5 (A2A), §8 (approvals, D-SF-9), §9 (D-SF-11), §13 (Loams Bot in the apps; its "zeron fork" paragraph is superseded by §50 and this plan's Ruling R6).
+- `docs/design/39-software-factory-and-loams-bot.md` §5 (A2A), §8 (approvals, D-SF-9), §9 (D-SF-11), §13 (Loams Bot in the apps; its "zeron fork" paragraph is superseded by §50 and this plan's Ruling R6).
 - [DD1](2026-10-09-dd1-desktop-daemon.md) (shared contracts, Tasks 9, 11, 14, 19, 22 and rulings T1-2, T3-1), [SD1](2026-10-13-sd1-studio-ade.md) (shared contracts, Tasks 4 to 6, 13, 14, 18), [SO1](2026-10-02-so1-systemone.md).
 - Upstream, read in Task 0: `FluidInference/FluidUse` (`README.md`, `Package.swift`, `Sources/FluidUse`), the `FluidInference/laya-coreml` model card and `config.json`, `FluidInference/mobius` `models/computer-use/laya/coreml`.
 

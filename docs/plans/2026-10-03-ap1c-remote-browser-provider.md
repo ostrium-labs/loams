@@ -20,7 +20,7 @@
 
 ## Milestone AP1c: the remote browser provider
 
-Design references: [§42 §4](../design/42-cloudflare-2026-betas.md), [§37 §18.14](../design/37-desktop-and-mobile-apps.md), [§30](../design/30-loams-cli.md) D288 (secrets by reference), [§39](../design/39-software-factory-and-loams-bot.md) §6 (the credential broker), and the [remote browser provider document](../remote-browser-provider.md).
+Design references: [§42 §4](../design/42-cloudflare-2026-betas.md), [§37 §18.14](../design/37-desktop-and-mobile-apps.md), [§30](../design/30-loams-cli.md) D288 (secrets by reference), §39 §6 (the credential broker), and the [remote browser provider document](../remote-browser-provider.md).
 
 - [x] **Task 0: Read the interface, and spike it live.** Read Cloudflare's CDP, Kitesurf, guardrails, limits and pricing pages and record the facts in §42 §2 and in the provider document.
   - **Done (2026-10-03):** the endpoint, the bearer authentication, `keep_alive`, `browser=kitesurf` and its `keep_alive` incompatibility, the guardrails header and **its non-support on Kitesurf**, Kitesurf's three documented limitations, the per-plan limits, the pricing, and the answer to Q565 (Browser Run is GA on Free and Paid plans; Kitesurf is in beta and closed source).

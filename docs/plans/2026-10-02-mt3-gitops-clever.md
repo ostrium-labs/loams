@@ -20,7 +20,7 @@
 **Spec:**
 - [§38](../design/38-knative-authentik-gitops.md) §4.4, §6 (all), §9, §12 Q447, Q449, Q453.
 - [§25](../design/25-clever-cloud-stack.md) §5 (the operator fork), §6 (layout, waves, health), Q-RT-11.
-- [IA1](2026-10-21-ia1-identity-authz.md) (it supersedes MT1 Task 1); [MT2](2026-10-02-mt2-knative.md) Task 1.
+- [IA1](2026-10-21-ia1-identity-authz.md) (it supersedes MT1 Task 1); MT2 Task 1.
 
 ## Global Constraints
 
@@ -131,7 +131,7 @@ From §25: the umbrella chart, the root `Application`, the existing health custo
 
 | Item | Where |
 |---|---|
-| Tenant onboarding through Git, upgrade rings, hub-and-spoke or per-cluster Argo CD, the BYOC agent | [MT4](2026-10-02-mt4-byoc-control-plane.md) (open source since 2026-10-02, D540; this row said `loams-platform`) |
+| Tenant onboarding through Git, upgrade rings, hub-and-spoke or per-cluster Argo CD, the BYOC agent | MT4 (open source since 2026-10-02, D540; this row said `loams-platform`) |
 | A real CKE apply | Manual, after the owner's account decision |
 
 ## PR sizes

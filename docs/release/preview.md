@@ -53,7 +53,7 @@ Everything new is **preview**; the default stack is 0.1.3's.
   House pipe's cursor, and balances on any node. Threshold and access notifications reach the
   console, and email when `LOAMS_METER_MAIL_FROM` and `LOAMS_METER_RESEND_API_KEY_FILE` (a
   sending-only Resend key) are set. The Stripe, Lago and OpenMeter exports run on a 5-minute
-  schedule ([guide](../guides/meter-exports.md)). The meter needs a source build with the
+  schedule (guide). The meter needs a source build with the
   `loams` feature `meter`; the release images do not include it.
 - **The cluster CA (design 83)** and `loams ca`, behind the off-by-default `transport` feature.
   No cluster traffic uses it yet.
@@ -72,7 +72,7 @@ Everything new is **preview** and off by default; the default stack is 0.1.2's.
   `loams-gateway`, with `loams risingwave|flink|spark` and the console's Engines pages.
 - **The Temporal gateway** as the `temporal-gateway` profile, with schedules, visibility, updates,
   batch operations and SDK legs for Go, TypeScript, Python, Java, .NET, Ruby, PHP and Rust
-  ([guide and matrix](../guides/durable/temporal-gateway.md)). Airflow and DBOS run on Loams
+  (guide and matrix). Airflow and DBOS run on Loams
   Postgres.
 - **Loams Meter:** usage metering, entitlement gates, the billing view and exporters (Stripe,
   OpenMeter, Lago). Webhook secrets are sealed with `LOAMS_METER_SECRETS_KEY_FILE` (default
@@ -858,5 +858,5 @@ Report anything you find through [SECURITY.md](../../SECURITY.md), not in a publ
 
 - [Publishing](publishing.md): how the images reach `ghcr.io/ostrium-labs`.
 - [Private networking (§43)](../design/43-private-networking.md) and
-  [multi-tenant BYOC control plane (§41)](../design/41-multitenant-byoc-control-plane.md): where
+  multi-tenant BYOC control plane (§41): where
   the managed BYOC path goes next.

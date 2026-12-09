@@ -18,7 +18,7 @@ Don't rent a cloud. Loam it. Build, understand, and contribute to Loams: open-so
 | Run Loams | [Running Loams](release/preview.md): Docker Compose, a tailnet, a console you deploy yourself |
 | Use Loams Studio (The Field), the agentic development environment | [Studio guides](guides/studio/index.md), including [a remote agentd](guides/studio/remote-agentd.md) for the browser |
 | Package or release Loams | [Packaging](release/packaging.md), [publishing](release/publishing.md), and [signing](release/signing.md) |
-| Build a plugin | [Plugin documentation](../plugins/docs/README.md) and [marketplace publishing](marketplace/publishing.md) |
+| Build a plugin | [Plugin documentation](../plugins/docs/README.md) and marketplace publishing |
 
 ## Explore the platform
 
@@ -31,7 +31,6 @@ Don't rent a cloud. Loam it. Build, understand, and contribute to Loams: open-so
 | [sdk/](sdk/) | Runtime contract and cross-language fixtures |
 | [build-from-source/](build-from-source/README.md) | Toolchains and platform prerequisites |
 | [release/](release/) | Distribution, signing, and publishing policy |
-| [ecosystem/](ecosystem/) | Deploy buttons and ecosystem integrations |
 | [wiki/](wiki/README.md) | Contributor and maintainer guides |
 
 Additional references: [the headless browser](headless-browser.md) (the [remote browser provider](remote-browser-provider.md) it replaced), [architecture review](architecture-review-and-recommendations.md), and [backlog analysis](open-issues-analysis.md).

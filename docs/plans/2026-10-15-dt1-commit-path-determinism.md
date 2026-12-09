@@ -22,8 +22,8 @@
 
 **Spec:**
 - [§55](../design/55-commit-path-determinism.md) (all of it).
-- [§31](../design/31-loams-router-and-verification.md) §7.1, §13; [§12](../design/12-roadmap-testing-risks.md) §2 items 1–3; [§13](../design/13-decision-log.md) D28, D313, D314, D744.
-- [RT1](2026-10-01-rt1-postgres-slice-and-sim.md) Tasks 1–2 (`loams-detsim`), Global Constraints ("Bit-exact simulation") and Rulings 1 and 6.
+- §31 §7.1, §13; [§12](../design/12-roadmap-testing-risks.md) §2 items 1–3; [§13](../design/13-decision-log.md) D28, D313, D314, D744.
+- RT1 Tasks 1–2 (`loams-detsim`), Global Constraints ("Bit-exact simulation") and Rulings 1 and 6.
 - [M0.4](2026-09-24-m0.4-workers-links-gates.md) (the seeded simulation and the crash gate), [M0.1](2026-09-23-m0.1-storage-primitives.md) (`FaultyStore`).
 - D541 and D552 for Task 19.
 

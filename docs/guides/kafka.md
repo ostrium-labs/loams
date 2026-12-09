@@ -48,7 +48,7 @@ Your apps need a Kafka endpoint, and Loams can give them one of two (design §80
 | Where the broker runs | On the Loams VM, next to the engine | Confluent's managed cluster, ideally in the VM's cloud and region |
 | Who your apps talk to | `127.0.0.1:9093` on the VM (or over your tailnet) | Confluent's bootstrap endpoint, with your own Confluent keys |
 | How data reaches Loams | Directly: it is Loams' own Kafka front | `loams-fabric connect` reads topics into Loams streams and writes streams to topics ([confluent-cloud.md](connectors/confluent-cloud.md)) |
-| Cost | The VM's disk and CPU | Confluent's bill; Loams bounds only its own share ([byoc/confluent.md](byoc/confluent.md) §6) |
+| Cost | The VM's disk and CPU | Confluent's bill; Loams bounds only its own share (byoc/confluent.md §6) |
 | Kafka features | All but transactions (preview) | Everything Confluent offers, transactions included |
 | Status | Preview | Preview (CC1) |
 
@@ -74,7 +74,7 @@ With `confluent`, install.sh turns on the `connectors` profile, adds `apikey` to
 and per sink into `connect/instances/` from `deploy/release/connect/templates/`, and makes the
 connect role's API key and admin token on the host. It does not create the Confluent key:
 `loams byoc confluent key create` puts it in your cloud's secret store, and with `--cloud` the
-VM fetches it at boot ([byoc/confluent.md](byoc/confluent.md) §5). Without `--cloud`, write it to
+VM fetches it at boot (byoc/confluent.md §5). Without `--cloud`, write it to
 `secrets/connect/0/confluent-<integration>/{username,password}` yourself.
 
 Try it with kcat:

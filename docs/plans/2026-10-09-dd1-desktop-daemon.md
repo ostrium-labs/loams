@@ -37,9 +37,9 @@
 **Spec:**
 - [§50](../design/50-loams-desktop-daemon.md): all of it.
 - [§37](../design/37-desktop-and-mobile-apps.md) §19 (D652–D679), §18 for the fork's history.
-- [§21](../design/21-durable-execution.md) for Resonate, D138 and D141.
+- §21 for Resonate, D138 and D141.
 - [Decision log](../design/13-decision-log.md): D138, D141, D220, D426, D433, D485–D489, D497, D652–D679, D780–D799; Q420, Q620, Q700–Q714.
-- As built: [AP1e](2026-10-08-ap1e-electron-desktop.md) (Tasks 15, 22, 24, 28, 29 and its rulings), [AP1n](2026-10-02-ap1n-native-desktop-zeron.md), the fork's `apps/desktop/native/LOAMS.md`, [LV1](2026-10-08-lv1-live-production.md) rulings T0-10 to T0-14 (the desktop follow-ups the supervisor port inherits).
+- As built: [AP1e](2026-10-08-ap1e-electron-desktop.md) (Tasks 15, 22, 24, 28, 29 and its rulings), [AP1n](2026-10-02-ap1n-native-desktop-zeron.md), the fork's `apps/desktop/native/LOAMS.md`, LV1 rulings T0-10 to T0-14 (the desktop follow-ups the supervisor port inherits).
 - AP1e console conventions: `.superpowers/sdd/2026-10-08-ap1e-electron-desktop/page-plugin-conventions.md` in the main checkout.
 - dsh-desktop (`~/Documents/Ostriumlabs/dsh-desktop`, read-only, HEAD `51f9896`): `LICENSE`, `package-lock.json`, `docs/{architecture,patch-plugin-contract}.md`, `patches/`.
 

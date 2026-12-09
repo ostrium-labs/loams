@@ -2,7 +2,7 @@
 
 > **Amendment (approved 2026-10-29) by [§83](83-cluster-transport-http3-mtls.md)** (cluster transport; D2300–D2331). Every internal hop (§4) gets mTLS with the deployment's own CA and SPIFFE-style identities, per-route authorization on the peer identity, and HTTP/3 by default with an HTTP/2+TLS fallback; §5's short-lived internal certificates are issued by the deployment's CA service (D2309–D2313). TiKV and PD stay on gRPC over HTTP/2, with mTLS.
 
-> **Amendment (approved 2026-10-23) by [§78](78-loams-cloud-on-tidb-x.md)** (Loams Cloud on TiDB X; D1700–D1735). The public endpoints Ostrium runs become `loams.dev` (with `/cloud`), `auth.loams.dev` and the Loams Cloud control plane's API host; `console.loams.dev` is retired and `LOAMS_CORS_ORIGINS` loses it as a default in LC2 (D1705). Devices enrolled in Loams Cloud open no inbound port (D1714).
+> **Amendment (approved 2026-10-23) by §78** (Loams Cloud on TiDB X; D1700–D1735). The public endpoints Ostrium runs become `loams.dev` (with `/cloud`), `auth.loams.dev` and the Loams Cloud control plane's API host; `console.loams.dev` is retired and `LOAMS_CORS_ORIGINS` loses it as a default in LC2 (D1705). Devices enrolled in Loams Cloud open no inbound port (D1714).
 
 This is an index, not a new design. It points each kind of network traffic in Loams at the design
 and plan that already own it, so a networking question starts in the right place. It was written on
@@ -43,9 +43,9 @@ How people sign in, and how operators reach machines.
 
 | What | Where it is decided | State |
 |---|---|---|
-| The outbound-only BYOC agent (`loams-byoc-agent`): the customer opens no inbound port, and the control plane never holds cluster credentials | [§41](41-multitenant-byoc-control-plane.md) §7.1–§7.3 (D543); plan [CP1](../plans/2026-10-10-cp1-control-plane-byoc.md) | Planned |
-| Connectivity modes: the outbound agent, or the customer's tailnet | [§41](41-multitenant-byoc-control-plane.md) §7.4, [§43](43-private-networking.md) §6 (D586, D587) | Proposed |
-| Air-gapped: no outbound path, a Git mirror and carried-in bundles, shown as `disconnected` | [§41](41-multitenant-byoc-control-plane.md) §7.1 | Planned |
+| The outbound-only BYOC agent (`loams-byoc-agent`): the customer opens no inbound port, and the control plane never holds cluster credentials | §41 §7.1–§7.3 (D543); plan CP1 | Planned |
+| Connectivity modes: the outbound agent, or the customer's tailnet | §41 §7.4, [§43](43-private-networking.md) §6 (D586, D587) | Proposed |
+| Air-gapped: no outbound path, a Git mirror and carried-in bundles, shown as `disconnected` | §41 §7.1 | Planned |
 | Self-hosted preview: SSH to the operator's own VMs (`byoc/install.sh`), no control plane | `deploy/release/` | Ships in the preview |
 | Upgrades delivered to deployments | [§54](54-upgrades.md); plan UP1 | Planned for preview.3 |
 
@@ -53,14 +53,14 @@ How people sign in, and how operators reach machines.
 
 | What | Where it is decided | State |
 |---|---|---|
-| Postgres: routing by endpoint (SNI or `options=endpoint=`) through the proxy and `wake_compute` | [§28](28-loams-postgres.md) (routing table), [§46](46-loams-postgres-production.md) | Preview (compose stack) |
-| Postgres front door in production: `loams-gateway` reads SNI (after `SSLRequest`, or from a direct-TLS ClientHello) and picks the namespace's PgDog; dedicated ports for clients without SNI; plaintext refused | [§57](57-loams-gateway.md) §7 (D1011, D1014–D1017); plan [GW1](../plans/2026-10-16-gw1-loams-gateway.md); PG2 Task 22 | Planned |
-| API, LLM and MCP gateways on the same core | [§57](57-loams-gateway.md) §12 (D1022) | Designed, not planned |
-| MySQL (Loams SQL): `loams-sqlgate`, TLS 1.2+ with SNI per database, branch from the role user or the SNI | [§47](47-loams-sql-production.md) §12 (D731) | Built; the release stack does not expose it yet |
-| SQL router across shards | [§31](31-loams-router-and-verification.md) §4–§7 | In progress (RT) |
+| Postgres: routing by endpoint (SNI or `options=endpoint=`) through the proxy and `wake_compute` | §28 (routing table), §46 | Preview (compose stack) |
+| Postgres front door in production: `loams-gateway` reads SNI (after `SSLRequest`, or from a direct-TLS ClientHello) and picks the namespace's PgDog; dedicated ports for clients without SNI; plaintext refused | §57 §7 (D1011, D1014–D1017); plan GW1; PG2 Task 22 | Planned |
+| API, LLM and MCP gateways on the same core | §57 §12 (D1022) | Designed, not planned |
+| MySQL (Loams SQL): `loams-sqlgate`, TLS 1.2+ with SNI per database, branch from the role user or the SNI | §47 §12 (D731) | Built; the release stack does not expose it yet |
+| SQL router across shards | §31 §4–§7 | In progress (RT) |
 | Engine surfaces (native, Flight SQL, Qdrant, Elasticsearch, Connect) and their credentials | [§10](10-operations.md) §4 (the surface table); [§44](44-unified-api-and-sdks.md) | Preview |
 | House (ClickHouse HTTP) on its own tailnet node | HS1; `deploy/release/compose.yaml` (profile `house-tailnet`; the House itself runs by default) | Preview; TLS between engine and House is HS1 Task 20 |
-| Kafka to Confluent Cloud: outbound only from the BYOC VM to the cluster's public endpoint (TLS with full verification, SASL/PLAIN, ports 9092 and 443); nothing in Confluent connects in, so Confluent's managed connectors that pull from Loams are not supported | [§80](80-confluent-byoc.md) §6.2 (D1825); plan [CC1](../plans/2026-10-25-cc1-confluent-byoc.md) | Module and secrets built; the connect role is CC1 Task 1 |
+| Kafka to Confluent Cloud: outbound only from the BYOC VM to the cluster's public endpoint (TLS with full verification, SASL/PLAIN, ports 9092 and 443); nothing in Confluent connects in, so Confluent's managed connectors that pull from Loams are not supported | §80 §6.2 (D1825); plan CC1 | Module and secrets built; the connect role is CC1 Task 1 |
 | Per-tenant caps, rate limits and backpressure | [§10](10-operations.md) §3–§4; CP1 Task 6 (limits) | Partly built |
 
 ## 4. Internal: node to node

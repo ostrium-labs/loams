@@ -363,7 +363,7 @@ workflow's secrets are in the table at the top of this page.
 
 ## Related
 
-- [`docs/marketplace/publishing.md`](../marketplace/publishing.md) is a
+- `docs/marketplace/publishing.md` is a
   different thing: listing a third-party project in the Loams Cloud
   marketplace, not publishing Loams itself.
 - D292 (cargo-dist for binaries and GitHub Releases), D294 (`cargo install

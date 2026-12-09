@@ -34,7 +34,7 @@
 - Docker Compose v2.
 - `cloudflared`'s image, pinned by digest, at a release at least 14 days old.
 
-**Spec:** [§69](../design/69-edge-reach.md) (all of it); [§57](../design/57-loams-gateway.md) §5, §9.3, §10; [§19](../design/19-console-identity-and-agents.md) §5.5; [§44](../design/44-unified-api-and-sdks.md) §7.4.
+**Spec:** [§69](../design/69-edge-reach.md) (all of it); §57 §5, §9.3, §10; [§19](../design/19-console-identity-and-agents.md) §5.5; [§44](../design/44-unified-api-and-sdks.md) §7.4.
 
 ## Global Constraints
 

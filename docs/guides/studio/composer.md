@@ -49,5 +49,5 @@ Each thread keeps its own draft: the prompt, attachments already uploaded, the h
 
 - A context-window meter.
 - Mentioning another thread.
-- The factory's "Start thread" hand-off filling the composer; the home shows it as a card instead ([The factory](factory.md)).
+- The factory's "Start thread" hand-off filling the composer; the home shows it as a card instead (The factory).
 - Keybindings for the stash and the model picker.

@@ -21,7 +21,7 @@
 **Spec:**
 - [`docs/design/40-loams-systemone.md`](../design/40-loams-systemone.md): all of it, especially §2 (what was verified and corrected), §4, §5, §6, §9; [decision log](../design/13-decision-log.md) (D520–D539, Q520–Q539).
 - [`docs/design/13-decision-log.md`](../design/13-decision-log.md): D111 (loopback), D128 (connect-rust), D220 (open core), D284 (no telemetry), D-SF-11 (no content in spans).
-- [`docs/design/39-software-factory-and-loams-bot.md`](../design/39-software-factory-and-loams-bot.md): D-SF-9 (approvals), D-SF-11.
+- `docs/design/39-software-factory-and-loams-bot.md`: D-SF-9 (approvals), D-SF-11.
 - Upstream, re-read in Task 0: Laya `docs/http-api.md`, `docs/security.md`, `README.md` (Honest Limits); `bvolpato/kevala` `docs/architecture.md`; docs.typesafe.ai primitives.
 
 ## Global Constraints

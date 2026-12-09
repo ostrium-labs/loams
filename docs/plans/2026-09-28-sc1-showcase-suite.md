@@ -27,7 +27,7 @@
 - [`docs/design/22-showcase-suite.md`](../design/22-showcase-suite.md): all of it.
 - [`docs/design/19-console-identity-and-agents.md`](../design/19-console-identity-and-agents.md) (PR #39): §4 (projects, teams), §5.2 (user delegation for MCP), §6 (OIDC login).
 - [`docs/design/18-metastore-backends-and-router.md`](../design/18-metastore-backends-and-router.md) §7 (the `Authorizer`, the OpenFGA model, the outbox).
-- [`docs/design/21-durable-execution.md`](../design/21-durable-execution.md) §5 (tenancy), §6.1 (schedules), §6.3 (sagas), §6.4 (operations API), §6.5 (approval gates).
+- `docs/design/21-durable-execution.md` §5 (tenancy), §6.1 (schedules), §6.3 (sagas), §6.4 (operations API), §6.5 (approval gates).
 - [`docs/design/20-reactive-database-on-tikv.md`](../design/20-reactive-database-on-tikv.md) §7 (sync API), §10 (TiDB).
 - [`docs/design/02-stream-engine.md`](../design/02-stream-engine.md) §7.1 (OTLP logs), [`06-search-and-vector.md`](../design/06-search-and-vector.md) §7 (the ES subset).
 - [`docs/design/13-decision-log.md`](../design/13-decision-log.md): D11, D60, D61, D66, D67, D72, D73, D100, D111, D129, D142, D146; D-SC-1 … D-SC-10; Q30, Q43, Q-SC-1 … Q-SC-8.
