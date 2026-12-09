@@ -22,11 +22,9 @@ The crates are `loams-*` and the binary is `loams`. Packages will publish as `lo
 
 ## Everything is open source
 
-Loams has no open core (D1119, 2026-10-19). The engine, the Multitenant BYOC
-Control Plane with GitOps, observability, quota enforcement, and the metering,
-billing and hosted control-plane code are all Apache-2.0: the former private
-`loams-platform` repository was merged into this one on 2026-10-19
-([`docs/platform`](docs/platform/README.md)). Ostrium Labs is a research lab
+Loams has no open core (D1119, 2026-10-19). The engine, the control plane,
+observability and quota enforcement are all Apache-2.0: the former private
+`loams-platform` repository was merged into this one on 2026-10-19. Ostrium Labs is a research lab
 building open-source Loams, so a contribution is never turned away because it
 belongs to a paid edition.
 
@@ -43,9 +41,8 @@ not from hiding it.
 | Tool | Why | Install |
 |---|---|---|
 | Rust (rustup) | The workspace. The version is pinned in [`rust-toolchain.toml`](rust-toolchain.toml) and installs itself on the first `cargo` command, with `rustfmt` and `clippy` | [rustup.rs](https://rustup.rs) |
-| `protoc` | Lance, the Qdrant gateway and Loams Live compile protobufs | `apt install protobuf-compiler`, `brew install protobuf`, `pacman -S protobuf` |
+| `protoc` | Lance and the Qdrant gateway compile protobufs | `apt install protobuf-compiler`, `brew install protobuf`, `pacman -S protobuf` |
 | A C/C++ toolchain | Native dependencies (zstd, lz4, SQLite) | `build-essential`, Xcode command-line tools |
-| Go 1.24 (optional) | Only for the durable-execution conformance checker in `scripts/durable` | [go.dev](https://go.dev/dl/) |
 | [uv](https://docs.astral.sh/uv/) (optional) | Only for the Python client suites (`qdrant-client`, `elasticsearch-py`) | `curl -LsSf https://astral.sh/uv/install.sh \| sh` |
 | [tiup](https://docs.pingcap.com/tidb/stable/tiup-overview) (optional) | Only for the TiKV suites: a local PD + TiKV playground | see [`scripts/tikv/playground.sh`](scripts/tikv/playground.sh) |
 | Node 24 (`.nvmrc`) and pnpm 11 (optional) | The JavaScript workspace: the console and `@loams/ui` in [`web`](web/README.md), the plugins in [`plugins`](plugins/README.md), Loams Desktop in [`apps/desktop-electron`](apps/desktop-electron/README.md) and the SDKs in [`sdks`](sdks). [`.nvmrc`](.nvmrc) names the Node line CI uses; `corepack enable` selects the pinned pnpm | [pnpm.io](https://pnpm.io/installation) |
@@ -58,7 +55,7 @@ The workspace pulls in DataFusion, Lance, Tantivy and Arrow, so a full build is 
 - **Build only what you touch:** `cargo test -p loams-log` builds a fraction of the workspace; `cargo test --workspace` builds all of it.
 - **Use a faster linker** if you have one: `lld` or `mold` (for example `RUSTFLAGS="-C link-arg=-fuse-ld=lld"`) cuts link times for the `loams` binary a lot.
 - **Share a target directory** between checkouts and worktrees with `CARGO_TARGET_DIR`, so you don't rebuild everything per worktree.
-- **Toggling a feature rebuilds a lot.** Turning on `durable` rebuilds about 480 crates. Stay on one feature set while you iterate.
+- **Toggling a feature rebuilds a lot.** Stay on one feature set while you iterate.
 
 ### Cargo features
 
@@ -71,8 +68,6 @@ The `loams` crate's features:
 | `qdrant` | yes | The Qdrant REST and gRPC APIs (`--qdrant-listen`) |
 | `hnsw` | yes | The qdrant-edge HNSW engine for the hot tier |
 | `tikv` | no | The TiKV metastore (`--meta tikv://…`); needs a TiKV playground to test |
-| `durable` | no | The embedded Resonate server (`--durable-*`) on SQLite |
-| `durable-mysql` | no | Resonate's MySQL store; deprecated, kept for tests until the TiKV store lands |
 | `cluster-tests` | no | Builds the multi-process cluster tests |
 | `failpoints` | no | Named failpoints for the crash gate; never in release builds |
 
@@ -80,7 +75,7 @@ Some library crates also have a `failpoints` feature (`loams-log`, `loams-link`,
 
 ### Forked dependencies
 
-A few dependencies come from pinned forks under [ostrium-labs](https://github.com/ostrium-labs), because Loams needs patches that upstream has not released yet: [resonate](https://github.com/ostrium-labs/resonate) (the embedded durable-execution server), [client-rust](https://github.com/ostrium-labs/client-rust) (`tikv-client`), [loams-postgres](https://github.com/ostrium-labs/loams-postgres) (Loams Postgres, a hard fork of Neon) and [sqlx](https://github.com/ostrium-labs/sqlx). Fixes to those go to the fork first and upstream where possible; bumping a pin is a PR of its own that updates `Cargo.toml`, `deny.toml` and [NOTICE](NOTICE) together.
+A few dependencies come from pinned forks under [ostrium-labs](https://github.com/ostrium-labs), because Loams needs patches that upstream has not released yet: [client-rust](https://github.com/ostrium-labs/client-rust) (`tikv-client`) and [sqlx](https://github.com/ostrium-labs/sqlx). Fixes to those go to the fork first and upstream where possible; bumping a pin is a PR of its own that updates `Cargo.toml`, `deny.toml` and [NOTICE](NOTICE) together.
 
 ## Running the checks
 
@@ -101,10 +96,6 @@ cargo test -p loams --features failpoints --test crash
 
 # Multi-process cluster tests (one at a time)
 cargo test -p loams --features cluster-tests --test cluster -- --test-threads=1
-
-# Durable execution
-cargo test -p loams-durable
-cargo test -p loams --features durable --test durable --bin loams
 
 # TiKV suites: start a playground first
 scripts/tikv/playground.sh start
@@ -145,8 +136,8 @@ CI runs the workspace checks as "Web and mobile" ([`monorepo.yml`](.github/workf
 
 ### What CI runs when
 
-- **Always:** fmt, clippy and the workspace tests; the crash gate; the cluster tests; the Qdrant and Elasticsearch client suites; the simulation seed sweep; `cargo-deny`; the web console; and the Loams Live protos.
-- **On pull requests, only when matching paths change:** the TiKV suites (TiKV crates, Loams Live, the metastore wiring, `deploy/tikv`, `scripts/tikv`, `proto/loams`) and the durable-execution suite (`loams-durable`, the server wiring, `Cargo.lock`, `scripts/durable`, or the Resonate pin). Any change to `ci.yml` runs both, and every push to `main` runs both.
+- **Always:** fmt, clippy and the workspace tests; the crash gate; the cluster tests; the Qdrant and Elasticsearch client suites; the simulation seed sweep; `cargo-deny`; the web console; and the protos.
+- **On pull requests, only when matching paths change:** the TiKV suites (TiKV crates, the metastore wiring, `deploy/tikv`, `scripts/tikv`, `proto/loams`) Any change to `ci.yml` runs it, and every push to `main` runs it.
 - **Nightly:** the long simulation sweep, the tail-merge property test, the TiKV crash gate and more.
 
 ## Pull requests
@@ -176,7 +167,7 @@ docs: clarify the express WAL quorum
 qdrant: accept named vectors in query_points
 ```
 
-The area is a crate name without the `loams-` prefix (`log`, `meta`, `query`, `qdrant`, `es`, `durable`, `live`, …), or `docs`, `ci`, `web` or `deps`.
+The area is a crate name without the `loams-` prefix (`log`, `meta`, `query`, `qdrant`, `es`, …), or `docs`, `ci`, `web` or `deps`.
 
 ## Developer Certificate of Origin (DCO)
 

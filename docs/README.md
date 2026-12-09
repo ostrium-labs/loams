@@ -2,7 +2,7 @@
 
 # Loams documentation
 
-Don't rent a cloud. Loam it. Build, understand, and contribute to Loams: open-source tooling for building software with agents, on ground you own, with hybrid retrieval on object storage, reactive data and durable execution underneath. Free and open source; runs on ground you own.
+Don't rent a cloud. Loam it. Build, understand, and contribute to Loams: open-source tooling for building software with agents, on ground you own, with hybrid retrieval on object storage underneath. Free and open source; runs on ground you own.
 
 ## Start with your task
 
@@ -18,7 +18,7 @@ Don't rent a cloud. Loam it. Build, understand, and contribute to Loams: open-so
 | Run Loams | [Running Loams](release/preview.md): Docker Compose, a tailnet, a console you deploy yourself |
 | Use Loams Studio (The Field), the agentic development environment | [Studio guides](guides/studio/index.md), including [a remote agentd](guides/studio/remote-agentd.md) for the browser |
 | Package or release Loams | [Packaging](release/packaging.md), [publishing](release/publishing.md), and [signing](release/signing.md) |
-| Build a plugin | [Plugin documentation](../plugins/docs/README.md) and marketplace publishing |
+| Build a plugin | [Plugin documentation](../plugins/docs/README.md) |
 
 ## Explore the platform
 
@@ -26,11 +26,11 @@ Don't rent a cloud. Loam it. Build, understand, and contribute to Loams: open-so
 |---|---|
 | [design/](design/README.md) | Architecture, formats, invariants, decisions, and proposed platform tracks |
 | [plans/](plans/README.md) | Implementation tasks, milestone evidence, and dependency studies |
-| [platform/](platform/README.md) | Metering, billing and hosted-cloud designs, plans and deploy runbooks merged from the former private platform repository |
 | [api/](api/) | Native routes and stable error reasons |
 | [sdk/](sdk/) | Runtime contract and cross-language fixtures |
 | [build-from-source/](build-from-source/README.md) | Toolchains and platform prerequisites |
 | [release/](release/) | Distribution, signing, and publishing policy |
+| [platform/](platform/README.md) | Identity and tailnet deploy runbooks |
 | [wiki/](wiki/README.md) | Contributor and maintainer guides |
 
 Additional references: [the headless browser](headless-browser.md) (the [remote browser provider](remote-browser-provider.md) it replaced), [architecture review](architecture-review-and-recommendations.md), and [backlog analysis](open-issues-analysis.md).
