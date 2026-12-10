@@ -4,12 +4,7 @@ import { collection } from '@loams/proto';
 import { SlotProvider, SlotRegistry } from '@loams/slots';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
-import {
-  ConnectorsCard,
-  DataCard,
-  EngineCard,
-  StreamsCard,
-} from '../src/cards.js';
+import { ConnectorsCard, DataCard, EngineCard, StreamsCard } from '../src/cards.js';
 import { loadStreams, type Net, NotServedError, useLoad } from '../src/load.js';
 import { OverviewPage } from '../src/overview-page.js';
 import { fakeDesktop } from './fake.js';
@@ -146,7 +141,6 @@ describe('overview loaders', () => {
       unregistered: 1,
     });
   });
-
 });
 
 describe('overview page', () => {

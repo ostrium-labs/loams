@@ -85,8 +85,7 @@ export function StacksSection({ desktop }: { desktop: LoamsDesktopApi }) {
       )}
       {noRuntime ? (
         <Notice tone="warn" title="No container runtime found">
-          TiKV runs in containers. Install Docker or Podman, then reopen
-          this page.
+          TiKV runs in containers. Install Docker or Podman, then reopen this page.
         </Notice>
       ) : (
         allRead && <p className="text-sm text-muted m-0">Container runtime: found.</p>
