@@ -1,0 +1,68 @@
+{
+  "engine": "loams",
+  "rows_expected": 1000000,
+  "dimensions": 1024,
+  "mode": "warm",
+  "metadata_before": {
+    "liveDocCount": "1000000",
+    "sizeBytes": "4128773218",
+    "hot": {
+      "enabled": true,
+      "config": {
+        "vectors": true,
+        "text": true,
+        "fragments": true
+      },
+      "owner": {
+        "nodeId": "1",
+        "local": true
+      },
+      "vectors": {
+        "state": "HOT_STATE_KIND_READY",
+        "sourceVersion": "247",
+        "columns": {
+          "embedding": {
+            "state": "HOT_STATE_KIND_READY",
+            "sourceVersion": "247",
+            "artifactSourceVersion": "246"
+          }
+        }
+      },
+      "text": {
+        "state": "HOT_STATE_KIND_READY",
+        "sourceVersion": "247",
+        "pinnedSplits": "91",
+        "splits": "91"
+      },
+      "fragments": {
+        "state": "HOT_STATE_KIND_READY",
+        "sourceVersion": "247",
+        "prefetchedBytes": "4205331747",
+        "bytes": "4205331747"
+      }
+    }
+  },
+  "target_qps": 8.0,
+  "duration_seconds": 180.0,
+  "scheduled_requests": 1440,
+  "distinct_input_queries": 256,
+  "successful_qps": 8.0,
+  "errors": {},
+  "client_ms": {
+    "p50": 57.361,
+    "p90": 342.331,
+    "p95": 516.194,
+    "p99": 606.181
+  },
+  "scheduled_ms": {
+    "p50": 57.564,
+    "p90": 342.471,
+    "p95": 516.363,
+    "p99": 606.52
+  },
+  "recall_at_10": 0.9947222222222223,
+  "loams_hot_used": {
+    "hnsw,splits": 1440
+  },
+  "vendor_billing_bytes": {}
+}

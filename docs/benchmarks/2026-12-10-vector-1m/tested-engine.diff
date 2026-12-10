@@ -1,0 +1,41 @@
+diff --git a/crates/loams-hot/src/view.rs b/crates/loams-hot/src/view.rs
+index ca12ce086..ecfbe6d04 100644
+--- a/crates/loams-hot/src/view.rs
++++ b/crates/loams-hot/src/view.rs
+@@ -124,0 +125 @@ struct ViewInner {
++    covers_all_live_rows: bool,
+@@ -143,0 +145 @@ impl ColumnView {
++        let covers_all_live_rows = covered.len() == live.len();
+@@ -152,0 +155 @@ impl ColumnView {
++                covers_all_live_rows,
+@@ -285,0 +289,4 @@ impl HotAnn for ColumnView {
++    fn covers_manifest(&self, manifest_version: u64) -> bool {
++        self.inner.version == manifest_version && self.inner.covers_all_live_rows
++    }
++
+diff --git a/crates/loams-hot/tests/it/view.rs b/crates/loams-hot/tests/it/view.rs
+index e09f6d1be..e8ede355f 100644
+--- a/crates/loams-hot/tests/it/view.rs
++++ b/crates/loams-hot/tests/it/view.rs
+@@ -276,0 +277,2 @@ async fn covered_is_every_live_row_the_view_has_scanned() {
++    assert!(view.covers_manifest(view.version()));
++    assert!(!view.covers_manifest(view.version() + 1));
+@@ -336,0 +339 @@ async fn a_capped_delta_shrinks_covered() {
++    assert!(!view.covers_manifest(view.version()));
+diff --git a/crates/loams-query/src/exec/ann.rs b/crates/loams-query/src/exec/ann.rs
+index 3b2c2af41..6a4236b3d 100644
+--- a/crates/loams-query/src/exec/ann.rs
++++ b/crates/loams-query/src/exec/ann.rs
+@@ -661,0 +662,3 @@ impl Durable<'_> {
++        if hot.covers_manifest(self.view.snapshot.manifest().version) {
++            return Ok(Some(best(k, [hot_hits])));
++        }
+diff --git a/crates/loams-query/src/hot.rs b/crates/loams-query/src/hot.rs
+index c19959049..78aa0f86b 100644
+--- a/crates/loams-query/src/hot.rs
++++ b/crates/loams-query/src/hot.rs
+@@ -58,0 +59,4 @@ pub trait HotAnn: Send + Sync + std::fmt::Debug {
++    /// Whether the view covers every live durable row in this exact manifest.
++    fn covers_manifest(&self, _manifest_version: u64) -> bool {
++        false
++    }

@@ -1,0 +1,50 @@
+{
+  "engine": "loams",
+  "rows_expected": 1000000,
+  "dimensions": 1024,
+  "mode": "no-hot",
+  "metadata_before": {
+    "liveDocCount": "1000000",
+    "sizeBytes": "4128773218",
+    "hot": {
+      "enabled": true,
+      "config": {},
+      "owner": {
+        "nodeId": "1",
+        "local": true
+      },
+      "vectors": {
+        "state": "HOT_STATE_KIND_OFF"
+      },
+      "text": {
+        "state": "HOT_STATE_KIND_OFF"
+      },
+      "fragments": {
+        "state": "HOT_STATE_KIND_OFF"
+      }
+    }
+  },
+  "target_qps": 8.0,
+  "duration_seconds": 180.0,
+  "scheduled_requests": 1440,
+  "distinct_input_queries": 256,
+  "successful_qps": 8.0,
+  "errors": {},
+  "client_ms": {
+    "p50": 100.367,
+    "p90": 106.978,
+    "p95": 165.246,
+    "p99": 5246.885
+  },
+  "scheduled_ms": {
+    "p50": 100.617,
+    "p90": 107.333,
+    "p95": 165.352,
+    "p99": 5247.206
+  },
+  "recall_at_10": 0.5721527777777777,
+  "loams_hot_used": {
+    "none": 1440
+  },
+  "vendor_billing_bytes": {}
+}
