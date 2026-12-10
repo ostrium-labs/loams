@@ -19,7 +19,7 @@ retired (design 78); to try Loams without running anything, see
           loams engine: API + console at /ui/, tailscale listener :7781 ◄┘
     ─────────────── compose network ───────────────
       agentd
-      with profiles: pd · tikv (`tikv`) · iggy · kafka-gateway (`kafka`) ·
+      with profiles: pd · tikv (`tikv`) · iggy (`iggy`) ·
       connect (`connectors`) · browser (`browser`) · openfga (`authz`)
 ```
 
@@ -77,7 +77,7 @@ engine, `migrate` and `loams upgrade` all see the same set:
 | Profile | Adds |
 |---|---|
 | `tikv` | PD and TiKV: the engine's metastore on TiKV (keyspace `loams_meta`) for scale. TiKV alone idles near 1.8 GB of RAM |
-| `kafka` | preview: Kafka clients on 127.0.0.1:9093, through the Kafka gateway of Ostrium's Iggy fork |
+| `iggy` | preview: the official Apache Iggy server on the Compose network, with no published port |
 | `connectors` | preview: `loams-fabric connect`, native connectors between Loams streams and outside systems (instance files in `connect/instances`) |
 | `browser` | preview: Obscura, the agents' headless browser service ([deploy/browser](../browser)) |
 | `console` | optional: a console on an origin of its own (the engine already serves one at `/ui/`), from `LOAMS_CONSOLE_DIR`, with `/config.json` built from `LOAMS_ENGINE_URL`, `LOAMS_AUTH_ISSUER` and `LOAMS_AUTH_CLIENT_ID`; its origin must be in `LOAMS_CORS_ORIGINS` |
@@ -241,7 +241,7 @@ startup gate refuses data with a migration still pending).
   use the `tikv` profile, or an `s3://` bucket, for more.
 - The MySQL and Postgres wire listeners of the engine are loopback only and
   are not forwarded over the tailnet.
-- The preview profiles (`connectors`, `authz`, `browser`, `kafka`) are off
+- The preview profiles (`connectors`, `authz`, `browser`, `iggy`) are off
   by default and have not been through the upgrade gate; turn them on in a
   stack you can rebuild. The release publishes three images (`loams`,
   `loams-fabric`, `loams-agentd`).
@@ -250,5 +250,3 @@ startup gate refuses data with a migration still pending).
   yet (Q1513).
 - The cluster CA and `loams ca` are behind the off-by-default `transport`
   feature, in no release image, and no cluster traffic uses them yet.
-- The `kafka` profile's pinned Iggy image predates the fork's faster Kafka
-  consume path (ostrium-labs/iggy#28).

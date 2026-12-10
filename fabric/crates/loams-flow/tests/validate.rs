@@ -218,20 +218,30 @@ fn rules_with_config(mutate: impl FnOnce(&mut Value), config: Value) -> Vec<Mani
 }
 
 /// An instance-config schema with a `key` property, the shape §33 §4's rule 1 asks a
-/// sink that declares `upsert` to have, and with the two `writeOnly` properties the
-/// example's `secrets` name.
+/// sink that declares `upsert` to have, and with the `writeOnly` properties the
+/// example's `secrets` name ([`KAFKA_SECRETS`]).
 fn config_schema_with_a_key() -> Value {
+    let secret = serde_json::json!({ "type": "string", "writeOnly": true });
     serde_json::json!({
         "type": "object",
         "properties": {
             "key": { "type": "string" },
             "sasl": {
                 "type": "object",
-                "properties": { "password": { "type": "string", "writeOnly": true } },
+                "properties": { "password": secret, "username_secret": secret },
             },
             "tls": {
                 "type": "object",
-                "properties": { "key_pem": { "type": "string", "writeOnly": true } },
+                "properties": { "key_pem": secret },
+            },
+            "schema_registry": {
+                "type": "object",
+                "properties": {
+                    "basic_auth": {
+                        "type": "object",
+                        "properties": { "password": secret, "username_secret": secret },
+                    },
+                },
             },
         },
     })

@@ -235,7 +235,7 @@ data:
           size: "10Gi"
       iggy:
         image:
-          repository: "ghcr.io/ostrium-labs/iggy-connectors"
+          repository: "docker.io/apache/iggy-connect"
           digest: "sha256:3333333333333333333333333333333333333333333333333333333333333333"
         uid: 10001
         metrics_port: 8081
@@ -449,7 +449,7 @@ spec:
         app.kubernetes.io/instance: loams-connectors
         app.kubernetes.io/component: flow
       annotations:
-        loams.dev/fleet-config-hash: "3d19f52eebcd7f16"
+        loams.dev/fleet-config-hash: "7ff6b88ace1a875e"
     spec:
       serviceAccountName: loams-connectors-flow
       automountServiceAccountToken: true

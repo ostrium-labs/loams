@@ -52,4 +52,3 @@ export function isFocusConsoleKey(input: {
 		input.key.toLowerCase() === "l"
 	);
 }
-
