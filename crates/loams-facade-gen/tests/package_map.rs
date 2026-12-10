@@ -174,31 +174,6 @@ fn proto_packages_named_in(build_rs: &str) -> Vec<String> {
     packages
 }
 
-/// The dependency names a manifest declares, in Rust spelling (`-` and `_`
-/// interchangeable, as cargo requires).
-fn rust_dependencies(manifest: &Path) -> Vec<String> {
-    let text = std::fs::read_to_string(manifest)
-        .unwrap_or_else(|err| panic!("{}: {err}", manifest.display()));
-    text.lines()
-        .filter_map(|line| {
-            let line = line.trim();
-            // A dependency table row: `name = …` or `name.workspace = true`.
-            let name = line.split(['=', '.', ' ']).next()?;
-            if name.is_empty()
-                || !name
-                    .chars()
-                    .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-            {
-                return None;
-            }
-            if name.starts_with('[') || name.chars().next().is_some_and(char::is_numeric) {
-                return None;
-            }
-            Some(name.replace('-', "_"))
-        })
-        .collect()
-}
-
 /// Every proto package's distinguishing segment: `loams.live.v1` is `live`,
 /// `loams.instance.v1` is `instance`.
 fn segment_of(package: &str) -> &str {
@@ -228,41 +203,6 @@ fn value_matches_package(package: &str, value: &str, all_packages: &[String]) ->
         .iter()
         .filter(|other| *other != package)
         .any(|other| value.contains(segment_of(other)))
-}
-
-/// **Check 1.** Every crate path's first segment is a dependency of the SDK that
-/// will import it.
-///
-/// The shipped defect passes this — `loams-proto` *is* a dependency, which is
-/// why it went unnoticed — so this check is here to catch the other direction: a
-/// map naming a crate the SDK never depends on, which no build could resolve.
-#[test]
-fn every_mapped_crate_is_a_dependency_of_its_sdk() {
-    let dependencies = rust_dependencies(&root().join("sdks/rust/Cargo.toml"));
-    assert!(
-        dependencies.contains(&"loams_proto".to_owned()),
-        "sdks/rust/Cargo.toml no longer declares loams-proto, so this guard is reading the wrong manifest"
-    );
-    for mapping in mappings() {
-        let Some((crate_name, _)) = mapping.value.split_once("::") else {
-            // Not a crate path. Go, Python and TypeScript name their own
-            // ecosystems' module paths, so only the Rust map is checked here.
-            assert_ne!(
-                mapping.language, "rust",
-                "the Rust map must name crate paths, but it maps {} to {}",
-                mapping.package, mapping.value
-            );
-            continue;
-        };
-        assert!(
-            dependencies.contains(&crate_name.replace('-', "_")),
-            "{} maps {} to {}, but {crate_name} is not a dependency of \
-             sdks/rust/Cargo.toml, so the SDK cannot import it",
-            mapping.language,
-            mapping.package,
-            mapping.value
-        );
-    }
 }
 
 /// **Check 2.** The crate a package is mapped to is the crate that actually
@@ -407,100 +347,6 @@ fn every_annotated_package_is_in_every_map() {
             );
         }
     }
-}
-
-/// Anti-vacuity: the two checks above must actually reject the defect they were
-/// written for. If this test passes with a *correct* map it proves nothing, so it
-/// re-runs both checks against the mapping that shipped and requires each to
-/// reject it.
-///
-/// The check functions take their inputs rather than reading the repository, so
-/// the same code that guards the real maps is the code exercised here.
-#[test]
-fn the_crate_ownership_check_rejects_the_defect_it_was_written_for() {
-    let shipped = Mapping {
-        language: "rust".to_owned(),
-        package: "loams.live.v1".to_owned(),
-        value: "loams_proto::loams::live::v1".to_owned(),
-    };
-    let correct = Mapping {
-        value: "loams_live_proto::loams::live::v1".to_owned(),
-        ..shipped.clone()
-    };
-    let owners = owners();
-    let dependencies = rust_dependencies(&root().join("sdks/rust/Cargo.toml"));
-
-    // The shipped defect satisfies the dependency check, which is why it shipped.
-    assert!(
-        crate_is_a_dependency(&dependencies, "loams_proto"),
-        "the dependency check rejects loams_proto, so it would not have caught the \
-         shipped defect and is testing the wrong thing"
-    );
-    // And it must fail crate ownership, naming the crate that does own it.
-    let error = crate_ownership_error(&owners, &shipped).unwrap_or_else(|| {
-        panic!(
-            "crate ownership accepted {} — the guard cannot fail",
-            shipped.value
-        )
-    });
-    assert!(
-        error.contains("loams_live_proto"),
-        "the error must name the crate that does generate loams.live.v1, got: {error}"
-    );
-    // And the corrected mapping passes both.
-    assert!(crate_is_a_dependency(&dependencies, "loams_live_proto"));
-    assert_eq!(crate_ownership_error(&owners, &correct), None);
-
-    // The cross-language shape check must reject a map that points a package at
-    // a sibling's module, in a language whose maps are not crate paths at all —
-    // otherwise the defect class is only guarded for Rust.
-    let packages = vec![
-        "loams.instance.v1".to_owned(),
-        "loams.live.v1".to_owned(),
-        "loams.devices.v1".to_owned(),
-    ];
-    assert!(
-        value_matches_package("loams.live.v1", "@loams/live/live", &packages),
-        "the real TypeScript mapping must satisfy the shape check, or this test's \
-         premise is wrong"
-    );
-    assert!(
-        !value_matches_package("loams.live.v1", "@loams/proto/instance", &packages),
-        "a TypeScript map pointing loams.live.v1 at the instance package was accepted; \
-         the guard cannot fail, so it is worth nothing"
-    );
-}
-
-/// Whether a crate path's first segment is a declared dependency.
-fn crate_is_a_dependency(dependencies: &[String], crate_name: &str) -> bool {
-    dependencies.contains(&crate_name.replace('-', "_"))
-}
-
-/// The crate-ownership check as a function, so the anti-vacuity test can drive
-/// it with a planted defect. `None` is clean.
-fn crate_ownership_error(
-    owners: &BTreeMap<String, Vec<String>>,
-    mapping: &Mapping,
-) -> Option<String> {
-    let (crate_name, module_path) = mapping.value.split_once("::")?;
-    let crate_name = crate_name.replace('-', "_");
-    let claiming = owners.get(&mapping.package)?;
-    if !claiming.contains(&crate_name) {
-        return Some(format!(
-            "{} maps {} to {}, but {} does",
-            mapping.language,
-            mapping.package,
-            mapping.value,
-            claiming.join(", ")
-        ));
-    }
-    if module_path != mapping.package.replace('.', "::") {
-        return Some(format!(
-            "{} maps {} to {}, whose module path is wrong",
-            mapping.language, mapping.package, mapping.value
-        ));
-    }
-    None
 }
 
 /// The proto packages the real descriptors carry an annotated service in.

@@ -20,12 +20,10 @@
 //! which is how an admin-only RPC such as `LiveService/Deploy` stays out of
 //! every SDK by default.
 
-pub mod go;
 pub mod index;
 pub mod naming;
 pub mod python;
 pub mod reasons;
-pub mod rust;
 pub mod typescript;
 pub mod wire;
 
