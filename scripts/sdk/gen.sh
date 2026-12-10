@@ -3,7 +3,6 @@
 # `scripts/sdk/gen.sh <lang>`).
 #
 #   scripts/sdk/gen.sh typescript       # @loams/client's facade
-#   scripts/sdk/gen.sh typescript-live  # @loams/live's stubs
 #   scripts/sdk/gen.sh python           # the `loams` package's facade and stubs
 #   scripts/sdk/gen.sh index            # sdks/fixtures/facade-index.json
 #
@@ -107,12 +106,6 @@ case "$lang" in
     generate_facade sdks/fixtures/buf.gen.index.yaml "$plugin"
     echo "generated sdks/fixtures/facade-index.json"
     ;;
-  typescript-live)
-    # protoc-gen-es is a Node plugin pinned by @loams/client; buf.gen.live.yaml
-    # points at its binary.
-    "$BUF" generate --template sdks/typescript/buf.gen.live.yaml
-    echo "generated sdks/typescript/packages/live/src/gen"
-    ;;
   python)
     plugin="$(plugin_path)"
     if [ -z "$plugin" ]; then
@@ -151,7 +144,7 @@ case "$lang" in
     echo "generated $FACADE_OUT"
     ;;
   *)
-    echo "usage: scripts/sdk/gen.sh <typescript|typescript-live|python|index>" >&2
+    echo "usage: scripts/sdk/gen.sh <typescript|python|index>" >&2
     exit 2
     ;;
 esac
