@@ -84,9 +84,8 @@ cargo_package(
     },
     dev_deps = [
         "//crates/loams-agentd-doc:loams-agentd-doc",
-        "//crates/loams-agentd-marketplace:loams-agentd-marketplace",
         "//crates/loams-agentd-sessions:loams-agentd-sessions",
-        "//third-party/rust:base64-0_23",
+        "//third-party/rust:base64",
         "//third-party/rust:buffa-descriptor",
         "//third-party/rust:rcgen",
         "//third-party/rust:reqwest-0_13",
@@ -96,9 +95,6 @@ cargo_package(
         "//third-party/rust:connectrpc-build",
     ],
     build_script = "build.rs",
-    extra_srcs = {
-        "schemas/marketplace/listing.v1.json": "//:file=schemas+marketplace+listing.v1.json",
-    },
     rustc_flags = [
         "-Funsafe_code",
         "-Wmissing_debug_implementations",

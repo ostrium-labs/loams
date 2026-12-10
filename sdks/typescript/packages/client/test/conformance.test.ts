@@ -27,6 +27,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { REQUIRED_TESTS, testName } from '../../../../conformance/required.mjs';
 import { Loams } from '../src/loams.js';
 import { FeatureNotInVariantError } from '../src/runtime/errors.js';
+import { type RefusalServer, startRefusalServer } from './helpers/refusal.js';
 import { FIXTURES, type FixtureServer, startFixtureServer } from './helpers/server.js';
 import { requiredFixtures } from './helpers/corpus.js';
 import { TRANSPORT, driveRequiredFixtures } from './helpers/required.js';
@@ -36,10 +37,12 @@ import { REPORT, clearReport, testsThisSuiteHas, writeConformanceReport } from '
 const here = dirname(fileURLToPath(import.meta.url));
 
 let server: FixtureServer;
+let refusing: RefusalServer;
 let loams: Loams;
 
 beforeAll(async () => {
   server = await startFixtureServer();
+  refusing = await startRefusalServer();
   loams = new Loams({ endpoint: server.endpoint });
   // Any report from an earlier run goes first, so this run leaves either a
   // report that describes **this** run or none at all. A gate reading the
@@ -49,6 +52,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await server.stop();
+  await refusing.stop();
 });
 
 /** The corpus index, so the suite fails if a recorded case is missing. */
@@ -91,7 +95,7 @@ describe('@loams/client conformance', () => {
     // facade. The fixture list above is the same corpus driven the same way; what
     // follows is what each of those answers has to *mean*.
     const { cases } = await corpus();
-    const expected = [
+    const successes = [
       // A successful call, in each encoding a client might pick.
       'instance_get_instance_json',
       'instance_get_instance_proto',
@@ -102,14 +106,8 @@ describe('@loams/client conformance', () => {
       'instance_who_am_i_proto',
       'instance_who_am_i_grpc_web',
       'instance_who_am_i_grpc_web_json',
-      // The unavailable-service path, unary and on a stream.
-      'live_query_json',
-      'live_query_proto',
-      'live_query_grpc_web',
-      'live_query_grpc_web_json',
-      'live_watch',
     ];
-    expect(cases.map((entry) => entry.name).sort()).toEqual([...expected].sort());
+    expect(cases.map((entry) => entry.name)).toEqual(expect.arrayContaining(successes));
 
     // A successful call. `GetInstance` needs no auth, which is why it is the
     // first thing any client calls.
@@ -126,17 +124,23 @@ describe('@loams/client conformance', () => {
     // The unavailable-service path, three ways.
     //
     // 1. The guard, from the catalogue, spending no RPC on a call that cannot
-    //    work. `loams.live` and `loams.tables` are the same service, so the
-    //    guard is asked about the package.
-    await expect(loams.system.guard('live')).rejects.toBeInstanceOf(
+    //    work. The recorded `loams dev` build carries no `graph` feature.
+    await expect(loams.system.guard('graph')).rejects.toBeInstanceOf(
       FeatureNotInVariantError,
     );
     await expect(loams.system.guard('instance')).resolves.toBeUndefined();
 
     // 2. The refusal a call gets when the caller skips the guard. This is the
     //    typed surface: the reason is in the union, and the variant is read out
-    //    of the metadata rather than parsed out of the message.
-    const refused = await loams.tables.query({}).then(
+    //    of the metadata rather than parsed out of the message. `app_graph`
+    //    recorded this exact request's refusal over Connect JSON.
+    const json = new Loams({
+      endpoint: server.endpoint,
+      namespace: 'app',
+      transportOptions: { useBinaryFormat: false },
+    });
+    const create = { name: 'notes_graph', idempotencyKey: 'app-graph-create-1' };
+    const refused = await json.graph.create(create).then(
       () => undefined,
       (error: unknown) => error,
     );
@@ -149,22 +153,27 @@ describe('@loams/client conformance', () => {
     // 3. The refusal on a server stream, which arrives inside the Connect
     //    envelope rather than as an HTTP status. A client that only reads
     //    status codes sees a 200 here, so this is the case that distinguishes a
-    //    real Connect implementation from a status-code-only fake.
+    //    real Connect implementation from a status-code-only fake. The corpus
+    //    has no recorded stream refusal, so this one is answered by a server
+    //    that writes the end-of-stream frame itself.
+    const streaming = new Loams({ endpoint: refusing.endpoint });
     const streamed: unknown[] = [];
     await expect(
       (async () => {
-        for await (const transition of loams.live.watch({})) {
-          streamed.push(transition);
+        const request = { request: { namespace: 'app', graph: 'notes', statement: 'RETURN 1' } };
+        for await (const chunk of streaming.graph.queryStream(request)) {
+          streamed.push(chunk);
         }
       })(),
     ).rejects.toBeInstanceOf(FeatureNotInVariantError);
     expect(streamed).toHaveLength(0);
+    expect(refusing.seen).toEqual(['/loams.graph.v1.GraphService/ExecuteStream']);
 
     // The catalogue answers the same question the refusals do, from one call.
     const catalogue = await loams.system.catalogue();
     expect(catalogue.served).toContain('loams.instance.v1');
-    expect(catalogue.unavailable).toContain('loams.live.v1');
-    expect(catalogue.services.find((s) => s.package === 'loams.live.v1')?.unstable).toBe(true);
+    expect(catalogue.unavailable).toContain('loams.graph.v1');
+    expect(catalogue.services.find((s) => s.package === 'loams.graph.v1')?.unstable).toBe(true);
   });
 
   it('has all six canonical tests, which the report claims by name', async () => {
@@ -178,12 +187,12 @@ describe('@loams/client conformance', () => {
   it('reports the proto revision and the server packages (R9)', async () => {
     const report = await loams.system.version();
     expect(report.protoRev).toBe(loams.protoRev);
-    // `loams.live.v1` is served as `unavailable` in the standard variant, and
+    // `loams.graph.v1` is served as `unavailable` in the standard variant, and
     // `GetInstance.api_versions` lists only what is served, so a mismatch here
     // is the server's, not the SDK's.
     expect(report.apiVersions).toEqual(['loams.instance.v1', 'loams.collection.v1']);
     expect(report.compatible).toBe(false);
-    expect(report.missing).toContain('loams.live.v1');
+    expect(report.missing).toContain('loams.graph.v1');
   });
 
   it('is a browser-shaped client: no Node-only import on the default path', async () => {

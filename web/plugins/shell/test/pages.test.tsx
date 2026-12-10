@@ -41,16 +41,16 @@ const theme = new ThemeController({ read: () => 'dark', write: () => {} });
 const PAGES: [id: string, label: string, href: string, group: string][] = [
   ['overview', 'Overview', '/', 'Data'],
   ['data', 'Data explorer', '/data', 'Data'],
-  ['sql', 'SQL', '/sql', 'Data'],
-  ['deployments', 'Deployments', '/deployments', 'Compute'],
-  ['jobs', 'Jobs', '/jobs', 'Compute'],
+  ['namespaces', 'Namespaces', '/namespaces', 'Data'],
+  ['streams', 'Streams', '/streams', 'Data'],
+  ['pipelines', 'Pipelines', '/pipelines', 'Compute'],
   ['connectors', 'Connectors', '/connectors', 'Integrate'],
   ['git', 'Git', '/git', 'Integrate'],
   ['agents', 'Agents', '/projects/:project/agents', 'Project'],
   ['access', 'Access', '/projects/:project/access', 'Organisation'],
   ['teams', 'Teams', '/teams', 'Organisation'],
   ['audit', 'Audit log', '/audit', 'Organisation'],
-  ['metrics', 'Metrics', '/metrics', 'Operate'],
+  ['status', 'Status', '/status', 'Operate'],
 ];
 
 const sections = () =>
@@ -107,10 +107,10 @@ describe('pages (D1080)', () => {
         .filter(isSettingsPage)
         .map((p) => p.id)
         .sort(),
-    ).toEqual(['access', 'audit', 'metrics', 'teams']);
+    ).toEqual(['access', 'audit', 'status', 'teams']);
     expect(pinnedPages(acme, DEFAULT_PINNED).map((p) => p.label)).toEqual([
       'Data explorer',
-      'Deployments',
+      'Streams',
       'Git',
       'Agents',
       'Connectors',
@@ -137,8 +137,8 @@ describe('pages (D1080)', () => {
 
   it('keeps pins per project, and falls back to the defaults (Q932)', () => {
     expect(readPinned('acme')).toEqual([...DEFAULT_PINNED]);
-    writePinned('acme', ['sql']);
-    expect(readPinned('acme')).toEqual(['sql']);
+    writePinned('acme', ['namespaces']);
+    expect(readPinned('acme')).toEqual(['namespaces']);
     expect(readPinned('other')).toEqual([...DEFAULT_PINNED]);
     localStorage.setItem('loams.shell.pages.broken', '{');
     expect(readPinned('broken')).toEqual([...DEFAULT_PINNED]);
@@ -151,7 +151,7 @@ describe('pages (D1080)', () => {
       within(pagesList())
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Data explorer', 'Deployments', 'Git', 'Agents', 'Connectors']);
+    ).toEqual(['Data explorer', 'Streams', 'Git', 'Agents', 'Connectors']);
     for (const heading of ['Data', 'Compute', 'Organisation', 'Operate', 'Integrate']) {
       expect(within(sidebar).queryByRole('heading', { name: heading })).toBeNull();
     }
@@ -168,11 +168,11 @@ describe('pages (D1080)', () => {
   it('pins and unpins a page from the sidebar', async () => {
     setup('/projects/acme');
     fireEvent.click(screen.getByRole('button', { name: 'Edit pages' }));
-    const sql = await screen.findByRole('menuitemcheckbox', { name: /SQL/ });
-    expect(sql.getAttribute('aria-checked')).toBe('false');
-    fireEvent.click(sql);
-    expect(readPinned('acme')).toContain('sql');
-    expect(within(pagesList()).getByRole('link', { name: 'SQL' })).toBeTruthy();
+    const namespaces = await screen.findByRole('menuitemcheckbox', { name: /Namespaces/ });
+    expect(namespaces.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(namespaces);
+    expect(readPinned('acme')).toContain('namespaces');
+    expect(within(pagesList()).getByRole('link', { name: 'Namespaces' })).toBeTruthy();
     // Settings pages are not pinnable: Settings lists them.
     expect(screen.queryByRole('menuitemcheckbox', { name: /Teams/ })).toBeNull();
     fireEvent.click(await screen.findByRole('menuitemcheckbox', { name: /Git/ }));
@@ -189,7 +189,7 @@ describe('pages (D1080)', () => {
       within(settings)
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(expect.arrayContaining(['Teams', 'Audit log', 'Metrics']));
+    ).toEqual(expect.arrayContaining(['Teams', 'Audit log', 'Status']));
     expect(screen.queryByRole('list', { name: 'Pages' })).toBeNull();
     expect(within(settings).getByRole('link', { name: /Back/ }).getAttribute('href')).toBe(
       '#/data',
@@ -236,7 +236,7 @@ describe('pages (D1080)', () => {
         .getAllByRole('link')
         .map((a) => a.textContent);
     expect(list('App')).toEqual(['App settings']);
-    expect(list('Organisation')).toEqual(['Teams', 'Audit log', 'Metrics']);
+    expect(list('Organisation')).toEqual(['Teams', 'Audit log', 'Status']);
     expect(list('Studio')).toEqual(['Studio settings']);
   });
 
@@ -264,11 +264,11 @@ describe('pages (D1080)', () => {
     ).toEqual(['Data', 'Compute', 'Integrate']);
     // Settings pages are not here: Settings lists them.
     expect(within(main).queryByRole('link', { name: 'Teams' })).toBeNull();
-    const pin = within(main).getByRole('button', { name: 'Pin Jobs' });
+    const pin = within(main).getByRole('button', { name: 'Pin Pipelines' });
     expect(pin.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(pin);
-    expect(readPinned(undefined)).toContain('jobs');
-    expect(within(pagesList()).getByRole('link', { name: 'Jobs' })).toBeTruthy();
+    expect(readPinned(undefined)).toContain('pipelines');
+    expect(within(pagesList()).getByRole('link', { name: 'Pipelines' })).toBeTruthy();
     fireEvent.click(within(main).getByRole('button', { name: 'Unpin Git' }));
     expect(within(pagesList()).queryByRole('link', { name: 'Git' })).toBeNull();
   });
@@ -313,22 +313,14 @@ describe('pages (D1080)', () => {
   });
 
   it('keeps a person`s stored pins over the new defaults (UX-2)', () => {
-    writePinned(undefined, ['jobs']);
+    writePinned(undefined, ['pipelines']);
     setup('/');
     expect(
       within(pagesList())
         .getAllByRole('link')
         .map((a) => a.textContent),
-    ).toEqual(['Jobs']);
-    expect(DEFAULT_PINNED.slice(0, 7)).toEqual([
-      'data',
-      'data-sql',
-      'search',
-      'streams',
-      'graph',
-      'live',
-      'analytics',
-    ]);
+    ).toEqual(['Pipelines']);
+    expect(DEFAULT_PINNED.slice(0, 5)).toEqual(['data', 'data-sql', 'search', 'streams', 'graph']);
   });
 
   it('the home route stays in Pages where it is the org home', () => {
@@ -362,16 +354,16 @@ describe('pages (D1080)', () => {
       expect(screen.getByText(`${label} page`)).toBeTruthy();
     }
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
-    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'metrics' } });
-    expect(await screen.findByRole('option', { name: /Go to Metrics/ })).toBeTruthy();
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'status' } });
+    expect(await screen.findByRole('option', { name: /Go to Status/ })).toBeTruthy();
   });
 
   it('pins a page from the palette, and the sidebar follows', async () => {
     setup('/projects/acme');
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
-    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'pin jobs' } });
-    fireEvent.click(await screen.findByRole('option', { name: /Pin Jobs to the sidebar/ }));
-    expect(readPinned('acme')).toContain('jobs');
-    expect(within(pagesList()).getByRole('link', { name: 'Jobs' })).toBeTruthy();
+    fireEvent.change(await screen.findByRole('combobox'), { target: { value: 'pin pipelines' } });
+    fireEvent.click(await screen.findByRole('option', { name: /Pin Pipelines to the sidebar/ }));
+    expect(readPinned('acme')).toContain('pipelines');
+    expect(within(pagesList()).getByRole('link', { name: 'Pipelines' })).toBeTruthy();
   });
 });

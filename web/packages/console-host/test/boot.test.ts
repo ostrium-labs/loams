@@ -47,7 +47,7 @@ const rpcLike: PluginModule = {
   apply(ctx) {
     const flags = service(ctx, 'flags');
     if (flags.has('loams.approvals.v1')) ctx.provide('rpc.approvals', { gated: true });
-    if (flags.has('loams.jobs.v1')) ctx.provide('rpc.jobs', {});
+    if (flags.has('loams.collection.v1')) ctx.provide('rpc.collections', {});
   },
 };
 
@@ -61,23 +61,23 @@ const consumer: PluginModule = {
   },
 };
 
-const jobsPage: PluginModule = {
-  inject: ['rpc.jobs'],
+const collectionsPage: PluginModule = {
+  inject: ['rpc.collections'],
   apply() {
-    log.push('jobs active');
+    log.push('collections active');
   },
 };
 
 const modules: ModuleTable = {
   '@loams/plugin-rpc': async () => rpcLike,
   '@loams/plugin-consumer': async () => consumer,
-  '@loams/plugin-jobs': async () => ({ default: jobsPage }),
+  '@loams/plugin-collections': async () => ({ default: collectionsPage }),
 };
 
 const manifests = [
   manifest('@loams/plugin-rpc', ['transport', 'flags'], { tier: 'core' }),
   manifest('@loams/plugin-consumer', ['rpc.approvals', 'slots']),
-  manifest('@loams/plugin-jobs', ['rpc.jobs']),
+  manifest('@loams/plugin-collections', ['rpc.collections']),
   manifest('@acme/plugin-third', ['rpc.approvals'], {
     tier: 'third-party',
     permissions: ['approvals:read'],
@@ -87,7 +87,7 @@ const manifests = [
 const catalog = [
   { id: 'rpc', name: '@loams/plugin-rpc' },
   { id: 'consumer', name: '@loams/plugin-consumer' },
-  { id: 'jobs', name: '@loams/plugin-jobs' },
+  { id: 'collections', name: '@loams/plugin-collections' },
   { id: 'third', name: '@acme/plugin-third' },
 ];
 
@@ -216,11 +216,11 @@ describe('boot', () => {
     expect(status).toMatchObject({
       rpc: 'active',
       consumer: 'active',
-      jobs: 'pending',
+      collections: 'pending',
       third: 'skipped',
     });
     expect(log).toContain('consumer active');
-    expect(log).not.toContain('jobs active');
+    expect(log).not.toContain('collections active');
     expect(handle.slots.entries('shell.overlay')).toHaveLength(1);
     await handle.dispose();
   });
@@ -235,7 +235,11 @@ describe('boot', () => {
     });
     await settle();
     const pending = handle.pending();
-    expect(pending).toContainEqual({ id: 'jobs', waitingFor: ['rpc.jobs'], silent: true });
+    expect(pending).toContainEqual({
+      id: 'collections',
+      waitingFor: ['rpc.collections'],
+      silent: true,
+    });
     expect(pending).toContainEqual({ id: 'needy', waitingFor: ['router'], silent: false });
     await handle.dispose();
   });

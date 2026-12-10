@@ -13,7 +13,6 @@ import { create } from '@bufbuild/protobuf';
 import { toBinary } from '@bufbuild/protobuf';
 import { ErrorInfoSchema } from '@loams/proto/errors';
 import { InstanceService } from '@loams/proto/instance';
-import { LiveService } from '@loams/live/live';
 import { describe, expect, it } from 'vite-plus/test';
 import { MODULES, SERVICE_DESCRIPTORS } from '../src/gen/facade.js';
 import { paginate } from '../src/runtime/pagination.js';
@@ -24,11 +23,11 @@ import { refreshing } from '../src/runtime/token-source.js';
 import { watch } from '../src/runtime/streams.js';
 
 const GET_INSTANCE = MODULES.find((module) => module.name === 'instance')!.calls[0]!;
-const WATCH = MODULES.find((module) => module.name === 'live')!.calls.find(
+const WATCH = MODULES.find((module) => module.name === 'admin.audit')!.calls.find(
   (call) => call.name === 'watch',
 )!;
-const TABLES_QUERY = MODULES.find((module) => module.name === 'tables')!.calls.find(
-  (call) => call.name === 'query',
+const CREATE_KEY = MODULES.find((module) => module.name === 'admin.keys')!.calls.find(
+  (call) => call.name === 'create',
 )!;
 
 /** An invoker whose transport records what it was asked and answers `answer`. */
@@ -47,7 +46,8 @@ function invokerWith(
     rest.consistency,
   );
   invoker.register(GET_INSTANCE.service, InstanceService);
-  invoker.register('loams.live.v1.LiveService', LiveService);
+  invoker.register(WATCH.service, SERVICE_DESCRIPTORS[WATCH.service]!);
+  invoker.register(CREATE_KEY.service, SERVICE_DESCRIPTORS[CREATE_KEY.service]!);
   return invoker;
 }
 
@@ -107,11 +107,11 @@ function recordingTransport(answer: (open: number) => unknown) {
 describe('the call path', () => {
   it('authenticates a server stream, not just a unary call', async () => {
     // A stream that never sends the bearer fails the moment the instance
-    // requires credentials, and `for await (const t of loams.live.watch(..))`
+    // requires credentials, and `for await (const e of loams.admin.audit.watch(..))`
     // is the shape the design asks for — so the credential has to be attached
     // on the same path as every other call.
     const { seen, transport } = recordingTransport(async function* () {
-      yield { sessionId: 's1' };
+      yield { cursor: 'c1' };
     });
     const invoker = invokerWith(transport, { tokenSource: { token: () => Promise.resolve('bearer') } });
 
@@ -260,8 +260,8 @@ describe('the call path', () => {
     const { transport } = recordingTransport(() => ({ consistencyToken: 'v1:s2/p1@1' }));
     const invoker = invokerWith(transport, { consistency: session });
 
-    await invoker.unary(TABLES_QUERY, {}, { consistency: { session: true } });
-    expect(session.current(TABLES_QUERY.package)).toBe('v1:s2/p1@1');
+    await invoker.unary(CREATE_KEY, {}, { consistency: { session: true } });
+    expect(session.current(CREATE_KEY.package)).toBe('v1:s2/p1@1');
   });
 
   it('does not fail a committed write because the session cannot parse a token', async () => {
@@ -270,18 +270,18 @@ describe('the call path', () => {
     // write twice. A string that is not a `v1:` token at all is not the
     // session's business and is not counted.
     const session = new ConsistencySession();
-    session.record('v1:s1/p0@1', TABLES_QUERY.package);
+    session.record('v1:s1/p0@1', CREATE_KEY.package);
     const { transport } = recordingTransport(() => ({ consistencyToken: 'v1:garbage' }));
     const invoker = invokerWith(transport, { consistency: session });
 
     await expect(
-      invoker.unary(TABLES_QUERY, {}, { consistency: { session: true } }),
+      invoker.unary(CREATE_KEY, {}, { consistency: { session: true } }),
     ).resolves.toBeDefined();
     expect(session.rejected).toBe(1);
-    expect(session.current(TABLES_QUERY.package)).toBe('v1:s1/p0@1');
+    expect(session.current(CREATE_KEY.package)).toBe('v1:s1/p0@1');
 
     const other = recordingTransport(() => ({ token: 'page-2' }));
-    await invokerWith(other.transport, { consistency: session }).unary(TABLES_QUERY, {}, {});
+    await invokerWith(other.transport, { consistency: session }).unary(CREATE_KEY, {}, {});
     expect(session.rejected).toBe(1);
   });
 

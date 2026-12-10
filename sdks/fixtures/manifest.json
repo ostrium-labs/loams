@@ -7,8 +7,8 @@
   },
   "volatile": "The response fields a re-recording is allowed to move: the server-generated `instance_id`, and the mock seed timestamps. `verify-corpus.mjs --drift` masks exactly these and fails on any other difference.",
   "counts": {
-    "total": 38,
-    "required": 28,
+    "total": 33,
+    "required": 23,
     "optional": 10
   },
   "clauses": {
@@ -54,11 +54,6 @@
         "instance_get_instance_grpc_web_json",
         "instance_get_instance_json",
         "instance_get_instance_proto",
-        "live_query_grpc_web",
-        "live_query_grpc_web_json",
-        "live_query_json",
-        "live_query_proto",
-        "live_watch",
         "mock_status_list_devices"
       ],
       "note": null
@@ -79,7 +74,6 @@
       "title": "Streams: an async iterable that resumes from a cursor without loss.",
       "covered": true,
       "fixtures": [
-        "live_watch",
         "mock_state_stream_heartbeat",
         "mock_state_stream_resume",
         "mock_state_stream_resume_remove",
@@ -96,11 +90,6 @@
         "app_search",
         "app_sql",
         "app_streams",
-        "live_query_grpc_web",
-        "live_query_grpc_web_json",
-        "live_query_json",
-        "live_query_proto",
-        "live_watch",
         "mock_error_approval_already_decided",
         "mock_error_approval_expired",
         "mock_error_approval_stale_revision",
@@ -176,11 +165,6 @@
     "instance_who_am_i_grpc_web_json",
     "instance_who_am_i_json",
     "instance_who_am_i_proto",
-    "live_query_grpc_web",
-    "live_query_grpc_web_json",
-    "live_query_json",
-    "live_query_proto",
-    "live_watch",
     "mock_error_approval_already_decided",
     "mock_error_approval_expired",
     "mock_error_approval_stale_revision",
@@ -212,11 +196,6 @@
       "mock_status_notifications"
     ],
     "R8": [
-      "live_query_grpc_web",
-      "live_query_grpc_web_json",
-      "live_query_json",
-      "live_query_proto",
-      "live_watch",
       "mock_error_approval_already_decided",
       "mock_error_approval_expired",
       "mock_error_approval_stale_revision",
@@ -234,12 +213,7 @@
       "instance_get_instance_grpc_web",
       "instance_get_instance_grpc_web_json",
       "instance_get_instance_json",
-      "instance_get_instance_proto",
-      "live_query_grpc_web",
-      "live_query_grpc_web_json",
-      "live_query_json",
-      "live_query_proto",
-      "live_watch"
+      "instance_get_instance_proto"
     ],
     "R14": [
       "app_streams"
@@ -256,7 +230,6 @@
       "mock_status_get_instance"
     ],
     "R7": [
-      "live_watch",
       "mock_state_stream_heartbeat",
       "mock_state_stream_resume",
       "mock_state_stream_resume_remove",
@@ -577,92 +550,6 @@
       "steps": 1,
       "volatile": [],
       "about": "A successful authenticated unary call: the principal the auth layer admitted. `loams dev` with auth off admits a loopback caller as the `dev-loopback` principal (#436), so this answers rather than refusing. `not_implemented` is recorded from the apps mock instead. (The binary encoding, which is what an SDK sends by default.)"
-    },
-    {
-      "name": "live_query_grpc_web",
-      "kind": "error",
-      "server": "loams dev",
-      "file": "recorded/live_query_grpc_web.json",
-      "required": true,
-      "transport": "grpc-web",
-      "grpcOnly": false,
-      "pinnedBy": [
-        "R5",
-        "R8"
-      ],
-      "reason": null,
-      "steps": 1,
-      "volatile": [],
-      "about": "The unavailable-service path on a unary RPC: the corpus is recorded from `loams dev --no-live`, so `loams.live.v1` is not running and every one of its RPCs answers `unimplemented` with reason `feature_not_in_variant` and the variant in `metadata`. (gRPC-Web, the framing a browser sends. One length-prefixed frame: flag 0 and a zero-length message.)"
-    },
-    {
-      "name": "live_query_grpc_web_json",
-      "kind": "error",
-      "server": "loams dev",
-      "file": "recorded/live_query_grpc_web_json.json",
-      "required": true,
-      "transport": "grpc-web",
-      "grpcOnly": false,
-      "pinnedBy": [
-        "R5",
-        "R8"
-      ],
-      "reason": null,
-      "steps": 1,
-      "volatile": [],
-      "about": "The unavailable-service path on a unary RPC: the corpus is recorded from `loams dev --no-live`, so `loams.live.v1` is not running and every one of its RPCs answers `unimplemented` with reason `feature_not_in_variant` and the variant in `metadata`. (gRPC-Web carrying the proto3 JSON mapping, which a browser SDK can ask for.)"
-    },
-    {
-      "name": "live_query_json",
-      "kind": "error",
-      "server": "loams dev",
-      "file": "recorded/live_query_json.json",
-      "required": true,
-      "transport": "connect",
-      "grpcOnly": false,
-      "pinnedBy": [
-        "R5",
-        "R8"
-      ],
-      "reason": null,
-      "steps": 1,
-      "volatile": [],
-      "about": "The unavailable-service path on a unary RPC: the corpus is recorded from `loams dev --no-live`, so `loams.live.v1` is not running and every one of its RPCs answers `unimplemented` with reason `feature_not_in_variant` and the variant in `metadata`. (The proto3 JSON mapping, which is what `curl` sends (design §44 §4).)"
-    },
-    {
-      "name": "live_query_proto",
-      "kind": "error",
-      "server": "loams dev",
-      "file": "recorded/live_query_proto.json",
-      "required": true,
-      "transport": "connect",
-      "grpcOnly": false,
-      "pinnedBy": [
-        "R5",
-        "R8"
-      ],
-      "reason": null,
-      "steps": 1,
-      "volatile": [],
-      "about": "The unavailable-service path on a unary RPC: the corpus is recorded from `loams dev --no-live`, so `loams.live.v1` is not running and every one of its RPCs answers `unimplemented` with reason `feature_not_in_variant` and the variant in `metadata`. (The binary encoding, which is what an SDK sends by default.)"
-    },
-    {
-      "name": "live_watch",
-      "kind": "error",
-      "server": "loams dev",
-      "file": "recorded/live_watch.json",
-      "required": true,
-      "transport": "connect",
-      "grpcOnly": false,
-      "pinnedBy": [
-        "R5",
-        "R7",
-        "R8"
-      ],
-      "reason": null,
-      "steps": 1,
-      "volatile": [],
-      "about": "The unavailable-service path on a server stream: the refusal arrives inside the Connect streaming envelope, not as an HTTP status. An SDK that reports it has to read the envelope."
     },
     {
       "name": "mock_error_approval_already_decided",

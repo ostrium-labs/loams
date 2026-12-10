@@ -166,8 +166,8 @@ echo ""
 # A stale report is a claim about a corpus made by an earlier run, and it is
 # exactly as convincing as a fresh one: `check-languages.mjs` reads the file and
 # finds 28 of 28, because an earlier full run wrote it. So when a runner treats
-# "matched no test" as success -- `dotnet test --filter` prints "No test matches
-# the given testcase filter" and exits 0, and a test renamed by one character
+# "matched no test" as success -- a runner that filters by name can print "No test matches
+# the given testcase filter" and exit 0, and a test renamed by one character
 # produces exactly that -- this script reported success having run no test at
 # all, and the leftover report is what made the failure look green.
 #
@@ -179,14 +179,14 @@ report="sdks/fixtures/results/${lang}.json"
 rm -f "$report"
 
 # The runner's own output is captured so that "it matched no test" can be told
-# from "it ran and passed". Exit status alone cannot: `dotnet test --filter`
+# from "it ran and passed". Exit status alone cannot: such a runner
 # exits 0 having matched nothing, and prints a sentence saying so.
 output="$(mktemp)"
 ( cd "$dir" && "$program" $rest "$full" 2>&1 | tee "$output" )
 status="${PIPESTATUS[0]}"
 
 # A runner that found nothing says so, in words that differ per tool. These are
-# the phrasings `dotnet test`, `ctest`, `pytest`, `go test` and `vitest` use when
+# the phrasings `pytest` and `vitest` use when
 # a `-t`/`--filter`/`-R`/`-k` selector matches no test, gathered by running each
 # against a name that does not exist. A match is treated as fatal because the
 # alternative is a green run of zero tests, and a green run of zero tests is

@@ -1,13 +1,13 @@
 # 53 — Loams Studio: an Agentic Development Environment in the cordis Console
 
-> **Amendment (approved 2026-10-23) by [§78](78-loams-cloud-on-tidb-x.md)** (Loams Cloud on TiDB X; D1700–D1735). Studio's remote-agentd host registry (D909) becomes Loams Cloud's device registry; a run's workspace may be a TiDB Cloud Filesystem layer; runs are pinned to a device under a lease and hand off between a user's devices explicitly (drain, checkpoint, fork) (D1713–D1716).
+> **Amendment (approved 2026-10-23) by §78** (Loams Cloud on TiDB X; D1700–D1735). Studio's remote-agentd host registry (D909) becomes Loams Cloud's device registry; a run's workspace may be a TiDB Cloud Filesystem layer; runs are pinned to a device under a lease and hand off between a user's devices explicitly (drain, checkpoint, fork) (D1713–D1716).
 
 Status: **Proposed; mostly built** · 2026-10-13, updated 2026-10-15. SD1 Tasks 0–28 and 30 are on `dev`; how each decision was built, and where it differs from this text, is in the [decision log](13-decision-log.md) (D900–D922's status column) and the plan's "Rulings made during execution". The user guides are in [docs/guides/studio](../guides/studio/index.md). Not built yet: the e2e suite (Task 29) and the browser default (Task 32). The security review is [docs/security/studio-threat-model.md](../security/studio-threat-model.md). This document is otherwise as written on 2026-10-13. Source: the owner's direction of 2026-10-13 (§1.1). Decisions **D900–D922** and open questions **Q800–Q819** are proposed numbers. They sit above the highest numbers the documents on `dev` use (D891 and Q795, §52), with a gap left for work in flight. They go into the [decision log](13-decision-log.md) when the owner confirms them. The plan is [SD1](../plans/2026-10-13-sd1-studio-ade.md). The vendoring inventory is [studio-vendor-inventory.md](studio-vendor-inventory.md). **This document writes no code.**
 
 This document builds on, and amends where §17 says:
 - [§37](37-desktop-and-mobile-apps.md) §5: the cordis host, the manifest, slots, trust tiers and editions (D422–D428). §19 covers the Electron desktop and its cloud-console layout (D652–D679).
 - [§50](50-loams-desktop-daemon.md): `loams-agentd`, its ndjson RPC, roles, the renderer allowlist and the DSH UI port (D780–D799).
-- [§39](39-software-factory-and-loams-bot.md): the software factory apps and the factory loop (D-SF-1–D-SF-20).
+- §39: the software factory apps and the factory loop (D-SF-1–D-SF-20).
 - [§44](44-unified-api-and-sdks.md): one Connect API (D600–D619).
 - The console UI stack rulings of 2026-10-13 ([console-ui-stack.md](console-ui-stack.md), being recorded on the branch `console/ui-stack`).
 
@@ -803,7 +803,7 @@ SOFTWARE.
 - This repository on `dev` at `6c8481e8` [P]: `web/packages/console-host/src/{manifest,services,boot,tiers}.ts`, `web/packages/slots/src/types.ts`, `web/plugins/shell/src/layout.tsx`, `web/plugins/factory/**`, `web/apps/console/catalog/*.yml`, `crates/loams-agentd*/**` (notably `loams-agentd-proto/src/{rpc,agent}.rs`, `loams-agentd-sessions/src/{rpc,repos,diff_sync,terminals}.rs`, `loams-agentd-harness/src/mock.rs`, `loams-agentd/tests/support/mod.rs`), `web/packages/agentd-client/**`, `apps/desktop-electron/src/main/{protocol/route.ts,agentd/*}`, `CONTRIBUTING.md`, `NOTICE`, `deny.toml`.
 - The branch `console/ui-stack` at `dbdf37ab` (`docs/design/console-ui-stack.md`).
 - T3 Code `main` as of 2026-10-13T07:16:38Z [P], read-only (§16).
-- [§37](37-desktop-and-mobile-apps.md), [§39](39-software-factory-and-loams-bot.md), [§44](44-unified-api-and-sdks.md), [§50](50-loams-desktop-daemon.md); plans [AP1a](../plans/2026-10-01-ap1a-cordis-console.md), [AP1e](../plans/2026-10-08-ap1e-electron-desktop.md), [DD1](../plans/2026-10-09-dd1-desktop-daemon.md), [SF1](../plans/2026-10-02-sf1-collab-ui-plugins.md)–[SF5](../plans/2026-10-02-sf5-observability-ui.md), [CL1](../plans/2026-10-10-cl1-loams-cli.md).
+- [§37](37-desktop-and-mobile-apps.md), §39, [§44](44-unified-api-and-sdks.md), [§50](50-loams-desktop-daemon.md); plans [AP1a](../plans/2026-10-01-ap1a-cordis-console.md), [AP1e](../plans/2026-10-08-ap1e-electron-desktop.md), [DD1](../plans/2026-10-09-dd1-desktop-daemon.md), SF1–SF5, [CL1](../plans/2026-10-10-cl1-loams-cli.md).
 - Orca: the parallel-agents-with-compare idea, as the owner describes it (not read from source here).
 
 ## Appendix A: the vendoring inventory

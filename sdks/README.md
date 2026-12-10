@@ -4,28 +4,15 @@
 
 This directory contains Loams language implementations, code generation templates, and conformance fixtures. Packages are pre-release and not a stable published SDK family. Check each language’s README and the conformance runner before relying on a runtime or transport.
 
-Runnable app examples for all **13 SDKs** and their distribution locations are listed
-in [`EXAMPLES.md`](EXAMPLES.md). The index follows the released **0.1.4** source tag;
-registry packages are available for most SDKs, with Dart and Objective-C distributed
-from the tagged source for now.
+Runnable app examples for both SDKs and their distribution locations are listed
+in [`EXAMPLES.md`](EXAMPLES.md). The index follows the released **0.1.4** source tag.
 
 ## Language implementations
 
 | Language | Path | Key Packages / Modules |
 | --- | --- | --- |
-| **TypeScript** | [`typescript/`](typescript/) | `@loams/client`, `@loams/live` |
+| **TypeScript** | [`typescript/`](typescript/) | `@loams/client` |
 | **Python** | [`python/`](python/) | `loams` |
-| **Rust** | [`rust/`](rust/) | `loams` |
-| **Go** | [`go/`](go/) | `loams.dev/go` |
-| **C# (.NET)** | [`csharp/`](csharp/) | `Loams` (app modules: namespaces, collections, documents, search, vector, graph) |
-| **Java** | [`java/`](java/) | `dev.loams` (app modules: namespaces, collections, documents, search, vector, graph) |
-| **Kotlin** | [`kotlin/`](kotlin/) | `dev.loams.kotlin` (app modules: namespaces, collections, documents, search, vector, graph) |
-| **Swift** | [`swift/`](swift/) | `Loams` (app modules: namespaces, collections, documents, search, vector, graph) |
-| **Ruby** | [`ruby/`](ruby/) | `loams` (app modules: namespaces, collections, documents, search, vector, graph) |
-| **C++** | [`cpp/`](cpp/) | `loams` (app modules: namespaces, collections, documents, search, vector, graph) |
-| **Dart** | [`dart/`](dart/) | `loams` (app modules: namespaces, collections, documents, search, vector, graph) |
-| **Objective-C** | [`objc/`](objc/) | `LoamsObjC` (app modules: namespaces, collections, documents, search, vector, graph) |
-| **PHP** | [`php/`](php/) | `loams/loams` (app modules: namespaces, collections, documents, search, vector, graph) |
 
 ## App modules (SDKP)
 
@@ -37,40 +24,23 @@ A row is added by that language's SDKP task; the app suite is
 | --- | --- | --- | --- | --- |
 | TypeScript | yes | yes | yes | `app_collections`, `app_search`, `app_graph`, `app_sql`, `app_streams` |
 | Python | yes, sync and async | yes | yes | `app_collections`, `app_search`, `app_graph`, `app_sql`, `app_streams` |
-| Go | yes | yes | yes | `app_collections`, `app_search`, `app_graph`, `app_sql`, `app_streams` |
-| Rust | yes | yes | yes | `app_collections`, `app_search`, `app_graph`, `app_sql`, `app_streams` |
 
 ## Installing
 
 Examples target the released `0.1.4` SDK. Releases are published by
 [`.github/workflows/sdk-release.yml`](../.github/workflows/sdk-release.yml), to
-npm, PyPI, crates.io, NuGet, the Go proxy, RubyGems and Maven Central; Swift
-resolves from this repository's tag and C++ ships as a release tarball. PHP
-0.1.4 is available on Packagist. Dart 0.1.4 is not yet on pub.dev, and the
-Objective-C CocoaPods package is not published; both can be used from the
-`v0.1.4` source checkout. In 0.x an API may change between minor versions.
+npm and PyPI. In 0.x an API may change between minor versions.
 
 | Language | Install |
 | --- | --- |
 | TypeScript | `npm install @loams/client` |
 | Python | `pip install loams` |
-| Rust | `cargo add loams` |
-| Go (1.25+) | `go get loams.dev/go@v0.1.4` |
-| C# | `dotnet add package Loams` |
-| Swift | `.package(url: "https://github.com/ostrium-labs/loams.git", from: "0.1.4")` |
-| C++ | `loams-cpp-0.1.4.tar.gz` on the GitHub release; `find_package(loams CONFIG)` |
-| Ruby | `gem install loams` |
-| PHP | `composer require loams/loams` (from the split repository; see [`php/`](php/)) |
-| Dart | Git dependency at `https://github.com/ostrium-labs/loams.git`, `ref: v0.1.4`, `path: sdks/dart` (pub.dev package pending) |
-| Java | `dev.loams:loams:0.1.4` (Maven Central) |
-| Kotlin | `dev.loams:loams-kotlin:0.1.4` (Maven Central) |
-| Objective-C | Add the local Swift package at `sdks/objc` from the `v0.1.4` checkout (CocoaPods package pending; module `LoamsObjC`) |
 
 Each registry goes live once the owner has set it up; which ones are live is in
 [`docs/release/publishing.md`](../docs/release/publishing.md).
 
 ## Conformance & Testing
 
-- **[`conformance/`](conformance/)**: Cross-language conformance test runner verifying that all SDKs adhere to the Loams runtime contract (idempotency, consistency tokens, error representations, and pagination).
-- **[`fixtures/`](fixtures/)**: Golden test vectors and fixtures consumed by all SDK conformance test suites.
+- **[`conformance/`](conformance/)**: Cross-language conformance test runner verifying that both SDKs adhere to the Loams runtime contract (idempotency, consistency tokens, error representations, and pagination).
+- **[`fixtures/`](fixtures/)**: Golden test vectors and fixtures consumed by both SDK conformance test suites.
 - **[`templates/`](templates/)**: Generator templates used by `scripts/sdk/gen.sh` to produce unified facades and typed clients.

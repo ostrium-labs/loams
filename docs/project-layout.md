@@ -12,7 +12,7 @@
 | [`loams-meta-tikv`](../crates/loams-meta-tikv) | The metastore on TiKV |
 | [`loams-meta-conformance`](../crates/loams-meta-conformance) | A backend-agnostic conformance suite for the metastore (test only) |
 | [`loams-tikv`](../crates/loams-tikv) | The TiKV client layer: transactions, the timestamp oracle, keyspace bootstrap and the cluster GC loop |
-| [`loams-tuple`](../crates/loams-tuple) | The order-preserving tuple codec of index keys, shared by `loams-kv` and `loams-tikv` |
+| [`loams-tuple`](../crates/loams-tuple) | The order-preserving tuple codec of index keys, used by `loams-tikv` |
 | [`loams-log`](../crates/loams-log) | The internal log: WAL objects, segments, the write and fetch paths, and retention |
 | [`loams-worker`](../crates/loams-worker) | Lease-fenced background tasks with priorities and fair share |
 | [`loams-link`](../crates/loams-link) | Links: exactly-once apply of streams into targets |
@@ -25,10 +25,6 @@
 | [`loams-hot`](../crates/loams-hot) | The hot tier: HNSW artifacts, pinned splits, budgets, placement and read forwarding |
 | [`loams-qdrant`](../crates/loams-qdrant) | The Qdrant-compatible REST and gRPC gateway |
 | [`loams-es`](../crates/loams-es) | The Elasticsearch-compatible REST gateway |
-| [`loams-durable`](../crates/loams-durable) | Loams Durable: the Resonate server embedded in process |
-| [`loams-kv`](../crates/loams-kv) | Loams Live's store seam: transactions, snapshots and timestamps over an embedded backend or TiKV |
-| [`loams-live`](../crates/loams-live) | Loams Live: the reactive document database on TiKV |
-| [`loams-live-proto`](../crates/loams-live-proto) | Loams Live's `loams.live.v1` protos and generated service code |
 | [`loams-sim`](../crates/loams-sim) | Seeded cluster simulation and a linearizability checker (test only) |
 | [`loams-console-mock`](../crates/loams-console-mock) | The console API's contract and seed data, served over REST by `loams-apps-mock` |
 
@@ -39,7 +35,7 @@
 | [`docs/design`](design/README.md) | The design documents and the decision log |
 | [`docs/plans`](plans/README.md) | Implementation plans, task by task |
 | [`web`](../web/README.md) | The web console and the `@loams/ui` design system |
-| [`sdks`](../sdks) | Client SDKs: TypeScript, Python, Go, Rust, C#, C++ and Swift supported; more coming |
+| [`sdks`](../sdks) | Client SDKs: TypeScript and Python |
 | [`proto`](../proto), [`api`](../api) | Protobuf and OpenAPI contracts |
 | [`fabric`](../fabric) | The `fabric/` workspace: Loams Flow's event fabric and its connectors (design §32, §33) |
 | [`connectors`](../connectors) | The connector registry: the 200-row catalog, the manifests and their JSON Schemas (§33) |
@@ -50,8 +46,8 @@
 ## Apps in the monorepo
 
 This repository also contains [Loams Desktop](../apps/desktop-electron/README.md) with its agent daemon ([`crates/loams-agentd`](design/50-loams-desktop-daemon.md)),
-[native Android/iOS apps](../apps/mobile/README.md), and [plugin services and dashboard](../plugins/README.md).
-Nx coordinates Cargo, Gradle, Xcode/SwiftPM, Go, and the root pnpm workspace; it does not replace those build tools.
+and [plugin services and dashboard](../plugins/README.md).
+Nx coordinates Cargo and the root pnpm workspace.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -61,6 +57,6 @@ pnpm test
 ```
 
 The default JavaScript checks do not require native toolchains. Build native apps separately with
-`pnpm build:desktop`, `pnpm build:android`, or `pnpm build:ios` on a supported host.
+`pnpm build:desktop` on a supported host.
 See [the monorepo guide](monorepo.md) for prerequisites, commands, migration provenance,
 contract ownership, and current validation limits. Scoped licenses remain beside imported components.

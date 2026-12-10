@@ -16,9 +16,8 @@ import { Code, ConnectError } from '@connectrpc/connect';
 import { createConnectTransport } from '@connectrpc/connect-web';
 import { createServer, type Server } from 'node:http';
 import { describe, expect, it } from 'vite-plus/test';
-import { MODULES } from '../src/gen/facade.js';
+import { MODULES, SERVICE_DESCRIPTORS } from '../src/gen/facade.js';
 import { InstanceService } from '@loams/proto/instance';
-import { LiveService } from '@loams/live/live';
 import { CallInvoker, callWithRetry, withIdempotencyKey } from '../src/runtime/call.js';
 import { backoffMs } from '../src/runtime/retry.js';
 import { uuidv7, uuidv7Time } from '../src/runtime/uuidv7.js';
@@ -58,47 +57,44 @@ describe('typescript_retry_reuses_idempotency_key', () => {
   });
 
   it('keys a call whose schema declares the field, even when the caller omitted it', () => {
-    // `MutateRequest.idempotency_key` is proto3 `optional`, so a caller who
-    // leaves it out sends no key at all and the mutation is not retryable. The
-    // decision is read from the generated schema, so it does not depend on what
-    // the caller's object happens to contain.
-    const generated = withIdempotencyKey({ function: 'go' }, undefined, true);
+    // A caller who leaves `CreateKeyRequest.idempotency_key` out would send no
+    // key at all and the mutation would not be retryable. The decision is read
+    // from the generated schema, so it does not depend on what the caller's
+    // object happens to contain.
+    const generated = withIdempotencyKey({ name: 'ci' }, undefined, true);
     expect(generated.keyed).toBe(true);
     expect((generated.request as { idempotencyKey: string }).idempotencyKey).not.toBe('');
 
-    // `DeployRequest` has no such field, so a key would be a field the schema
-    // does not know: still nothing to key.
-    const undeclared = withIdempotencyKey({ bundle: new Uint8Array() }, undefined, false);
+    // `RevokeKeyRequest` has no such field, so a key would be a field the
+    // schema does not know: still nothing to key.
+    const undeclared = withIdempotencyKey({ key: 'key_1' }, undefined, false);
     expect(undeclared.keyed).toBe(false);
-    expect(undeclared.request).toEqual({ bundle: new Uint8Array() });
+    expect(undeclared.request).toEqual({ key: 'key_1' });
   });
 
-  it('reads the key decision off the generated schemas of the live service', () => {
-    // The live service is the only one with a keyed mutation today, and it is
-    // generated, so this asserts the schema walk itself: `Mutate` is keyed,
-    // `Deploy` and `Query` are not.
+  it('reads the key decision off the generated schemas of the key service', () => {
+    // The key service is generated, so this asserts the schema walk itself:
+    // `CreateKey` is keyed, `RevokeKey` and `ListKeys` are not.
     const invoker = new CallInvoker(
       createConnectTransport({ baseUrl: 'http://127.0.0.1:1' }),
       undefined,
       3,
       undefined,
     );
-    invoker.register('loams.live.v1.LiveService', LiveService);
-    // `Deploy` is a `tables` call and `Mutate` is too, while `live` is the
-    // session half; both modules name the same service, so the search is across
-    // every module of the package.
+    const service = 'loams.admin.v1.KeyService';
+    invoker.register(service, SERVICE_DESCRIPTORS[service]!);
     const binding = (name: string) =>
-      MODULES.filter((module) => module.package === 'loams.live.v1')
-        .flatMap((module) => module.calls)
-        .find((call) => call.method === name)!;
+      MODULES.find((module) => module.name === 'admin.keys')!.calls.find(
+        (call) => call.method === name,
+      )!;
     const takes = (name: string) =>
       (
         invoker as unknown as { takesIdempotencyKey(binding: unknown): boolean }
       ).takesIdempotencyKey(binding(name));
 
-    expect(takes('Mutate')).toBe(true);
-    expect(takes('Deploy')).toBe(false);
-    expect(takes('Query')).toBe(false);
+    expect(takes('CreateKey')).toBe(true);
+    expect(takes('RevokeKey')).toBe(false);
+    expect(takes('ListKeys')).toBe(false);
     // And a read is retryable on its own account, key or no key.
     expect(MODULES.find((m) => m.name === 'instance')!.calls[0]!.retry).toBe('safe');
   });
@@ -149,9 +145,9 @@ describe('typescript_retry_reuses_idempotency_key', () => {
 
   it('retries a read, whose class comes from the generated bindings', async () => {
     const read = MODULES_RETRY.get('instance.getInstance');
-    const mutation = MODULES_RETRY.get('tables.mutate');
+    const mutation = MODULES_RETRY.get('admin.keys.create');
     expect(read).toBe('safe');
-    // A live mutation declares no idempotency level, so the class is `manual`
+    // `CreateKey` declares no idempotency level, so the class is `manual`
     // until the call carries a key.
     expect(mutation).toBe('manual');
 

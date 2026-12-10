@@ -126,8 +126,7 @@ export function hostedConfig(env = process.env, { requireAuth = false } = {}) {
  * --remote`, §53 §6.3) this console may reach, separated by spaces or commas. Each is
  * an exact `https://host[:port]` (http only on loopback): no wildcard, path, query or
  * credentials. Studio calls them over Connect and frames their previews, so they join
- * the CSP's `connect-src` and `frame-src` (SD1 Task 30, ruling T26-9; as §39's console
- * lists the factory apps' origins). Each host must list this console in its own
+ * the CSP's `connect-src` and `frame-src` (SD1 Task 30, ruling T26-9). Each host must list this console in its own
  * `--allow-origin`. Unset: Studio on the web can reach no agentd host.
  */
 export function agentdOrigins(env = process.env) {

@@ -26,8 +26,8 @@
 - [§10](../design/10-operations.md) §6–§7, [§03](../design/03-storage-formats.md) §3.4, §6–§7.
 - [§30](../design/30-loams-cli.md) §5, §6.3, §8.3, §17 and [CL1](2026-10-10-cl1-loams-cli.md) (Global Constraints, Tasks 1, 7, 24, 25).
 - [§44](../design/44-unified-api-and-sdks.md) (`GetInstance`, `buf breaking`), [API2](2026-10-10-api2-unified-api-sdks.md) (the SDK fixtures).
-- [§45](../design/45-loams-live-production.md) §4.3, [§46](../design/46-loams-postgres-production.md) §12, [§47](../design/47-loams-sql-production.md) §5, [§48](../design/48-loams-graph-production.md) §14.4, [§49](../design/49-loams-house-production.md) §19, [§50](../design/50-loams-desktop-daemon.md) §5.3, [§51](../design/51-loams-postgres-fork.md) §9, [§41](../design/41-multitenant-byoc-control-plane.md) §8.
-- [PG2](2026-10-08-pg2-postgres-production.md) (branches, `pg-control`), [NF1](2026-10-09-nf1-neon-fork.md) (the pin file), [DD1](2026-10-09-dd1-desktop-daemon.md) (the daemon), [CLI2](2026-10-01-cli2-release-and-install.md) (the signed manifest).
+- §45 §4.3, §46 §12, §47 §5, [§48](../design/48-loams-graph-production.md) §14.4, §49 §19, [§50](../design/50-loams-desktop-daemon.md) §5.3, §51 §9, §41 §8.
+- PG2 (branches, `pg-control`), NF1 (the pin file), [DD1](2026-10-09-dd1-desktop-daemon.md) (the daemon), [CLI2](2026-10-01-cli2-release-and-install.md) (the signed manifest).
 - `docs/release/{preview,publishing,desktop}.md`, `docs/ci/README.md`.
 
 ## Global Constraints

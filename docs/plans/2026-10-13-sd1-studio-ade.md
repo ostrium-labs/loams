@@ -54,8 +54,8 @@
 - [§53](../design/53-studio-ade.md) (all of it) and [studio-vendor-inventory.md](../design/studio-vendor-inventory.md).
 - [§37](../design/37-desktop-and-mobile-apps.md) §5 (host, manifest, slots, trust tiers, editions) and §19 (Electron, D652–D679).
 - [§50](../design/50-loams-desktop-daemon.md) (agentd: §5.4, §7, §8, §10.5, §11, §12, §14).
-- [§39](../design/39-software-factory-and-loams-bot.md) §3 and §8; [§44](../design/44-unified-api-and-sdks.md) §4 and §8 (API rules); [console-ui-stack.md](../design/console-ui-stack.md) (branch `console/ui-stack`).
-- As built: [AP1a](2026-10-01-ap1a-cordis-console.md), [AP1e](2026-10-08-ap1e-electron-desktop.md) (the protocol proxy, the factory views, the page-plugin conventions), [DD1](2026-10-09-dd1-desktop-daemon.md) (Tasks 9, 10, 24, 28–32 and its rulings), [SF1](2026-10-02-sf1-collab-ui-plugins.md) (`embed`, `loams.collab.v1`), [CL1](2026-10-10-cl1-loams-cli.md) (R9: the desktop's engine is reachable, never managed).
+- §39 §3 and §8; [§44](../design/44-unified-api-and-sdks.md) §4 and §8 (API rules); [console-ui-stack.md](../design/console-ui-stack.md) (branch `console/ui-stack`).
+- As built: [AP1a](2026-10-01-ap1a-cordis-console.md), [AP1e](2026-10-08-ap1e-electron-desktop.md) (the protocol proxy, the factory views, the page-plugin conventions), [DD1](2026-10-09-dd1-desktop-daemon.md) (Tasks 9, 10, 24, 28–32 and its rulings), SF1 (`embed`, `loams.collab.v1`), [CL1](2026-10-10-cl1-loams-cli.md) (R9: the desktop's engine is reachable, never managed).
 - T3 Code `main` at `6524a8d43795dc543f7cfb572388cdea3662ad48` (MIT), as a **read-only** source archive (§53 §16).
 
 ## Global Constraints

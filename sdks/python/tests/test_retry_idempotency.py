@@ -5,7 +5,7 @@ idempotency key, and **the same key has to go out on every attempt**. A retry
 that mints a fresh key is a second write the server cannot collapse, so the
 failure this prevents is a duplicated mutation, not a failed one.
 
-The key travels in the request body (`MutateRequest.idempotency_key`, proto3
+The key travels in the request body (`CreateKeyRequest.idempotency_key`, proto3
 `optional`), not as a header, so the server here decodes each attempt's body and
 records the key it carried. Asserting a header would have passed against a
 server that never saw one.
@@ -39,19 +39,15 @@ from connectrpc.code import Code
 
 from loams import AsyncLoams, Loams, UnavailableError
 from loams.instance.v1.instance_pb2 import GetInstanceRequest, GetInstanceResponse
-from loams.live.v1.admin_pb2 import DeployRequest
-from loams.live.v1.live_pb2 import (
-    MutateRequest,
-    MutateResponse,
-    QueryRequest,
-    WatchRequest,
-)
+from loams.admin.v1.agent_pb2 import ListAgentsRequest
+from loams.admin.v1.key_pb2 import CreateKeyRequest, CreateKeyResponse
+from loams.stream.v1.stream_pb2 import ListStreamsRequest
 from loams.runtime.call import apply_idempotency_key
 from loams.runtime.options import CallOptions
 from loams.runtime.retry import is_retryable_code
 from loams.runtime.uuidv7 import uuidv7
 
-MUTATE_RPC = "/loams.live.v1.LiveService/Mutate"
+MUTATE_RPC = "/loams.admin.v1.KeyService/CreateKey"
 
 
 class _RecordingServer:
@@ -66,8 +62,8 @@ class _RecordingServer:
         self,
         *,
         fail_first: int = 1,
-        request_type: type = MutateRequest,
-        response_type: type = MutateResponse,
+        request_type: type = CreateKeyRequest,
+        response_type: type = CreateKeyResponse,
     ) -> None:
         self.keys: list[str] = []
         self.fail_first = fail_first
@@ -130,11 +126,11 @@ def server() -> Iterator[_RecordingServer]:
 
 def test_python_retry_reuses_idempotency_key(server: _RecordingServer) -> None:
     """The required test: every attempt of a retried mutation carries one key."""
-    # No `retry_safe` override: `Mutate`'s generated retry class is `manual`, and
+    # No `retry_safe` override: `CreateKey`'s generated retry class is `manual`, and
     # it retries anyway because it carries a key. That is D610, and it is what
     # makes this the interesting call to pin.
     with Loams(server.url) as client:
-        client.tables.mutate(MutateRequest())
+        client.modules["admin.keys"].create(CreateKeyRequest())
 
     assert server.attempts == 2, f"the server saw {server.attempts} attempts, want 2"
     first, second = server.keys
@@ -148,7 +144,7 @@ def test_python_retry_reuses_idempotency_key(server: _RecordingServer) -> None:
 def test_a_key_the_caller_supplied_is_the_one_that_goes_out(server: _RecordingServer) -> None:
     """Supplying a key makes a retry yours, not the SDK's."""
     with Loams(server.url) as client:
-        client.tables.mutate(MutateRequest(), options=CallOptions(idempotency_key="my-key"))
+        client.modules["admin.keys"].create(CreateKeyRequest(), options=CallOptions(idempotency_key="my-key"))
 
     assert server.keys == ["my-key", "my-key"], f"the attempts carried {server.keys}"
 
@@ -161,7 +157,7 @@ def test_a_minted_key_is_a_uuidv7(server: _RecordingServer) -> None:
     range scan.
     """
     with Loams(server.url) as client:
-        client.tables.mutate(MutateRequest())
+        client.modules["admin.keys"].create(CreateKeyRequest())
 
     key = server.keys[0]
     parsed = uuid.UUID(key)
@@ -170,8 +166,8 @@ def test_a_minted_key_is_a_uuidv7(server: _RecordingServer) -> None:
 
 def test_two_logical_calls_get_different_keys() -> None:
     """Otherwise one call would be deduplicated against the other."""
-    first, _ = apply_idempotency_key(MutateRequest())
-    second, _ = apply_idempotency_key(MutateRequest())
+    first, _ = apply_idempotency_key(CreateKeyRequest())
+    second, _ = apply_idempotency_key(CreateKeyRequest())
     assert first.idempotency_key != second.idempotency_key, "two calls shared one key"
     assert first.idempotency_key != "" and second.idempotency_key != ""
 
@@ -183,7 +179,7 @@ def test_the_callers_message_is_never_mutated() -> None:
     send again, and the second send would then be deduplicated against the first
     without the caller asking.
     """
-    callers = MutateRequest(function="python")
+    callers = CreateKeyRequest(name="python")
     keyed, has_key = apply_idempotency_key(callers)
 
     assert has_key, "a request whose schema declares the key was not keyed"
@@ -196,18 +192,18 @@ def test_the_callers_message_is_never_mutated() -> None:
 
 def test_a_key_the_caller_already_set_is_not_replaced() -> None:
     """A key on the message is theirs, whether or not it came through options."""
-    keyed, has_key = apply_idempotency_key(MutateRequest(idempotency_key="mine"))
+    keyed, has_key = apply_idempotency_key(CreateKeyRequest(idempotency_key="mine"))
     assert has_key
     assert keyed.idempotency_key == "mine", f"the caller's key became {keyed.idempotency_key!r}"
 
-    supplied, _ = apply_idempotency_key(MutateRequest(), "from-options")
+    supplied, _ = apply_idempotency_key(CreateKeyRequest(), "from-options")
     assert supplied.idempotency_key == "from-options"
 
 
 def test_a_schema_without_the_field_is_left_exactly_as_written() -> None:
     """A key on a message whose schema has no such field is a field it cannot
     know, so there is nothing to key -- and the request is not touched."""
-    for message in (DeployRequest(), QueryRequest(), WatchRequest()):
+    for message in (ListAgentsRequest(), ListStreamsRequest(), GetInstanceRequest()):
         result, has_key = apply_idempotency_key(message)
         assert not has_key, f"{type(message).__name__} was keyed despite declaring no key field"
         assert result is message, f"{type(message).__name__} was rebuilt for nothing"
@@ -217,7 +213,7 @@ def test_a_read_retries_without_a_key_and_unavailable_is_retryable() -> None:
     """A read is retryable because it is `safe`, which is a different reason.
 
     `GetInstance`'s retry class is `safe` and its schema declares no key, so it
-    retries with no key at all -- where `Mutate` retries only because it carries
+    retries with no key at all -- where `CreateKey` retries only because it carries
     one. Both retry; the reasons are not the same, and conflating them would let
     an unkeyed mutation be repeated.
     """
@@ -253,7 +249,7 @@ def test_the_async_retry_reuses_the_idempotency_key() -> None:
     try:
         async def call() -> None:
             async with AsyncLoams(started.url) as client:
-                await client.tables.mutate(MutateRequest())
+                await client.modules["admin.keys"].create(CreateKeyRequest())
 
         asyncio.run(call())
     finally:
@@ -271,11 +267,11 @@ def test_the_async_retry_reuses_the_idempotency_key() -> None:
 def test_the_async_retry_does_not_mutate_the_callers_message() -> None:
     """The key goes on a clone, so the same request object can be reused."""
     started = _RecordingServer()
-    callers = MutateRequest()
+    callers = CreateKeyRequest()
     try:
         async def call() -> None:
             async with AsyncLoams(started.url) as client:
-                await client.tables.mutate(callers)
+                await client.modules["admin.keys"].create(callers)
 
         asyncio.run(call())
     finally:
@@ -291,7 +287,7 @@ def test_the_async_retry_gives_up_and_reports(server: _RecordingServer) -> None:
 
     async def call() -> None:
         async with AsyncLoams(server.url, max_retries=2) as client:
-            await client.tables.mutate(MutateRequest())
+            await client.modules["admin.keys"].create(CreateKeyRequest())
 
     with pytest.raises(UnavailableError):
         asyncio.run(call())

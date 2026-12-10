@@ -221,9 +221,6 @@ pub struct ServerConfig {
     /// shares the socket's volume and nothing else with the engine. It takes
     /// API keys only, in every auth mode. `None` (the default) binds none.
     pub connect_socket: Option<PathBuf>,
-    /// The Loams SQL gate (plan SQ1 Task 4).
-    #[cfg(feature = "sqldb")]
-    pub sqlgate: Option<crate::sqlgate::SqlgateConfig>,
     /// How Flight SQL bounds its statements and its ingest.
     pub flight: FlightConfig,
     /// CloudEvents ingest: the dedup window (design §02 §7.4).
@@ -256,11 +253,6 @@ pub struct ServerConfig {
     /// serves no Qdrant API; the CLI sets it unless `--no-qdrant`.
     #[cfg(feature = "qdrant")]
     pub qdrant: Option<loams_qdrant::QdrantConfig>,
-    /// The embedded durable server (D1, feature `durable`): its loopback
-    /// listener and its store. `None` (the default here) serves none; the
-    /// CLI sets it unless `--no-durable`. A cluster node needs a MySQL store.
-    #[cfg(feature = "durable")]
-    pub durable: Option<loams_durable::DurableConfig>,
     /// The metastore (R1 plan Task 6, D124): the embedded openraft store
     /// (the default) or TiKV (`--meta tikv://…`, on `dev` and `standalone`
     /// only; `loams cluster` refuses it).
@@ -275,12 +267,6 @@ pub struct ServerConfig {
     /// answer. Reflection publishes the schema of the API to anyone who can
     /// reach the port, so it is a development convenience, not a default.
     pub reflection: bool,
-    /// Loams Live (R1 plan Task 12, feature `live`): the `loams.live.v1` sync
-    /// API on its own loopback listener, on `dev` and `standalone`. `None`
-    /// (the default here) serves no Live API; the CLI sets it unless
-    /// `--no-live`.
-    #[cfg(feature = "live")]
-    pub live: Option<loams_live::LiveConfig>,
     /// Loams Graph (GR1 Task 5, design §48, D741; feature `graph`): where graphs live and how
     /// often deleted graphs are purged. Served on `dev` and `standalone` (a cluster node gets
     /// the `graph` role in Task 12).
@@ -290,23 +276,13 @@ pub struct ServerConfig {
     /// `gateway` node, over the bucket, and the purge of deleted repositories.
     #[cfg(feature = "git")]
     pub git: GitConfig,
-    /// `[house]`: the Loams House front the main port proxies
-    /// `/loams.house.v1.*` to (HS1 Task 7, design §49 §18.1). No endpoint (the
-    /// default) answers `house_not_configured`.
-    pub house: crate::api::house_proxy::HouseProxyConfig,
-    /// Loams Meter's `meter` role (`LOAMS_METER_*`): its House (design §63
-    /// §7.5; no URL, the default, runs it without its House side) and the
-    /// key its webhook secrets are sealed to (D2205).
-    pub meter: crate::api::meter::MeterConfig,
     /// Who may call the engine (`LOAMS_AUTH_MODE`, [`crate::auth`]). Off
     /// (the default) refuses to start unless every listener is loopback.
     /// `dev` and `standalone` only: a cluster node refuses any other mode
     /// until MT1.
     pub auth: crate::auth::AuthConfig,
     /// TLS on `--listen` (`LOAMS_TLS_*`, [`crate::tls`]; LV1 plan Task 18).
-    /// Off by default. `dev` and `standalone` only. Loams Live on a
-    /// non-loopback `--listen` needs it (or TLS ended at a trusted proxy)
-    /// and authentication.
+    /// Off by default. `dev` and `standalone` only.
     pub tls: crate::tls::TlsConfig,
     /// The built console the main port and the `tailscale serve` target
     /// serve at `/ui/` ([`crate::console`]), on `dev` and `standalone`.
@@ -481,8 +457,6 @@ impl ServerConfig {
             #[cfg(feature = "stream-grpc")]
             stream_grpc: None,
             connect_socket: None,
-            #[cfg(feature = "sqldb")]
-            sqlgate: None,
             flight: FlightConfig::default(),
             cloudevents: crate::api::events::EventsConfig::default(),
             #[cfg(feature = "mysql-wire")]
@@ -492,20 +466,14 @@ impl ServerConfig {
             cluster: None,
             #[cfg(feature = "qdrant")]
             qdrant: None,
-            #[cfg(feature = "durable")]
-            durable: None,
             meta: MetaBackend::Raft,
             #[cfg(feature = "es")]
             es: None,
             reflection: false,
-            #[cfg(feature = "live")]
-            live: None,
             #[cfg(feature = "graph")]
             graph: GraphConfig::under(data_dir_for_graph),
             #[cfg(feature = "git")]
             git: GitConfig::default(),
-            house: crate::api::house_proxy::HouseProxyConfig::default(),
-            meter: crate::api::meter::MeterConfig::default(),
             auth: crate::auth::AuthConfig::off(),
             tls: crate::tls::TlsConfig::off(),
             console_dir: None,
@@ -536,7 +504,6 @@ impl ServerConfig {
                 ));
             }
         }
-        self.validate_durable()?;
         self.validate_auth()?;
         #[cfg(feature = "graph")]
         self.validate_graph()?;
@@ -563,26 +530,6 @@ impl ServerConfig {
                 ));
             }
         }
-        #[cfg(feature = "live")]
-        if let Some(live) = &self.live {
-            if self.cluster.is_some() {
-                return Err(ServerError::Config(
-                    "Loams Live runs on dev and standalone only in R1; pass --no-live".to_string(),
-                ));
-            }
-            if loams_live::check_listen(live.listen).is_err() {
-                return Err(ServerError::LiveListenNotLoopback { addr: live.listen });
-            }
-            // LV1 plan Task 18 (the rule of MT1 Task 7): beyond loopback,
-            // Live is served only behind TLS and authentication.
-            if !self.listen.ip().to_canonical().is_loopback()
-                && !(self.tls.secures() && self.auth.enforced())
-            {
-                return Err(ServerError::LiveListenNeedsTlsAndAuth { addr: self.listen });
-            }
-            // LV1 plan Task 5: strangers' code never runs in this process.
-            loams_live::check_isolation(live).map_err(|e| ServerError::Config(e.to_string()))?;
-        }
         self.flight.validate().map_err(ServerError::Config)?;
         self.validate_backpressure()?;
         self.cloudevents.validate().map_err(ServerError::Config)?;
@@ -605,27 +552,6 @@ impl ServerConfig {
 }
 
 impl ServerConfig {
-    /// D1 Task 3: SQLite is a single-node store, so a cluster node needs
-    /// MySQL (TiDB).
-    #[cfg(feature = "durable")]
-    fn validate_durable(&self) -> Result<(), ServerError> {
-        if self.cluster.is_some()
-            && let Some(durable) = &self.durable
-            && let loams_durable::DurableStore::Sqlite { .. } = durable.store
-        {
-            return Err(ServerError::Config(
-                "the sqlite durable store is single-node; use --durable-store mysql://… or tikv://…"
-                    .to_string(),
-            ));
-        }
-        Ok(())
-    }
-
-    #[cfg(not(feature = "durable"))]
-    fn validate_durable(&self) -> Result<(), ServerError> {
-        Ok(())
-    }
-
     /// The network listeners [`crate::auth`] guards, by flag name.
     fn guarded_listeners(&self) -> Vec<(&'static str, SocketAddr)> {
         let mut listeners = vec![("--listen", self.listen)];
@@ -844,28 +770,6 @@ pub enum ServerError {
     #[cfg(feature = "git")]
     #[error("the git listener on {addr}: {reason}")]
     GitListen { addr: SocketAddr, reason: String },
-    /// `--live-listen` is not a loopback address (D111, design §20 §7.1):
-    /// the Live API has no authentication in R1.
-    #[cfg(feature = "live")]
-    #[error(
-        "--live-listen {addr} is not a loopback address; the Live API has no authentication \
-         until the unified auth plan (D111)"
-    )]
-    LiveListenNotLoopback { addr: SocketAddr },
-    /// Loams Live on a non-loopback `--listen` without TLS and
-    /// authentication (LV1 plan Task 18, design §45 §6.1, MT1 Task 7).
-    #[cfg(feature = "live")]
-    #[error(
-        "--listen listen on {addr}: non-loopback addresses need [tls] and [auth] (MT1): set \
-         LOAMS_TLS_CERT_FILE and LOAMS_TLS_KEY_FILE (or LOAMS_TLS_TERMINATED_BY_PROXY=true with \
-         LOAMS_TLS_TRUSTED_PROXIES) and LOAMS_AUTH_MODE, bind --listen to 127.0.0.1, or pass \
-         --no-live"
-    )]
-    LiveListenNeedsTlsAndAuth { addr: SocketAddr },
-    /// Loams Live could not start (R1 plan Task 12).
-    #[cfg(feature = "live")]
-    #[error("Loams Live: {0}")]
-    Live(loams_live::LiveError),
     #[error("cache: {0}")]
     Cache(#[from] loams_cache::CacheError),
     #[error("log: {0}")]
@@ -895,13 +799,6 @@ pub enum ServerError {
         addr: SocketAddr,
         source: std::io::Error,
     },
-    /// The Loams SQL gate could not start (plan SQ1 Task 4).
-    #[cfg(feature = "sqldb")]
-    #[error("Loams SQL gate on {addr}: {source}")]
-    SqlgateListen {
-        addr: SocketAddr,
-        source: std::io::Error,
-    },
     /// A Qdrant gateway listener could not be bound (plan M1.4 Task 2).
     #[cfg(feature = "qdrant")]
     #[error("qdrant listen on {addr}: {source}")]
@@ -917,149 +814,6 @@ pub enum ServerError {
         addr: SocketAddr,
         source: std::io::Error,
     },
-    /// The embedded durable server did not start (D1); its message as is.
-    #[cfg(feature = "durable")]
-    #[error("{0}")]
-    Durable(#[from] loams_durable::DurableError),
-}
-
-/// The embedded durable server (D1 Task 3) and Loams's durable runtime on it
-/// (Task 6), when the build has the `durable` feature and the config asks
-/// for it.
-#[cfg(feature = "durable")]
-#[derive(Debug)]
-struct Durable {
-    server: Option<loams_durable::DurableServer>,
-    runtime: Option<loams_durable::DurableRuntime>,
-}
-
-/// The embedded durable server: none in a build without `durable`.
-#[cfg(not(feature = "durable"))]
-#[derive(Debug)]
-struct Durable;
-
-impl Durable {
-    /// No durable server (a placeholder until the caller hands one over).
-    #[cfg(feature = "durable")]
-    fn none() -> Self {
-        Self {
-            server: None,
-            runtime: None,
-        }
-    }
-
-    #[cfg(not(feature = "durable"))]
-    fn none() -> Self {
-        Self
-    }
-
-    /// Starts `config.durable`, if any, for node `node_id`. Runs after the
-    /// metastore has a leader and before [`Server::assemble`] (row T0-6).
-    #[cfg(feature = "durable")]
-    async fn start(config: &ServerConfig, node_id: u64) -> Result<Self, ServerError> {
-        match &config.durable {
-            Some(durable) => {
-                let server = match loams_durable::DurableServer::start(
-                    durable.clone(),
-                    &node_id.to_string(),
-                )
-                .await
-                {
-                    Ok(server) => server,
-                    // A store whose schema is behind is not migrated by
-                    // serving (UP1 Task 6): the startup gate's refusal.
-                    Err(err) if err.to_string().contains("database is at migration") => {
-                        return Err(ServerError::Startup {
-                            code: "migration_incomplete",
-                            detail: format!(
-                                "the durable store needs its migrations: {err}; run \
-                                     `loams migrate run` (or `loams durable migrate`)"
-                            ),
-                        });
-                    }
-                    Err(err) => return Err(err.into()),
-                };
-                Ok(Self {
-                    server: Some(server),
-                    runtime: None,
-                })
-            }
-            None => Ok(Self::none()),
-        }
-    }
-
-    #[cfg(not(feature = "durable"))]
-    async fn start(_config: &ServerConfig, _node_id: u64) -> Result<Self, ServerError> {
-        Ok(Self)
-    }
-
-    /// Starts Loams's durable runtime on the server, if there is one: after
-    /// [`Server::assemble`], before the routes serve (row T0-6, X8). A
-    /// failure stops the server too.
-    #[cfg(feature = "durable")]
-    async fn start_runtime(&mut self, node_id: u64) -> Result<(), ServerError> {
-        let Some(server) = &self.server else {
-            return Ok(());
-        };
-        match loams_durable::DurableRuntime::start(server, &node_id.to_string()).await {
-            Ok(runtime) => {
-                self.runtime = Some(runtime);
-                Ok(())
-            }
-            Err(err) => {
-                if let Some(server) = self.server.take() {
-                    server.stop().await;
-                }
-                Err(err.into())
-            }
-        }
-    }
-
-    #[cfg(not(feature = "durable"))]
-    #[allow(clippy::unused_async)]
-    async fn start_runtime(&mut self, _node_id: u64) -> Result<(), ServerError> {
-        Ok(())
-    }
-
-    /// Stops the runtime (it takes no more tasks), then drains and stops the
-    /// server; its port and store are free afterwards. Each is a shutdown
-    /// phase: `durable_runtime`, then `durable`.
-    async fn stop(self) {
-        shutdown_phase("durable_runtime");
-        #[cfg(feature = "durable")]
-        if let Some(runtime) = self.runtime {
-            runtime.stop().await;
-        }
-        shutdown_phase("durable");
-        #[cfg(feature = "durable")]
-        if let Some(server) = self.server {
-            server.stop().await;
-        }
-    }
-
-    /// The server's protocol endpoint, for `POST /durable/` on the main
-    /// port (B12).
-    #[cfg(feature = "durable")]
-    fn endpoint(&self) -> Option<api::durable::DurableHandle> {
-        self.server
-            .as_ref()
-            .map(|server| Arc::new(server.gateway()) as api::durable::DurableHandle)
-    }
-
-    #[cfg(not(feature = "durable"))]
-    fn endpoint(&self) -> Option<api::durable::DurableHandle> {
-        None
-    }
-
-    #[cfg(feature = "durable")]
-    fn addr(&self) -> Option<SocketAddr> {
-        self.server.as_ref().map(|server| server.listen())
-    }
-
-    #[cfg(not(feature = "durable"))]
-    fn addr(&self) -> Option<SocketAddr> {
-        None
-    }
 }
 
 /// Marks one step of [`Server::shutdown`], in order (target
@@ -1079,18 +833,12 @@ pub struct Server {
     /// The cluster MVCC GC loop the TiKV metastore runs.
     #[cfg(feature = "tikv")]
     tikv_gc: Option<TikvGc>,
-    /// Loams Live, when configured.
-    #[cfg(feature = "live")]
-    live: Option<LiveRuntime>,
     /// Loams Graph, when served (GR1 Task 5).
     #[cfg(feature = "graph")]
     graph: Option<GraphRuntime>,
     /// Loams Git, when served (GT1 Task 13).
     #[cfg(feature = "git")]
     git: Option<GitRuntimeHandle>,
-    /// Loams Meter's counter owners, when served (ME1 role wiring, part 2).
-    #[cfg(feature = "meter")]
-    meter: Option<api::meter::MeterRuntime>,
     /// The metastore as the trait object every component holds.
     meta_store: Arc<dyn MetaStore>,
     writer: LogWriter,
@@ -1115,12 +863,8 @@ pub struct Server {
     pg: Option<crate::pg::PgHandle>,
     #[cfg(feature = "stream-grpc")]
     stream_grpc: Option<StreamGrpc>,
-    #[cfg(feature = "sqldb")]
-    sqlgate: Option<crate::sqlgate::SqlgateHandle>,
     #[cfg(feature = "qdrant")]
     qdrant: Option<Qdrant>,
-    /// The embedded durable server (D1).
-    durable: Durable,
     #[cfg(feature = "es")]
     es: Option<Es>,
     /// Cluster mode only.
@@ -1266,23 +1010,13 @@ struct TikvGc {
 
 #[cfg(feature = "tikv")]
 impl TikvGc {
-    /// Starts the GC loop on the metastore's handle. The loop sweeps its own
-    /// handle's commit tokens and those of `sweep`: Loams Live's handle when
-    /// Live runs in the process on the same cluster (R1 plan Task 12).
-    fn start(meta: &loams_meta_tikv::TikvMeta, sweep: Sweep) -> Result<Self, ServerError> {
-        Self::spawn(meta.tikv().clone(), sweep)
-    }
-
-    /// Starts the GC loop on `tikv` (its lease lives under that handle's
-    /// root), sweeping `sweep` too.
-    fn spawn(tikv: loams_tikv::Tikv, sweep: Sweep) -> Result<Self, ServerError> {
+    /// Starts the GC loop on the metastore's handle (its lease lives under
+    /// that handle's root).
+    fn start(meta: &loams_meta_tikv::TikvMeta) -> Result<Self, ServerError> {
         let stop = CancellationToken::new();
         let handle = loams_tikv::GcLoop::spawn(
-            tikv,
-            loams_tikv::GcConfig {
-                sweep,
-                ..loams_tikv::GcConfig::default()
-            },
+            meta.tikv().clone(),
+            loams_tikv::GcConfig::default(),
             stop.clone(),
         )?;
         Ok(TikvGc { handle, stop })
@@ -1292,184 +1026,6 @@ impl TikvGc {
         self.stop.cancel();
         self.handle.stopped().await;
     }
-}
-
-/// Further TiKV handles the metastore's GC loop sweeps (Loams Live's).
-#[cfg(feature = "tikv")]
-type Sweep = Vec<loams_tikv::Tikv>;
-/// Without TiKV there is nothing to sweep.
-#[cfg(not(feature = "tikv"))]
-#[derive(Debug)]
-struct Sweep;
-
-/// Nothing beside the metastore's own handle to sweep.
-#[cfg(not(feature = "live-tikv"))]
-fn no_sweep() -> Sweep {
-    #[cfg(feature = "tikv")]
-    let sweep = Vec::new();
-    #[cfg(not(feature = "tikv"))]
-    let sweep = Sweep;
-    sweep
-}
-
-/// A running Loams Live server and, when no metastore GC loop covers its
-/// cluster, its own cluster GC loop (R1 plan Task 12).
-#[cfg(feature = "live")]
-#[derive(Debug)]
-struct LiveRuntime {
-    handle: loams_live::LiveHandle,
-    /// Live's own cluster GC loop (a TiKV store not covered by the
-    /// metastore's); the embedded store collects its own versions.
-    #[cfg(feature = "live-tikv")]
-    gc: Option<TikvGc>,
-}
-
-#[cfg(feature = "live")]
-impl LiveRuntime {
-    /// Starts Live with its function runtime: deployments' bundles in
-    /// `bundles` (the data bucket, R1 plan Ruling 10) and run by
-    /// `loams-live-js`, in process or, with `isolation = "isolated"`, in
-    /// `loams live-worker` processes of this binary (LV1 plan Task 6).
-    /// With `own_gc`, a cluster GC loop on Live's handle too (the openraft
-    /// metastore, or a TiKV metastore on another cluster). The listener
-    /// sits behind `auth`, the engine's authentication layer (LV1 plan Task
-    /// 10), which names the caller for the admin service.
-    #[cfg_attr(not(feature = "live-tikv"), allow(unused_variables))]
-    async fn start(
-        mut config: loams_live::LiveConfig,
-        bundles: Store,
-        own_gc: bool,
-        auth: Arc<crate::auth::Auth>,
-    ) -> Result<Self, ServerError> {
-        // A node that authenticates its callers forwards session calls only
-        // to nodes that do too (LV1 plan Task 24).
-        config.forward.authenticated = auth.enforced();
-        let loader = loams_live_js::JsLoader::new(loams_live_js::JsConfig {
-            isolation: config.isolation,
-            ..loams_live_js::JsConfig::default()
-        })
-        .map_err(ServerError::Live)?;
-        let runtime = loams_live::deploy::Runtime {
-            bundles,
-            loader: Arc::new(loader),
-        };
-        let layer = crate::auth::AuthLayerState::new(auth, &[])
-            .leaving_to_apps()
-            .with_app_origins(app_origin_set(&config));
-        let guard: loams_live::service::Guard = Arc::new(move |router: axum::Router| {
-            layer.wrap(router.layer(axum::middleware::from_fn(crate::api::live::caller)))
-        });
-        let handle = loams_live::LiveServer::start_guarded(
-            config,
-            runtime,
-            Some(guard),
-            CancellationToken::new(),
-        )
-        .await
-        .map_err(|err| match err {
-            loams_live::LiveError::NotLoopback(addr) => ServerError::LiveListenNotLoopback { addr },
-            err => ServerError::Live(err),
-        })?;
-        // Only a TiKV store needs the cluster GC loop.
-        #[cfg(feature = "live-tikv")]
-        let gc = match handle.store().as_tikv().cloned() {
-            Some(tikv) if own_gc => match TikvGc::spawn(tikv, Vec::new()) {
-                Ok(gc) => Some(gc),
-                Err(err) => {
-                    handle.stop().await;
-                    return Err(err);
-                }
-            },
-            _ => None,
-        };
-        Ok(LiveRuntime {
-            handle,
-            #[cfg(feature = "live-tikv")]
-            gc,
-        })
-    }
-
-    async fn stop(self) {
-        self.handle.stop().await;
-        #[cfg(feature = "live-tikv")]
-        if let Some(gc) = self.gc {
-            gc.stop().await;
-        }
-    }
-}
-
-/// The browser origins Live's active apps list, for the engine's CORS
-/// layer (LV1 plan Task 18): the handle `live`'s app engines keep current.
-#[cfg(feature = "live")]
-fn app_origin_set(live: &loams_live::LiveConfig) -> crate::auth::layer::AppOriginSet {
-    let origins = live.app_origins.clone();
-    crate::auth::layer::AppOriginSet::new(move |origin| origins.contains(origin))
-}
-
-/// Whether the main port may serve Loams Live (LV1 plan Task 18, design
-/// §45 §6.1): on loopback, or behind TLS (here or at a trusted proxy) and
-/// authentication. [`ServerConfig::validate`] refuses to start Live on any
-/// other `--listen`, so this only guards the router.
-#[cfg(feature = "live")]
-fn main_port_serves_live(config: &ServerConfig) -> bool {
-    config.listen.ip().to_canonical().is_loopback()
-        || (config.tls.secures() && config.auth.enforced())
-}
-
-/// Whether the main port may serve the durable API under `/durable/` (B12):
-/// as for Loams Live ([`main_port_serves_live`]), on loopback, or behind TLS
-/// and authentication. The durable listener itself is loopback only (D111).
-fn main_port_serves_durable(config: &ServerConfig) -> bool {
-    let serves = config.cluster.is_none()
-        && (config.listen.ip().to_canonical().is_loopback()
-            || (config.tls.secures() && config.auth.enforced()));
-    #[cfg(feature = "durable")]
-    if !serves && config.durable.is_some() {
-        tracing::warn!(
-            listen = %config.listen,
-            "the durable API is not served under /durable/ on --listen {}: beyond loopback it \
-             needs TLS and authentication",
-            config.listen
-        );
-    }
-    serves
-}
-
-/// The main port's state without Loams Live when it may not serve it
-/// ([`main_port_serves_live`]; `None`: serve `state` as it is). The
-/// `tailscale serve` target (loopback, with the tailnet's TLS) serves it
-/// regardless.
-#[cfg(feature = "live")]
-fn without_live_beyond_loopback(state: &AppState, config: &ServerConfig) -> Option<AppState> {
-    if state.live.is_none() || main_port_serves_live(config) {
-        return None;
-    }
-    tracing::warn!(
-        listen = %config.listen,
-        "Loams Live is not served on --listen {}: beyond loopback it needs TLS and \
-         authentication (LV1 Task 18)",
-        config.listen
-    );
-    Some(AppState {
-        live: None,
-        ..state.clone()
-    })
-}
-
-/// Whether two PD endpoint lists name one cluster (the same endpoints, in
-/// any order, with or without `http://`).
-#[cfg(feature = "live-tikv")]
-fn same_cluster(a: &[String], b: &[String]) -> bool {
-    let norm = |pd: &[String]| {
-        pd.iter()
-            .map(|p| {
-                p.trim_start_matches("http://")
-                    .trim_end_matches('/')
-                    .to_string()
-            })
-            .collect::<std::collections::BTreeSet<_>>()
-    };
-    norm(a) == norm(b)
 }
 
 /// What a cluster node keeps for its shutdown.
@@ -1495,24 +1051,6 @@ struct NodeSetup {
     forward_stats: Arc<ForwardStats>,
     extra_sources: Vec<Arc<dyn TaskSource>>,
     node_info: Option<Arc<dyn NodeInfo>>,
-    /// What the start built before the node (Loams Live, and the
-    /// authentication its listener shares with the node's surfaces).
-    pre: Prebuilt,
-    /// The embedded durable server's endpoint for `POST /durable/` on the
-    /// main port (B12); `None` on a cluster node, whose main port is not
-    /// guarded.
-    durable: Option<api::durable::DurableHandle>,
-}
-
-/// What `start_with_live` builds before the node: the authentication (LV1
-/// plan Task 10), so Live's listener and the node's surfaces share it, built
-/// from the config when `None`; and Live's services for the main port (LV1
-/// plan Task 12).
-#[derive(Debug, Default)]
-struct Prebuilt {
-    auth: Option<Arc<crate::auth::Auth>>,
-    #[cfg(feature = "live")]
-    live: Option<loams_live::LiveRoutes>,
 }
 
 /// Everything [`Server::assemble`] started, and the node's router.
@@ -1534,21 +1072,14 @@ struct Assembled {
     pg: Option<crate::pg::PgHandle>,
     #[cfg(feature = "stream-grpc")]
     stream_grpc: Option<StreamGrpc>,
-    #[cfg(feature = "sqldb")]
-    sqlgate: Option<crate::sqlgate::SqlgateHandle>,
     #[cfg(feature = "qdrant")]
     qdrant: Option<Qdrant>,
-    /// Started by the caller before `assemble` and handed over here (a
-    /// cluster node's start returns it with the parts).
-    durable: Durable,
     #[cfg(feature = "es")]
     es: Option<Es>,
     #[cfg(feature = "graph")]
     graph: Option<GraphRuntime>,
     #[cfg(feature = "git")]
     git: Option<GitRuntimeHandle>,
-    #[cfg(feature = "meter")]
-    meter_runtime: Option<api::meter::MeterRuntime>,
 }
 
 /// Loams Graph as the server runs it (GR1 Task 5): the admin service (catalog and engine) and
@@ -2150,84 +1681,20 @@ impl Server {
         if config.cluster.is_some() {
             return Self::start_cluster(config).await;
         }
-        #[cfg(feature = "live")]
-        let started = Self::start_with_live(config).await;
-        #[cfg(not(feature = "live"))]
-        let started = Self::start_single(config, no_sweep(), Prebuilt::default()).await;
-        started
-    }
-
-    /// `dev` or `standalone` with Loams Live: Live starts first, so the
-    /// metastore's GC loop can sweep its handle when both are on one cluster
-    /// (R1 plan Task 12).
-    #[cfg(feature = "live")]
-    async fn start_with_live(config: ServerConfig) -> Result<Self, ServerError> {
-        {
-            // Built once, before anything is bound: Live's listener and the
-            // node's surfaces share it (LV1 plan Task 10).
-            let auth = crate::auth::Auth::from_config(&config.auth).map_err(ServerError::Config)?;
-            let live = match config.live.clone() {
-                Some(live) => {
-                    #[cfg(feature = "live-tikv")]
-                    let covered = matches!(
-                        &config.meta,
-                        MetaBackend::Tikv(meta) if matches!(
-                            &live.store,
-                            loams_live::StoreConfig::Tikv(t) if same_cluster(&meta.tikv.pd, &t.pd)
-                        )
-                    );
-                    #[cfg(not(feature = "live-tikv"))]
-                    let covered = false;
-                    let bundles =
-                        Store::from_url(&bucket_url(&config)?, Vec::<(String, String)>::new())?;
-                    Some(LiveRuntime::start(live, bundles, !covered, auth.clone()).await?)
-                }
-                None => None,
-            };
-            #[cfg(feature = "live-tikv")]
-            let sweep: Sweep = live
-                .iter()
-                .filter(|l| l.gc.is_none())
-                .filter_map(|l| l.handle.store().as_tikv().cloned())
-                .collect();
-            #[cfg(not(feature = "live-tikv"))]
-            let sweep = no_sweep();
-            let pre = Prebuilt {
-                auth: Some(auth),
-                live: live.as_ref().map(|live| live.handle.routes()),
-            };
-            match Self::start_single(config, sweep, pre).await {
-                Ok(mut server) => {
-                    server.live = live;
-                    Ok(server)
-                }
-                Err(err) => {
-                    if let Some(live) = live {
-                        live.stop().await;
-                    }
-                    Err(err)
-                }
-            }
-        }
+        Self::start_single(config).await
     }
 
     /// `dev` or `standalone`: the metastore, then every role.
-    async fn start_single(
-        config: ServerConfig,
-        sweep: Sweep,
-        pre: Prebuilt,
-    ) -> Result<Self, ServerError> {
+    async fn start_single(config: ServerConfig) -> Result<Self, ServerError> {
         let store = Store::from_url(&bucket_url(&config)?, Vec::<(String, String)>::new())?;
         #[cfg(feature = "tikv")]
         if let MetaBackend::Tikv(tikv) = &config.meta {
-            return Self::start_on_tikv(tikv.clone(), store, config, sweep, pre).await;
+            return Self::start_on_tikv(tikv.clone(), store, config).await;
         }
-        #[cfg(not(feature = "tikv"))]
-        let Sweep = sweep;
         let mut meta_config = MetaConfig::new(NODE_ID, config.data_dir.join("meta"), store.clone());
         meta_config.snapshot_every = config.snapshot_every;
         let node = MetaNode::start(meta_config, &Router::new()).await?;
-        match Self::start_on(node.clone(), store, config, pre).await {
+        match Self::start_on(node.clone(), store, config).await {
             Ok(server) => Ok(server),
             Err(err) => {
                 if let Err(shutdown) = node.shutdown().await {
@@ -2243,7 +1710,6 @@ impl Server {
         node: MetaNode,
         store: Store,
         config: ServerConfig,
-        pre: Prebuilt,
     ) -> Result<Self, ServerError> {
         // A no-op once the node is initialized, so restarts keep their state.
         node.initialize([NODE_ID]).await?;
@@ -2255,7 +1721,7 @@ impl Server {
             MetaClientConfig::default(),
         );
         let meta_store: Arc<dyn MetaStore> = meta.clone().into();
-        let mut server = Self::serve_single(meta_store, store, config, pre).await?;
+        let mut server = Self::serve_single(meta_store, store, config).await?;
         server.node = Some(node);
         server.meta = Some(meta);
         Ok(server)
@@ -2269,13 +1735,11 @@ impl Server {
         tikv: loams_meta_tikv::TikvMetaConfig,
         store: Store,
         config: ServerConfig,
-        sweep: Sweep,
-        pre: Prebuilt,
     ) -> Result<Self, ServerError> {
         let meta = loams_meta_tikv::TikvMeta::open(tikv).await?;
-        let gc = TikvGc::start(&meta, sweep)?;
+        let gc = TikvGc::start(&meta)?;
         let meta_store: Arc<dyn MetaStore> = Arc::new(meta);
-        match Self::serve_single(meta_store, store, config, pre).await {
+        match Self::serve_single(meta_store, store, config).await {
             Ok(mut server) => {
                 server.tikv_gc = Some(gc);
                 Ok(server)
@@ -2293,15 +1757,12 @@ impl Server {
         meta_store: Arc<dyn MetaStore>,
         store: Store,
         mut config: ServerConfig,
-        pre: Prebuilt,
     ) -> Result<Self, ServerError> {
         startup_gate(&meta_store, &config.data_dir).await?;
         let (listener, local_addr) = bind(config.listen).await?;
         // LV1 plan Task 18: TLS (or a trusted proxy's connections only).
         let listener =
             crate::tls::MainListener::new(listener, &config.tls).map_err(ServerError::Config)?;
-        // After the leader, before the collection service (row T0-6).
-        let durable = Durable::start(&config, NODE_ID).await?;
         let setup = NodeSetup {
             node_id: NODE_ID,
             roles: Roles::all(),
@@ -2311,29 +1772,15 @@ impl Server {
             forward_stats: Arc::new(ForwardStats::default()),
             extra_sources: Vec::new(),
             node_info: None,
-            pre,
-            durable: durable.endpoint(),
         };
-        let parts = match Self::assemble(&mut config, store, setup).await {
-            Ok(parts) => parts,
-            Err(err) => {
-                durable.stop().await;
-                return Err(err);
-            }
-        };
+        let parts = Self::assemble(&mut config, store, setup).await?;
         let (stop_http, stopped) = oneshot::channel::<()>();
-        // The listener serves once the durable runtime has started (T0-6,
-        // X8); a dropped gate means the start failed.
-        let (serve_now, serve_gate) = oneshot::channel::<()>();
         let app = parts.app;
         // HTTP/3 at the main port's number on UDP, with its TLS files (design
         // 85, D2437): the same app; the TCP listener is the HTTP/2 fallback.
         #[cfg(feature = "transfer")]
         let h3 = api::transfers::h3_endpoint(&config.tls, local_addr);
         let http = tokio::spawn(async move {
-            if serve_gate.await.is_err() {
-                return;
-            }
             #[cfg(feature = "transfer")]
             let h3_task =
                 h3.map(|ep| tokio::spawn(loams_transfer::net::h3::serve(ep, app.clone())));
@@ -2348,14 +1795,12 @@ impl Server {
                 t.abort();
             }
         });
-        let mut server = Self {
+        let server = Self {
             local_addr,
             node: None,
             meta: None,
             #[cfg(feature = "tikv")]
             tikv_gc: None,
-            #[cfg(feature = "live")]
-            live: None,
             meta_store,
             writer: parts.writer,
             cache: parts.cache,
@@ -2375,31 +1820,16 @@ impl Server {
             pg: parts.pg,
             #[cfg(feature = "stream-grpc")]
             stream_grpc: parts.stream_grpc,
-            #[cfg(feature = "sqldb")]
-            sqlgate: parts.sqlgate,
             #[cfg(feature = "qdrant")]
             qdrant: parts.qdrant,
-            durable,
             #[cfg(feature = "es")]
             es: parts.es,
             #[cfg(feature = "graph")]
             graph: parts.graph,
             #[cfg(feature = "git")]
             git: parts.git,
-            #[cfg(feature = "meter")]
-            meter: parts.meter_runtime,
             cluster: None,
         };
-        // The runtime after the collection service, before the listener
-        // serves (T0-6, X8). A failure shuts everything down again.
-        if let Err(err) = server.durable.start_runtime(NODE_ID).await {
-            drop(serve_now);
-            if let Err(shutdown) = server.shutdown().await {
-                tracing::warn!(%shutdown, "stopping after a failed start");
-            }
-            return Err(err);
-        }
-        let _ = serve_now.send(());
         tracing::info!(%local_addr, "loams is serving");
         Ok(server)
     }
@@ -2456,14 +1886,12 @@ impl Server {
             Ok((meta, meta_store, registry, parts)) => {
                 let app = parts.app.clone();
                 let serve = late.clone();
-                let mut server = Self {
+                let server = Self {
                     local_addr,
                     node: Some(node),
                     meta: Some(meta),
                     #[cfg(feature = "tikv")]
                     tikv_gc: None,
-                    #[cfg(feature = "live")]
-                    live: None,
                     meta_store,
                     writer: parts.writer,
                     cache: parts.cache,
@@ -2483,19 +1911,14 @@ impl Server {
                     pg: parts.pg,
                     #[cfg(feature = "stream-grpc")]
                     stream_grpc: parts.stream_grpc,
-                    #[cfg(feature = "sqldb")]
-                    sqlgate: parts.sqlgate,
                     #[cfg(feature = "qdrant")]
                     qdrant: parts.qdrant,
-                    durable: parts.durable,
                     #[cfg(feature = "es")]
                     es: parts.es,
                     #[cfg(feature = "graph")]
                     graph: parts.graph,
                     #[cfg(feature = "git")]
                     git: parts.git,
-                    #[cfg(feature = "meter")]
-                    meter: parts.meter_runtime,
                     cluster: Some(ClusterRuntime {
                         node_id,
                         roles,
@@ -2505,14 +1928,6 @@ impl Server {
                         late,
                     }),
                 };
-                // The runtime after the collection service, before the
-                // routes serve (T0-6, X8). A failure shuts the node down.
-                if let Err(err) = server.durable.start_runtime(node_id).await {
-                    if let Err(shutdown) = server.shutdown().await {
-                        tracing::warn!(%shutdown, "stopping the node after a failed start");
-                    }
-                    return Err(err);
-                }
                 serve.set(app);
                 tracing::info!(%local_addr, node_id, %roles, "loams cluster node is serving");
                 Ok(server)
@@ -2661,28 +2076,16 @@ impl Server {
                 node: node.clone(),
                 join_changed,
             })),
-            pre: Prebuilt::default(),
-            durable: None,
         };
-        // After the leader, before the collection service (row T0-6).
-        let durable = match Durable::start(config, node_id).await {
-            Ok(durable) => durable,
-            Err(err) => {
-                registry.deregister().await;
-                return Err(err);
-            }
-        };
-        let mut parts = match Self::assemble(config, store, setup).await {
+        let parts = match Self::assemble(config, store, setup).await {
             Ok(parts) => parts,
             Err(err) => {
-                durable.stop().await;
                 registry.deregister().await;
                 return Err(err);
             }
         };
-        parts.durable = durable;
-        // The caller starts the durable runtime, then serves the routes
-        // (`late.set`), once the node is whole enough to shut down.
+        // The caller serves the routes (`late.set`), once the node is whole
+        // enough to shut down.
         Ok((meta, meta_store, registry, parts))
     }
 
@@ -2703,20 +2106,10 @@ impl Server {
             forward_stats,
             extra_sources,
             node_info,
-            pre,
-            durable,
         } = setup;
-        // Built before anything is bound: a bad key file or OIDC setting
-        // stops the start with nothing to undo. A cluster node is not
-        // guarded (validate_auth keeps it off).
-        #[cfg(feature = "live")]
-        let live = pre.live;
-        let auth = match (pre.auth, &config.cluster) {
-            (Some(auth), None) => auth,
-            (None, None) => {
-                crate::auth::Auth::from_config(&config.auth).map_err(ServerError::Config)?
-            }
-            (_, Some(_)) => crate::auth::Auth::off(),
+        let auth = match &config.cluster {
+            None => crate::auth::Auth::from_config(&config.auth).map_err(ServerError::Config)?,
+            Some(_) => crate::auth::Auth::off(),
         };
         // The principal store (API2 Tasks 6 and 7): its sessions and API
         // keys authenticate through `auth` from here on.
@@ -2758,15 +2151,6 @@ impl Server {
             .await
             .map_err(ServerError::Config)?;
         }
-        // LV1 plan Task 17: a revoked key or a removed member closes its
-        // Live sessions.
-        #[cfg(feature = "live")]
-        if let Some(live) = &live {
-            tokio::spawn(crate::api::live::close_revoked(
-                principals.directory.subscribe(),
-                live.clone(),
-            ));
-        }
         let guard = crate::auth::AuthLayerState::new(auth.clone(), &[]);
         // Whether requests are authenticated, for the wire listeners' graph caller below.
         #[cfg(any(feature = "pgwire", feature = "mysql-wire"))]
@@ -2778,25 +2162,6 @@ impl Server {
             auth,
             crate::auth::layer::MAIN_PUBLIC_PATHS,
         );
-        // LV1 plan Task 16: where Live is served, its end users' calls go to
-        // the app (the main port serves Live on loopback, or behind TLS and
-        // authentication, Task 18).
-        #[cfg(feature = "live")]
-        let (main_guard, tailscale_guard) = match &live {
-            Some(_) if main_port_serves_live(config) => {
-                let origins = config.live.as_ref().map(app_origin_set);
-                let main_guard = main_guard.leaving_to_apps();
-                (
-                    match origins {
-                        Some(origins) => main_guard.with_app_origins(origins),
-                        None => main_guard,
-                    },
-                    tailscale_guard.leaving_to_apps(),
-                )
-            }
-            Some(_) => (main_guard, tailscale_guard.leaving_to_apps()),
-            None => (main_guard, tailscale_guard),
-        };
         // Scan plans name the Lance datasets under the bucket (Task 14 rule 8).
         config.query.lance_base_url = Some(bucket_url(config)?);
         let cache = RangeCache::new(store.clone(), config.cache.clone()).await?;
@@ -2900,38 +2265,6 @@ impl Server {
                     return Err(ServerError::StreamGrpcListen { addr, source });
                 }
             },
-            None => None,
-        };
-        // The Loams SQL gate, on gateways only (plan SQ1 Task 4).
-        #[cfg(feature = "sqldb")]
-        let sqlgate_listener = match config.sqlgate.clone().filter(|_| roles.gateway) {
-            Some(gate_config) => match crate::sqlgate::listen(&gate_config).await {
-                Ok((listener, addr)) => Some((listener, addr, gate_config)),
-                Err(source) => {
-                    if let Err(err) = cache.close().await {
-                        tracing::warn!(%err, "closing the cache after a failed start");
-                    }
-                    return Err(ServerError::SqlgateListen {
-                        addr: gate_config.listen,
-                        source,
-                    });
-                }
-            },
-            None => None,
-        };
-        #[cfg(feature = "sqldb")]
-        let sqlgate = match sqlgate_listener {
-            Some((listener, addr, gate_config)) => {
-                match crate::sqlgate::start(listener, addr, &gate_config) {
-                    Ok(handle) => Some(handle),
-                    Err(source) => {
-                        if let Err(err) = cache.close().await {
-                            tracing::warn!(%err, "closing the cache after a failed start");
-                        }
-                        return Err(ServerError::SqlgateListen { addr, source });
-                    }
-                }
-            }
             None => None,
         };
         // The Qdrant gateway's listeners, on gateways only (plan M1.4 Task
@@ -3146,12 +2479,6 @@ impl Server {
         // The placement, for Loams Git's sequencer owners on a cluster node (GT1 Task 14).
         #[cfg(feature = "git")]
         let git_placement = routing.as_ref().map(|(placement, _)| placement.clone());
-        // Where other nodes reach this one, for the meter's counter reads
-        // forwarded to a partition's owner.
-        #[cfg(feature = "meter")]
-        let meter_advertise = routing
-            .as_ref()
-            .map(|(placement, _)| placement.registry().me().addr.to_string());
         if let Some((placement, remote)) = routing {
             collections.set_placement(placement, remote);
         }
@@ -3257,11 +2584,6 @@ impl Server {
             // And the graph table functions (GR1 Task 21).
             collections.set_graph_tables(expander);
         }
-        let house = match roles.gateway {
-            true => crate::api::house_proxy::HouseProxy::start(&config.house)
-                .map_err(|err| ServerError::Config(format!("the House proxy: {err}")))?,
-            false => None,
-        };
         // Loams Git on every gateway node (GT1 Task 13), after the last fallible step so its
         // purge task never outlives a failed start. On a cluster node each repository's
         // sequencer runs on its rendezvous owner under the `task/git-seq/<ns>/<repo>` lease, and
@@ -3299,14 +2621,6 @@ impl Server {
                 git_listener,
             )
         });
-        // Loams Meter's public services, on gateway nodes (ME1 role wiring,
-        // part 1): records in the metastore and the bucket, beside the
-        // principal directory. A node that cannot build it serves without it
-        // (its RPCs answer `meter_not_served`) rather than not starting.
-        //
-        // Part 2: the counter owners run beside them (partitions of
-        // `_system/_meter` by fenced leases in the metastore), and a cluster
-        // node serves the internal `LeaseService` on its cluster listener.
         // The deployment CA (design §83 §6.3, CT1 Task 3): `meta` nodes of
         // a cluster serve `loams.ca.internal.v1.CertificateService` on the
         // cluster listener. It is internal, so never on a port with end-user
@@ -3319,39 +2633,6 @@ impl Server {
                 &config.data_dir,
             )))
         });
-        #[cfg(feature = "meter")]
-        let (meter, meter_runtime, meter_internal, meter_main, meter_public, meter_gate) =
-            if roles.gateway {
-                match api::meter::build(
-                    meta_store.clone(),
-                    store.clone(),
-                    reader.clone(),
-                    node_id,
-                    &principals,
-                    writer.clone(),
-                    &config.meter,
-                    &config.data_dir,
-                    meter_advertise,
-                ) {
-                    Ok(node) => {
-                        let started = node.start();
-                        (
-                            Some(started.role),
-                            Some(started.runtime),
-                            Some(started.internal),
-                            Some(started.main),
-                            Some(started.public),
-                            Some(started.entitlements),
-                        )
-                    }
-                    Err(err) => {
-                        tracing::warn!(%err, "Loams Meter's services are off on this node");
-                        (None, None, None, None, None, None)
-                    }
-                }
-            } else {
-                (None, None, None, None, None, None)
-            };
         let state = AppState {
             meta: meta_store.clone(),
             writer: writer.clone(),
@@ -3376,17 +2657,9 @@ impl Server {
             reflection: config.reflection,
             #[cfg(feature = "graph")]
             graph: graph.as_ref().map(|g| g.admin.clone()),
-            house,
             #[cfg(feature = "git")]
             git: git.as_ref().map(|g| g.runtime.clone()),
             principals: principals.clone(),
-            #[cfg(feature = "live")]
-            live,
-            durable: durable.filter(|_| main_port_serves_durable(config)),
-            #[cfg(feature = "meter")]
-            meter,
-            #[cfg(feature = "meter")]
-            meter_gate: meter_gate.clone(),
         };
         // Resumable transfers and job runs (design 85, DQ1 Task 5): one set of
         // routes on this node's metastore and bucket, on every gateway router.
@@ -3394,32 +2667,10 @@ impl Server {
         let transfers = api::transfers::routes(meta_store.clone(), store.clone());
         let (app, tailscale, connect_socket) = match (roles.gateway, config.cluster.is_some()) {
             (true, false) => {
-                #[cfg(feature = "live")]
-                let main_state = without_live_beyond_loopback(&state, config);
                 let router = api::router(state);
                 #[cfg(feature = "transfer")]
                 let router = router.merge(transfers.clone());
-                #[cfg(feature = "live")]
-                let main_router = match main_state {
-                    // A main state without Live builds its own router, which
-                    // needs the transfer routes too.
-                    Some(main_state) => {
-                        let r = api::router(main_state);
-                        #[cfg(feature = "transfer")]
-                        let r = r.merge(transfers.clone());
-                        r
-                    }
-                    None => router.clone(),
-                };
-                #[cfg(not(feature = "live"))]
                 let main_router = router.clone();
-                // The meter's service ingest on a single node's main port, for
-                // the operator (its node agent's key).
-                #[cfg(feature = "meter")]
-                let main_router = match (meter_main, meter_public) {
-                    (Some(main), Some(public)) => main_router.merge(main).merge(public),
-                    _ => main_router,
-                };
                 // The console ships with the deployment (crate::console):
                 // served next to the API on both listeners, outside the
                 // authentication layer (its files are public; its calls are
@@ -3466,13 +2717,6 @@ impl Server {
                 let router = api::router(state);
                 #[cfg(feature = "transfer")]
                 let router = router.merge(transfers);
-                // The meter's `LeaseService` is internal: only on the cluster
-                // listener, never on a port with end-user authentication.
-                #[cfg(feature = "meter")]
-                let router = match (meter_internal, meter_public) {
-                    (Some(internal), Some(public)) => router.merge(internal).merge(public),
-                    _ => router,
-                };
                 #[cfg(feature = "transport")]
                 let router = match ca_routes {
                     Some(ca) => router.merge(ca),
@@ -3495,15 +2739,6 @@ impl Server {
                 meta: meta_store.clone(),
                 writer: writer.clone(),
             });
-            // The meter's gate on produce (D2400): stream_ingest_bytes.
-            #[cfg(feature = "meter")]
-            let streams: Arc<dyn StreamProducer> = match &meter_gate {
-                Some(e) => Arc::new(loams_query::metered::MeteredProducer::new(
-                    streams,
-                    e.clone(),
-                )),
-                None => streams,
-            };
             // Each statement's graph reads are its principal's (GR1 R24.12).
             let principals = principals.clone();
             let graph_callers: loams_query::flight::GraphCallers = Arc::new(move |extensions| {
@@ -3525,15 +2760,6 @@ impl Server {
                 meta: meta_store.clone(),
                 writer: writer.clone(),
             });
-            // The meter's gate on produce (D2400): stream_ingest_bytes.
-            #[cfg(feature = "meter")]
-            let streams: Arc<dyn StreamProducer> = match &meter_gate {
-                Some(e) => Arc::new(loams_query::metered::MeteredProducer::new(
-                    streams,
-                    e.clone(),
-                )),
-                None => streams,
-            };
             let events: Arc<dyn loams_stream_grpc::EventProducer> =
                 Arc::new(api::events::NativeEventProducer {
                     meta: meta_store.clone(),
@@ -3561,19 +2787,14 @@ impl Server {
             pg,
             #[cfg(feature = "stream-grpc")]
             stream_grpc,
-            #[cfg(feature = "sqldb")]
-            sqlgate,
             #[cfg(feature = "qdrant")]
             qdrant,
-            durable: Durable::none(),
             #[cfg(feature = "es")]
             es,
             #[cfg(feature = "graph")]
             graph,
             #[cfg(feature = "git")]
             git,
-            #[cfg(feature = "meter")]
-            meter_runtime,
         })
     }
 
@@ -3653,33 +2874,6 @@ impl Server {
         self.collections.clone()
     }
 
-    /// The address the Loams Live sync API listens on, when it runs.
-    #[cfg(feature = "live")]
-    pub fn live_addr(&self) -> Option<SocketAddr> {
-        self.live.as_ref().map(|live| live.handle.addr)
-    }
-
-    /// Loams Live's subscription counters, when it runs; `missed_invalidations`
-    /// is `live_missed_invalidation_total` (R1 plan row T12-8).
-    #[cfg(feature = "live")]
-    pub fn live_stats(&self) -> Option<loams_live::subs::SubsStats> {
-        self.live.as_ref().map(|live| live.handle.stats())
-    }
-
-    /// Whether Loams Live's TiKV handle is swept by the metastore's GC loop
-    /// (`true`), or Live runs its own GC (`false`: its own cluster GC loop,
-    /// or the embedded store's GC), or Live is off (`None`).
-    #[cfg(feature = "live")]
-    pub fn live_swept_by_metastore_gc(&self) -> Option<bool> {
-        #[cfg(feature = "live-tikv")]
-        return self
-            .live
-            .as_ref()
-            .map(|live| live.gc.is_none() && live.handle.store().as_tikv().is_some());
-        #[cfg(not(feature = "live-tikv"))]
-        self.live.as_ref().map(|_| false)
-    }
-
     /// The `tailscale serve` target's address, in tailscale mode.
     pub fn tailscale_addr(&self) -> Option<SocketAddr> {
         self.tailscale.as_ref().map(|t| t.addr)
@@ -3707,22 +2901,10 @@ impl Server {
         self.pg.as_ref().map(|pg| pg.addr)
     }
 
-    /// The Loams SQL gate's address, when configured.
-    #[cfg(feature = "sqldb")]
-    pub fn sqlgate_addr(&self) -> Option<SocketAddr> {
-        self.sqlgate.as_ref().map(|gate| gate.addr)
-    }
-
     /// The native stream gRPC listener, when configured.
     #[cfg(feature = "stream-grpc")]
     pub fn stream_grpc_addr(&self) -> Option<SocketAddr> {
         self.stream_grpc.as_ref().map(|stream| stream.addr)
-    }
-
-    /// The address the durable execution API listens on, when it does (D1,
-    /// feature `durable`).
-    pub fn durable_addr(&self) -> Option<SocketAddr> {
-        self.durable.addr()
     }
 
     /// The address the Qdrant REST API listens on, when it does.
@@ -3748,10 +2930,9 @@ impl Server {
         &self.writer
     }
 
-    /// Stops Loams Live (ending its sessions), then the Qdrant and Elasticsearch
-    /// gateways (waiting up to 10 s for their requests), stops accepting
-    /// requests, stops Flight SQL, stops the durable server (D1: before anything
-    /// it may call into), stops the collection
+    /// Stops the Qdrant and Elasticsearch gateways (waiting up to 10 s for
+    /// their requests), stops accepting requests, stops Flight SQL, stops the
+    /// collection
     /// service's tails, flushes the writer (buffered appends are
     /// acknowledged), stops the worker (releasing its task leases), stops
     /// the hot tier, closes the collection targets' PK index handles, waits
@@ -3763,11 +2944,6 @@ impl Server {
     /// metastore routes keep serving until the replica stops (Task 11
     /// rule 4).
     pub async fn shutdown(self) -> Result<(), ServerError> {
-        // Loams Live's sessions end first; its own GC loop, if any, with it.
-        #[cfg(feature = "live")]
-        if let Some(live) = self.live {
-            live.stop().await;
-        }
         // Then the Qdrant gateway, within the HTTP grace period
         // (plan M1.4 Task 2 rule 3).
         shutdown_phase("qdrant");
@@ -3839,14 +3015,6 @@ impl Server {
         if let Some(stream_grpc) = self.stream_grpc {
             stream_grpc.stop().await;
         }
-        #[cfg(feature = "sqldb")]
-        if let Some(sqlgate) = self.sqlgate {
-            sqlgate.stop().await;
-        }
-        // D1 (T0-6, X8): after Flight (and, in cluster mode, after
-        // `late.close()`), before the collection service: the runtime first,
-        // then the server (phases `durable_runtime`, `durable`).
-        self.durable.stop().await;
         // Loams Graph closes its graphs (flushing their WAL) before the rest stops.
         #[cfg(feature = "graph")]
         if let Some(graph) = self.graph {
@@ -3858,12 +3026,6 @@ impl Server {
         if let Some(git) = self.git {
             shutdown_phase("git");
             git.stop().await;
-        }
-        // Loams Meter's counter owners give their partitions back.
-        #[cfg(feature = "meter")]
-        if let Some(meter) = self.meter {
-            shutdown_phase("meter");
-            meter.stop().await;
         }
         shutdown_phase("collections");
         self.collections.shutdown().await;

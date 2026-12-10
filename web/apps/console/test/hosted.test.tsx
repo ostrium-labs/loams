@@ -333,23 +333,17 @@ describe('the browser edition', () => {
 
   it('loads only pages the engine serves, with the engine, Demo data and sign-out in the header', async () => {
     const { root, handle, session } = await boot(false);
-    await waitFor(() => expect(navLabels(handle)).toContain('Live'));
+    await waitFor(() => expect(navLabels(handle)).toContain('Graph'));
     const labels = navLabels(handle);
-    expect(labels).toEqual(
-      expect.arrayContaining(['Live', 'Graph', 'Analytics', 'Streams & Links', 'Status']),
-    );
-    for (const sample of ['Deployments', 'Loams SQL', 'Metrics', 'Pipelines', 'Git', 'Engines']) {
+    expect(labels).toEqual(expect.arrayContaining(['Graph', 'Streams & Links', 'Status']));
+    for (const sample of ['Pipelines', 'Git']) {
       expect(labels).not.toContain(sample);
     }
     const status = Object.fromEntries(handle.plugins().map((p) => [p.id, p.status]));
     expect(status).toMatchObject({
-      live: 'active',
       graph: 'active',
-      house: 'active',
       'data-studio': 'active',
       streams: 'active',
-      // B12: over the engine's `/durable/` on its main port.
-      durable: 'active',
     });
 
     expect(root.querySelector('.lc-side .lc-preview')).toBeNull();
@@ -367,18 +361,8 @@ describe('the browser edition', () => {
 
   it('adds the sample-data pages under Demo data', async () => {
     const { root, handle } = await boot(true);
-    await waitFor(() => expect(navLabels(handle)).toContain('Loams SQL'));
-    expect(navLabels(handle)).toEqual(
-      expect.arrayContaining([
-        'Live',
-        'Deployments',
-        'Loams SQL',
-        'Metrics',
-        'Pipelines',
-        'Git',
-        'Engines',
-      ]),
-    );
+    await waitFor(() => expect(navLabels(handle)).toContain('Pipelines'));
+    expect(navLabels(handle)).toEqual(expect.arrayContaining(['Graph', 'Pipelines', 'Git']));
     expect(root.textContent).toContain('Sample pages on');
   }, 20_000); // boots the browser edition's whole catalog; a cold macOS runner needs over 5 s
 });

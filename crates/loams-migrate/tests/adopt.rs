@@ -74,9 +74,6 @@ impl Preview2 {
         meta.ensure_graph_stream(ns, "gr_01M4Y143G5T5EV2ZJDG3T46DDH")
             .await
             .expect("graph stream");
-        let durable = stack.data.path().join("durable");
-        std::fs::create_dir_all(&durable).expect("mkdir");
-        std::fs::copy(fixture("durable/default.db"), durable.join("default.db")).expect("copy db");
         Preview2 {
             stack,
             bucket_dir,
@@ -122,7 +119,6 @@ async fn preview2_fixture_is_recognised() {
     assert_eq!(found.namespaces, 1);
     assert_eq!(found.collections, 1);
     assert_eq!(found.manifests_opened, 1);
-    assert!(found.durable_checked);
     assert!(
         found
             .data_markers
@@ -313,15 +309,13 @@ async fn adoption_writes_only_system_upgrade_keys() {
             .all(|(ns, key, _, _)| ns == "_system" && key.starts_with("upgrade/")),
         "{added:?}"
     );
-    // The run's only new stream is Loams Meter's `_system/_meter` (ME1 Task 4).
-    let (meter, others): (Vec<_>, Vec<_>) = meta
-        .streams(Consistency::Linearizable, None)
-        .await
-        .expect("streams")
-        .into_iter()
-        .partition(|s| s.name == loams_common::meta::METER_STREAM);
-    assert_eq!(others, streams);
-    assert_eq!(meter.len(), 1, "{meter:?}");
+    // The run makes no stream.
+    assert_eq!(
+        meta.streams(Consistency::Linearizable, None)
+            .await
+            .expect("streams"),
+        streams
+    );
     assert_eq!(
         meta.collections(Consistency::Linearizable, None)
             .await
@@ -453,20 +447,11 @@ async fn preview2_tikv_dump_is_recognised() {
         let bytes = std::fs::read(fixture(&format!("bucket/{path}"))).expect("fixture");
         bucket.put(path, Bytes::from(bytes)).await.expect("put");
     }
-    let data = TempDir::new().expect("data");
-    std::fs::create_dir_all(data.path().join("durable")).expect("mkdir");
-    std::fs::copy(
-        fixture("durable/default.db"),
-        data.path().join("durable/default.db"),
-    )
-    .expect("copy");
     let mut cx = Cx::new(meta);
     cx.bucket = Some(bucket);
-    cx.data_dir = Some(data.path().to_path_buf());
     let found = Fingerprint::check(&cx, Some(PREVIEW_2))
         .await
         .expect("the real preview.2 dump is recognised");
     assert_eq!(found.namespaces, 1);
     assert_eq!(found.manifests_opened, 1);
-    assert!(found.durable_checked);
 }

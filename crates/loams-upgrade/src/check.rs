@@ -232,7 +232,7 @@ pub fn plan(
     target: &str,
 ) -> Result<serde_json::Value> {
     let mut sub = vec!["plan".to_string()];
-    sub.extend(crate::helpers::migrate_store_args(stack, false));
+    sub.extend(crate::helpers::migrate_store_args(stack));
     sub.push(format!("--target-release={target}"));
     sub.push(format!("--declared-release={current}"));
     sub.push("--output=json".to_string());

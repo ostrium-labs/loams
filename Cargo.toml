@@ -1,12 +1,8 @@
 [workspace]
 resolver = "3"
 # bench/git-wal: the bucket WAL benchmark (GT1 Task 11).
-# bench/all/loadgen, bench/graph/qps, bench/kv/loadgen, bench/kv/native: BQ1 benchmark tools.
-members = ["crates/*", "bench/git-wal", "bench/gateway", "bench/all/loadgen", "bench/graph/qps", "bench/kv/loadgen", "bench/kv/native"]
-# loams-wal-decoder is a workspace of its own: it links the Neon fork's
-# crates, whose dependency tree stays out of this lockfile and licence check
-# (PG2 ruling R31.3, owner ruling 2026-10-08).
-exclude = ["crates/loams-wal-decoder"]
+# bench/graph/qps: a BQ1 benchmark tool.
+members = ["crates/*", "bench/git-wal", "bench/graph/qps"]
 
 [workspace.package]
 version = "0.1.4"
@@ -69,14 +65,14 @@ fnv = "1"
 foyer = "0.22"
 futures = "0.3"
 # Loams Graph's embedded engine (design §48, D741, D759; GR1 Task 0 rulings
-# R0.2 and R0.3): Grafeo 0.5.43, which every Task 0 probe ran against, built
-# from Loams' fork https://github.com/ostrium-labs/grafeo (owner, 2026-10-12)
-# and pinned by rev to its release tag v0.5.43-loams.1: upstream v0.5.43 plus
-# the patch queue in the fork's PATCHES.md (LG-0001 commit listener, LG-0002
-# timeout on parameterised statements, LG-0003 ORDER BY relationships, LG-0004
-# DETACH DELETE, LG-0006 epoch continuity). The other two of the six crates,
-# grafeo-core and grafeo-storage, come from the same rev through these. A new
-# tag is a new rev here, all four lines at once. Apache-2.0, all six crates
+# R0.2 and R0.3): the official Grafeo 0.5.44 from crates.io (D2450: no forks;
+# 2026-10-04, past the 14-day rule; 0.6.x needs Rust 1.99). The fork's patches
+# are gone: no commit listener (LG-0001; the write lane reads each commit back
+# from the CDC log), no `GrafeoDB::sync_epoch` (LG-0006). ORDER BY over
+# relationships, DETACH DELETE of a transaction's own edges and `query_timeout`
+# on parameterised statements pass Loams' tests on 0.5.44 as released. The
+# other two of the six crates, grafeo-core and grafeo-storage, come in through
+# these; all four lines move together. Apache-2.0, all six crates
 # (connectors/licences.toml, root NOTICE). `default-features = false`: grafeo's default `embedded` set
 # brings `ai` and `arrow-export`, i.e. arrow 60 beside the workspace's 58.
 # The features are the narrowest set that keeps LPG, GQL, WAL, CDC, spill,
@@ -88,17 +84,17 @@ futures = "0.3"
 # NEVER enable `jemalloc` or `mimalloc-allocator`: each installs a
 # `#[global_allocator]` in grafeo's lib.rs and would replace the allocator of
 # the whole `loams` binary (R0.2).
-grafeo = { version = "=0.5.43", git = "https://github.com/ostrium-labs/grafeo", rev = "bc6091e35953935f8221c3f0631d5aae77858e8f", default-features = false, features = ["gql", "wal", "grafeo-file", "spill", "cdc", "algos", "metrics", "tracing", "parallel", "regex"] }
+grafeo = { version = "=0.5.44", default-features = false, features = ["gql", "wal", "grafeo-file", "spill", "cdc", "algos", "metrics", "tracing", "parallel", "regex"] }
 # Named directly for its `lpg` feature: grafeo's own `lpg` also turns on
 # `cypher`, `gremlin` and `sql-pgq` (R0.2). Task 33's `graph-cypher` feature
 # adds `cypher` here; it costs code size and no package.
-grafeo-engine = { version = "=0.5.43", git = "https://github.com/ostrium-labs/grafeo", rev = "bc6091e35953935f8221c3f0631d5aae77858e8f", default-features = false, features = ["lpg"] }
+grafeo-engine = { version = "=0.5.44", default-features = false, features = ["lpg"] }
 # `PropertyKey` and the value types the facade does not re-export.
-grafeo-common = { version = "=0.5.43", git = "https://github.com/ostrium-labs/grafeo", rev = "bc6091e35953935f8221c3f0631d5aae77858e8f", default-features = false }
+grafeo-common = { version = "=0.5.44", default-features = false }
 # Named for the GQL AST's `SessionCommand`, which `translate_full` returns and
 # statement classification matches on (GR1 Task 3, R0.10). Already in the tree
 # under grafeo-engine with the features above; this adds none.
-grafeo-adapters = { version = "=0.5.43", git = "https://github.com/ostrium-labs/grafeo", rev = "bc6091e35953935f8221c3f0631d5aae77858e8f", default-features = false }
+grafeo-adapters = { version = "=0.5.44", default-features = false }
 # Leiden for Loams Graph's `leiden` (GR1 Task 22, R22.3): `network_partitions`, the MIT-licensed Rust
 # core of Microsoft's graspologic-native, which GraphRAG's hierarchical Leiden runs. Not on crates.io,
 # so pinned by the rev of tag `v1.3.1` (2026-06-14), with an `allow-git` entry in `deny.toml` and
@@ -271,21 +267,21 @@ tantivy = { version = "=0.26.2", default-features = false, features = ["quickwit
 tantivy-fst = "0.5"
 tempfile = "3"
 thiserror = "2"
-# Loams's fork of tikv/client-rust, pinned by rev: branch `loam` of
-# ostrium-labs/client-rust, upstream 1b883bf (2026-10-19) plus the TSO stream
-# reconnect, the public generated protos, async commit's max_commit_ts, fail
-# 0.5 (off rand 0.7) and reads that go past the locks of a writer they pushed
-# above their timestamp (fix/read-past-pushed-locks). Upstream 1b883bf
-# resolves a crashed pessimistic writer's locks one by one (#561) and sees
-# CheckTxnStatus's TxnNotFound again (#557); before it, those locks stayed
-# until GC, and reads waited out a crashed writer's 20 s TTL (the nightly
-# crash gate, 2026-10-21) (docs/plans/r1-dependency-spike.md, "The
-# client-rust fork"). Not crates.io 0.4.0: it fails cargo-deny's advisories
-# through tonic 0.10 and reports lost async-commit and 1PC acknowledgements as
-# plain errors (R1 plan row R4). Default features pull in openssl, procfs and
-# protobuf 2 through prometheus. The pin moves only by a PR that reruns the
-# loams-tikv, loams-meta-tikv and loams-live suites.
-tikv-client = { git = "https://github.com/ostrium-labs/client-rust", rev = "41b3588f9b63d505dd61e15bf3d26abfd53689a2", default-features = false }
+# The official tikv/client-rust, pinned by rev at master 1b883bf (2026-10-19;
+# D2450: no forks). Not crates.io 0.4.0: it fails cargo-deny's advisories
+# through tonic 0.10 and predates #561 (a crashed pessimistic writer's locks
+# rolled back one by one) and #557 (TxnNotFound seen again). Lost with the
+# ostrium-labs fork: the TSO stream reconnect (loams-tikv's TSO supervisor
+# rebuilds the client instead), the public generated protos (loams-tikv
+# generates its PD client from vendored kvproto again), async commit's
+# max_commit_ts and its 1PC/2PC fallbacks (Loams commits with two-phase commit
+# everywhere since D2450), and reads that go past a pushed writer's locks
+# (after a writer crashes between prewrite and commit, reads of its keys wait
+# out the 20 s lock TTL again; tests/locks.rs ignores those cases). Default
+# features pull in openssl, procfs and protobuf 2 through prometheus. The pin
+# moves only by a PR that reruns the loams-tikv, loams-meta-tikv and
+# loams-live suites.
+tikv-client = { git = "https://github.com/tikv/client-rust", rev = "1b883bf144a8557938f6069682c61b4d39cf6bf2", default-features = false }
 time = { version = "0.3", features = ["std", "formatting", "parsing", "macros"] }
 time-fmt = "0.3.8"
 toml = "0.8"
@@ -321,12 +317,7 @@ loams-cache = { path = "crates/loams-cache", version = "0.1.4" }
 loams-collection = { path = "crates/loams-collection", version = "0.1.4" }
 loams-cloudevents = { path = "crates/loams-cloudevents", version = "0.1.4" }
 loams-common = { path = "crates/loams-common", version = "0.1.4" }
-loams-durable = { path = "crates/loams-durable", version = "0.1.4" }
-# Managed engines: the ManagedEngine trait and facade (design 81, D2010).
-loams-engines = { path = "crates/loams-engines", version = "0.1.4" }
 loams-es = { path = "crates/loams-es", version = "0.1.4" }
-# Managed Flink SQL (design 81, plan FL1).
-loams-flink = { path = "crates/loams-flink", version = "0.1.4" }
 # The Fs trait for warm, rebuildable state and scratch (design §36 §17, GT1 Task 2).
 loams-fs = { path = "crates/loams-fs", version = "0.1.4" }
 # Loams Git's portable core (design §36, §19; GT1 Tasks 4 onwards).
@@ -336,32 +327,17 @@ loams-hnsw = { path = "crates/loams-hnsw", version = "0.1.4" }
 loams-hot = { path = "crates/loams-hot", version = "0.1.4" }
 loams-identity-sync = { path = "crates/loams-identity-sync", version = "0.1.4" }
 loams-link = { path = "crates/loams-link", version = "0.1.4" }
-# What products link to meter and enforce usage (design §63, ME1 Tasks 2, 3, 18, 19).
-loams-meter = { path = "crates/loams-meter", version = "0.1.4" }
-loams-meter-core = { path = "crates/loams-meter-core", version = "0.1.4" }
-loams-meter-gate = { path = "crates/loams-meter-gate", version = "0.1.4" }
 # Model providers for Loams Memory and the desktop daemon (MM1 Task 2).
 loams-llm = { path = "crates/loams-llm", version = "0.1.4" }
-loams-kv = { path = "crates/loams-kv", version = "0.1.4" }
-loams-live = { path = "crates/loams-live", version = "0.1.4" }
-loams-live-js = { path = "crates/loams-live-js", version = "0.1.4" }
-loams-live-js-alloc = { path = "crates/loams-live-js-alloc", version = "0.1.4" }
-loams-live-proto = { path = "crates/loams-live-proto", version = "0.1.4" }
 # The public `loams.*.v1` packages of the unified Connect API and their
 # descriptor set for reflection (design §44, API1 Task 1).
-loams-postgres = { path = "crates/loams-postgres", version = "0.1.4" }
 loams-proto = { path = "crates/loams-proto", version = "0.1.4" }
 loams-log = { path = "crates/loams-log", version = "0.1.4" }
 loams-meta = { path = "crates/loams-meta", version = "0.1.4" }
 loams-meta-conformance = { path = "crates/loams-meta-conformance", version = "0.1.4" }
 loams-meta-tikv = { path = "crates/loams-meta-tikv", version = "0.1.4" }
-loams-meter-house = { path = "crates/loams-meter-house", version = "0.1.4" }
 loams-migrate = { path = "crates/loams-migrate", version = "0.1.4" }
 loams-upgrade = { path = "crates/loams-upgrade", version = "0.1.4" }
-loams-cloud-admin = { path = "crates/loams-cloud-admin", version = "0.1.4" }
-loams-confluent = { path = "crates/loams-confluent", version = "0.1.4" }
-loams-risingwave = { path = "crates/loams-risingwave", version = "0.1.4" }
-loams-spark = { path = "crates/loams-spark", version = "0.1.4" }
 loams-stream-grpc = { path = "crates/loams-stream-grpc", version = "0.1.4" }
 loams-pk = { path = "crates/loams-pk", version = "0.1.4" }
 loams-qdrant = { path = "crates/loams-qdrant", version = "0.1.4" }
@@ -384,20 +360,14 @@ loams-zitadel = { path = "crates/loams-zitadel", version = "0.1.4" }
 loams-agentd-cli = { path = "crates/loams-agentd-cli", version = "0.1.4" }
 loams-agentd-connect = { path = "crates/loams-agentd-connect", version = "0.1.4" }
 loams-agentd-doc = { path = "crates/loams-agentd-doc", version = "0.1.4" }
-loams-agentd-factory = { path = "crates/loams-agentd-factory", version = "0.1.4" }
 loams-agentd-harness = { path = "crates/loams-agentd-harness", version = "0.1.4" }
 loams-agentd-link = { path = "crates/loams-agentd-link", version = "0.1.4" }
 loams-agentd-mcp = { path = "crates/loams-agentd-mcp", version = "0.1.4" }
-loams-agentd-marketplace = { path = "crates/loams-agentd-marketplace", version = "0.1.4" }
 loams-agentd-preview = { path = "crates/loams-agentd-preview", version = "0.1.4" }
 loams-agentd-proto = { path = "crates/loams-agentd-proto", version = "0.1.4" }
 loams-agentd-rpc = { path = "crates/loams-agentd-rpc", version = "0.1.4" }
 loams-agentd-sessions = { path = "crates/loams-agentd-sessions", version = "0.1.4" }
 loams-agentd-store = { path = "crates/loams-agentd-store", version = "0.1.4" }
-# MS1 Task 7 (D1813): the read-only project knowledge cache, and the Walrus
-# fast path it reads through (MS1 Task 4, D1811).
-loams-knowledge = { path = "crates/loams-knowledge", version = "0.1.4" }
-loams-walrus = { path = "crates/loams-walrus", version = "0.1.4" }
 chrono = { version = "0.4", features = ["serde"] }
 # Temporal Schedules: IANA time zones for calendar specs (D2073).
 chrono-tz = "0.10"
@@ -429,11 +399,6 @@ debug = "line-tables-only"
 # (plan DD1 ruling T1-9).
 [profile.dev.package.loams-agentd-sessions]
 opt-level = 1
-
-# QuickJS is an interpreter: built at -O0 it runs function bodies several
-# times slower, which skews the CPU-limit tests (LV1 plan Task 3).
-[profile.dev.package.rquickjs-sys]
-opt-level = 2
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

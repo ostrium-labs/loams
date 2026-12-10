@@ -48,7 +48,6 @@ import * as devices from '@loams/proto/devices';
 import * as instance from '@loams/proto/instance';
 import * as notifications from '@loams/proto/notifications';
 import * as operations from '@loams/proto/operations';
-import { LiveService } from '@loams/live/live';
 import type { CallBinding } from '../../src/gen/facade.js';
 import { CallInvoker } from '../../src/runtime/call.js';
 import { toLoamsError, type LoamsError } from '../../src/runtime/errors.js';
@@ -77,7 +76,6 @@ const SERVICES: readonly DescService[] = [
   devices.DeviceService,
   notifications.NotificationService,
   operations.OperationsService,
-  LiveService,
 ];
 
 /** The field a mutation is keyed by (D610). */

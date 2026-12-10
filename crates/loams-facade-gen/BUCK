@@ -41,11 +41,6 @@ cargo_package(
             "root": "tests/golden.rs",
         },
         {
-            "name": "golden_go",
-            "crate": "golden_go",
-            "root": "tests/golden_go.rs",
-        },
-        {
             "name": "golden_index",
             "crate": "golden_index",
             "root": "tests/golden_index.rs",
@@ -56,11 +51,6 @@ cargo_package(
             "root": "tests/golden_python.rs",
         },
         {
-            "name": "golden_rust",
-            "crate": "golden_rust",
-            "root": "tests/golden_rust.rs",
-        },
-        {
             "name": "model",
             "crate": "model",
             "root": "tests/model.rs",
@@ -69,11 +59,6 @@ cargo_package(
             "name": "package_map",
             "crate": "package_map",
             "root": "tests/package_map.rs",
-        },
-        {
-            "name": "rust_imports",
-            "crate": "rust_imports",
-            "root": "tests/rust_imports.rs",
         },
     ],
     deps = [

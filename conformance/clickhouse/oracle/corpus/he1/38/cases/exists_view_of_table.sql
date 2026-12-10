@@ -1,1 +1,0 @@
-EXISTS VIEW t38

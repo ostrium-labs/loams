@@ -260,8 +260,8 @@ Deno Deploy shuts down about six months after 2026-10-09. Pick a home you contro
 |---|---|
 | A server you want to own | **Self-host on your own machines (the ground, BYOG)** with Loams' light compose stack. Build a Bun-compiled image (§5) and run it in the `apps` profile beside Loams (design 79 §7.4, D1791). Reach it privately on your tailnet, or publish it through Cloudflare Tunnel |
 | A Workers-style app (a `fetch` handler, edge, little CPU per request) | **Void on Cloudflare,** in your own Cloudflare account: `void deploy`, or `loams app deploy --target cloudflare` (design 79 §7.1). The Deno team is moving to Cloudflare, and Deno's post offers paying Deploy customers migration help to Workers |
-| An app that must run on AWS, Google Cloud, Azure or Vercel | **Loams app BYOC** ([design 71](../design/71-app-byoc-free-tiers.md)): the same app on each cloud's free tier. Containers (Cloud Run) run the Bun binary; Lambda, Azure Functions and Vercel run Node |
-| An app that needs Loams features (retrieval, Live, Durable, Postgres) | **A Loams data plane in your own cloud account** ([design 70](../design/70-byoc-clouds.md)), with the app beside it |
+| An app that must run on AWS, Google Cloud, Azure or Vercel | **Loams app BYOC** (design 71): the same app on each cloud's free tier. Containers (Cloud Run) run the Bun binary; Lambda, Azure Functions and Vercel run Node |
+| An app that needs Loams features (retrieval, Live, Durable, Postgres) | **A Loams data plane in your own cloud account** (design 70), with the app beside it |
 
 Deno Deploy's environment variables, custom domains and cron jobs don't move by themselves. Recreate each one on the new host. Deno KV data needs an export (§4).
 
@@ -305,4 +305,4 @@ Deno Deploy's environment variables, custom domains and cron jobs don't move by 
   - [Environment variables](https://bun.com/docs/runtime/environment-variables), [Module resolution](https://bun.com/docs/runtime/module-resolution) and [.npmrc support](https://bun.com/docs/pm/npmrc);
   - [Bun v1.4.0](https://bun.com/blog/bun-v1.4.0) and [Bun v1.4.3](https://bun.com/blog/bun-v1.4.3).
 - **JSR:** [using packages](https://jsr.io/docs/using-packages).
-- **Loams:** designs [56](../design/56-loams-sandbox.md), [70](../design/70-byoc-clouds.md), [71](../design/71-app-byoc-free-tiers.md), [77](../design/77-kv-gateways.md) and [79](../design/79-void-and-vite-plus.md).
+- **Loams:** designs [56](../design/56-loams-sandbox.md), 70, 71, 77 and [79](../design/79-void-and-vite-plus.md).

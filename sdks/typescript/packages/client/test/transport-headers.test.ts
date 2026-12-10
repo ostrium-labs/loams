@@ -1,14 +1,14 @@
-// `transportOptions.headers` reaches the wire, and `loams.live.admin` exists.
+// `transportOptions.headers` reaches the wire, and a dotted module such as
+// `loams.admin.audit` is reachable as a property.
 //
 // B17 (0.1.0 release e2e): neither connect-web's `createConnectTransport` nor
 // connect-node's `createGrpcTransport` has a `headers` option, so the headers
-// `createLoamsTransport` passed were dropped without a word. A Live deploy meant
-// for another app (`loams-live-app: shop`) went out without the header and
-// replaced the default app's deployment. These tests record what a real server
-// receives, on both transports, for a unary call and a server stream.
+// `createLoamsTransport` passed were dropped without a word, so a routing
+// header a gateway relied on never arrived. These tests record what a real
+// server receives, on both transports, for a unary call and a server stream.
 //
-// The same release found `loams.live.admin` documented (design §44 §7.2, D689)
-// but undefined: the module was only reachable as `loams.modules['live.admin']`.
+// The same release found a documented dotted module (design §44 §7.2, D689)
+// undefined as a property: it was only reachable through `loams.modules`.
 
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import {
@@ -107,20 +107,20 @@ async function drain(stream: AsyncIterable<unknown>): Promise<void> {
   }
 }
 
-const APP = { 'loams-live-app': 'shop', 'x-gateway': 'edge-1' };
+const ROUTE = { 'x-tenant': 'shop', 'x-gateway': 'edge-1' };
 
 describe('transportOptions.headers', () => {
   it('reaches the wire on a unary call over the default Connect transport', async () => {
     const server = await recordHttp1();
     const loams = new Loams({
       endpoint: server.endpoint,
-      transportOptions: { headers: APP },
+      transportOptions: { headers: ROUTE },
       maxRetries: 0,
     });
-    await expect(loams.live.admin.deploy({})).rejects.toThrow();
+    await expect(loams.admin.projects.create({})).rejects.toThrow();
     expect(server.seen).toHaveLength(1);
-    expect(server.seen[0]!.path).toBe('/loams.live.v1.LiveAdminService/Deploy');
-    expect(server.seen[0]!.headers['loams-live-app']).toBe('shop');
+    expect(server.seen[0]!.path).toBe('/loams.admin.v1.ProjectService/CreateProject');
+    expect(server.seen[0]!.headers['x-tenant']).toBe('shop');
     expect(server.seen[0]!.headers['x-gateway']).toBe('edge-1');
   });
 
@@ -128,13 +128,13 @@ describe('transportOptions.headers', () => {
     const server = await recordHttp1();
     const loams = new Loams({
       endpoint: server.endpoint,
-      transportOptions: { headers: APP },
+      transportOptions: { headers: ROUTE },
       maxRetries: 0,
     });
-    await drain(loams.live.admin.tailLogs({}));
+    await drain(loams.admin.audit.watch({}));
     expect(server.seen.length).toBeGreaterThanOrEqual(1);
-    expect(server.seen[0]!.path).toBe('/loams.live.v1.LiveAdminService/TailLogs');
-    expect(server.seen[0]!.headers['loams-live-app']).toBe('shop');
+    expect(server.seen[0]!.path).toBe('/loams.admin.v1.AuditService/WatchAuditEvents');
+    expect(server.seen[0]!.headers['x-tenant']).toBe('shop');
   });
 
   it('does not overwrite the credential or a per-call header', async () => {
@@ -143,32 +143,32 @@ describe('transportOptions.headers', () => {
       endpoint: server.endpoint,
       auth: 'lk_test_key',
       transportOptions: {
-        headers: { authorization: 'Bearer static', 'loams-live-app': 'default' },
+        headers: { authorization: 'Bearer static', 'x-tenant': 'default' },
       },
       maxRetries: 0,
     });
     await expect(
-      loams.live.admin.deploy({}, { headers: { 'loams-live-app': 'shop' } }),
+      loams.admin.projects.create({}, { headers: { 'x-tenant': 'shop' } }),
     ).rejects.toThrow();
     expect(server.seen[0]!.headers.authorization).toBe('Bearer lk_test_key');
-    expect(server.seen[0]!.headers['loams-live-app']).toBe('shop');
+    expect(server.seen[0]!.headers['x-tenant']).toBe('shop');
   });
 
   it("runs alongside the caller's own interceptors", async () => {
     const server = await recordHttp1();
     const transport = createLoamsTransport({
       baseUrl: server.endpoint,
-      headers: APP,
+      headers: ROUTE,
       interceptors: [
         (next) => (request) => {
-          request.header.set('x-interceptor', request.header.get('loams-live-app') ?? 'missing');
+          request.header.set('x-interceptor', request.header.get('x-tenant') ?? 'missing');
           return next(request);
         },
       ],
     });
     const loams = new Loams({ endpoint: server.endpoint, transport, maxRetries: 0 });
     await expect(loams.instance.getInstance({})).rejects.toThrow();
-    expect(server.seen[0]!.headers['loams-live-app']).toBe('shop');
+    expect(server.seen[0]!.headers['x-tenant']).toBe('shop');
     expect(server.seen[0]!.headers['x-interceptor']).toBe('shop');
   });
 
@@ -176,17 +176,17 @@ describe('transportOptions.headers', () => {
     const server = await recordHttp2();
     const loams = new Loams({
       endpoint: server.endpoint,
-      transport: createNodeTransport({ baseUrl: server.endpoint, headers: APP }),
+      transport: createNodeTransport({ baseUrl: server.endpoint, headers: ROUTE }),
       maxRetries: 0,
     });
-    await expect(loams.live.admin.deploy({})).rejects.toThrow();
-    await drain(loams.live.admin.tailLogs({}));
+    await expect(loams.admin.projects.create({})).rejects.toThrow();
+    await drain(loams.admin.audit.watch({}));
     expect(server.seen.map((entry) => entry.path)).toEqual([
-      '/loams.live.v1.LiveAdminService/Deploy',
-      '/loams.live.v1.LiveAdminService/TailLogs',
+      '/loams.admin.v1.ProjectService/CreateProject',
+      '/loams.admin.v1.AuditService/WatchAuditEvents',
     ]);
     for (const entry of server.seen) {
-      expect(entry.headers['loams-live-app']).toBe('shop');
+      expect(entry.headers['x-tenant']).toBe('shop');
       expect(entry.headers['x-gateway']).toBe('edge-1');
     }
   });
@@ -195,15 +195,13 @@ describe('transportOptions.headers', () => {
 describe('the module tree', () => {
   const loams = new Loams({ endpoint: 'http://127.0.0.1:1' });
 
-  it('has loams.live.admin, the same object as modules["live.admin"]', () => {
-    expect(loams.live.admin).toBeDefined();
-    expect(loams.live.admin).toBe(loams.modules['live.admin']);
-    expect(loams.live.admin.module).toBe('live.admin');
-    expect(loams.live.admin.service).toBe('loams.live.v1.LiveAdminService');
-    expect(typeof loams.live.admin.deploy).toBe('function');
-    expect(typeof loams.live.admin.listDeployments).toBe('function');
-    // `loams.live` keeps its own calls.
-    expect(typeof loams.live.watch).toBe('function');
+  it('has loams.admin.audit, the same object as modules["admin.audit"]', () => {
+    expect(loams.admin.audit).toBeDefined();
+    expect(loams.admin.audit).toBe(loams.modules['admin.audit']);
+    expect(loams.admin.audit.module).toBe('admin.audit');
+    expect(loams.admin.audit.service).toBe('loams.admin.v1.AuditService');
+    expect(typeof loams.admin.audit.list).toBe('function');
+    expect(typeof loams.admin.audit.watch).toBe('function');
   });
 
   it('has loams.admin.* and loams.auth', () => {

@@ -1,11 +1,8 @@
 import type { IpcResult, LoamsDesktopApi, StackId, StackState } from '@loams/desktop/contracts';
 import { Button, Card, Notice, StatusTag, Table } from '@loams/ui';
 import { useCallback, useEffect, useState } from 'react';
-import { LiveStoreCard } from './live-store.js';
 
 export const STACKS: { id: StackId; label: string; note: string }[] = [
-  { id: 'postgres', label: 'Postgres', note: 'Branchable Postgres' },
-  { id: 'wesql', label: 'MySQL (dev)', note: 'Local MySQL-compatible dev stack' },
   { id: 'tikv', label: 'TiKV', note: 'Distributed key-value store' },
 ];
 
@@ -27,7 +24,7 @@ export const STACK_TONE: Record<StackState['phase'], 'done' | 'progress' | 'plan
   error: 'failed',
 };
 
-/** The three stacks' states, live. A stack whose state cannot be read stays `undefined`. */
+/** The configured stacks' states, live. A stack whose state cannot be read stays `undefined`. */
 export function useStacks(desktop: LoamsDesktopApi) {
   const [states, setStates] = useState<Partial<Record<StackId, StackState>>>({});
   const [error, setError] = useState<string>();
@@ -88,7 +85,7 @@ export function StacksSection({ desktop }: { desktop: LoamsDesktopApi }) {
       )}
       {noRuntime ? (
         <Notice tone="warn" title="No container runtime found">
-          Postgres, MySQL (dev) and TiKV run in containers. Install Docker or Podman, then reopen
+          TiKV runs in containers. Install Docker or Podman, then reopen
           this page.
         </Notice>
       ) : (
@@ -179,7 +176,6 @@ export function StacksSection({ desktop }: { desktop: LoamsDesktopApi }) {
           ]}
         />
       </Card>
-      <LiveStoreCard desktop={desktop} />
     </div>
   );
 }

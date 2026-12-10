@@ -2,7 +2,7 @@
 
 > **Status: the project's working policy, pending the owner's legal review.** It may change. Until reviewed, treat it as guidance, not a license grant.
 
-"Loams", the Loams logo and related marks identify the Loams open-source project and the Loams Cloud service. The source code is licensed under [Apache-2.0](LICENSE), which does not grant trademark rights (section 6). This policy explains what you may do without asking.
+"Loams", the Loams logo and related marks identify the Loams open-source project. The source code is licensed under [Apache-2.0](LICENSE), which does not grant trademark rights (section 6). This policy explains what you may do without asking.
 
 ## You may, without asking
 
@@ -15,7 +15,7 @@
 ## You may not, without written permission
 
 - Name a fork, product, company, domain or service "Loams", or something confusingly similar ("Loams Pro", "Loamz"), or use the Loams logo as your own.
-- Imply that the Loams project or Loams Cloud endorses, sponsors or is affiliated with your product, or announce a partnership we haven't announced.
+- Imply that the Loams project endorses, sponsors or is affiliated with your product, or announce a partnership we haven't announced.
 - Distribute a **modified** build under the Loams name. Rename it, or ask us.
 
 ## Forks and products

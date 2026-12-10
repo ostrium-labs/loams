@@ -5,12 +5,6 @@ export interface ServerEntry {
 	kind: ServerKind;
 	url: string;
 } // url = origin
-/**
- * Where the desktop's engine keeps Live (ruling T23-8): its embedded store (the default), or the
- * local TiKV stack. The stack alone never switches it.
- */
-export type LiveStoreChoice = "embedded" | "tikv-stack";
-
 export type EngineState =
 	| { phase: "stopped" }
 	| { phase: "starting"; attempt: number }
@@ -19,42 +13,9 @@ export type EngineState =
 			url: string;
 			esUrl: string;
 			flightUrl: string;
-			durableUrl: string;
-			liveUrl?: string;
-			/** Why Live runs on local data although TiKV was chosen (shown on the Live page and in Settings). */
-			liveNotice?: string;
 			pid: number;
 	  }
 	| { phase: "failed"; reason: string; logPath: string };
-export type FactoryAppId =
-	| "forgejo"
-	| "zulip"
-	| "plane"
-	| "glitchtip"
-	| "openpanel"
-	| "matomo"
-	| "langfuse"
-	| "signoz";
-export type FactoryHealth =
-	| "unconfigured"
-	| "ok"
-	| "auth_failed"
-	| "unreachable"
-	/** Stored credentials this computer's keychain cannot decrypt; kept until re-entered. */
-	| "locked";
-export interface FactoryAppInfo {
-	id: FactoryAppId;
-	label: string;
-	url?: string;
-	health: FactoryHealth;
-	hasPanels: boolean;
-	/** An honest status label shown beside the app while it is a preview (D1666). */
-	preview?: string;
-	credentialFields: { key: string; label: string; secret: boolean }[];
-	/** Stored values of the non-secret credential fields only; never a secret. */
-	fields?: Record<string, string>;
-	persistent: boolean; // false when safeStorage has no backend (session-only)
-}
 export interface EmbedRect {
 	x: number;
 	y: number;
@@ -62,11 +23,6 @@ export interface EmbedRect {
 	height: number;
 }
 
-export interface FactoryQuery {
-	app: FactoryAppId;
-	op: string;
-	params: Record<string, unknown>;
-}
 export type IpcResult<T> =
 	| { ok: true; value: T }
 	| { ok: false; code: string; message: string };
@@ -137,69 +93,6 @@ export type UpdateState = Awaited<
 	ReturnType<LoamsDesktopApi["update"]["state"]>
 >;
 
-// ---- PG2 R9.1: where pg-control is, set in App settings ----
-
-/**
- * Settings > Postgres control plane, as main reads it. The key itself never
- * crosses IPC: main reads the file, and says only where its key comes from.
- */
-export interface PgControlSettings {
-	/** settings.json's `postgres.control.url`, as an origin; "" uses `defaultUrl`. */
-	url: string;
-	/** settings.json's `postgres.control.apiKeyFile`; "" for none. */
-	apiKeyFile: string;
-	defaultUrl: string;
-	/** The URL requests go to now: the environment's, else `url`, else `defaultUrl`. */
-	effectiveUrl: string;
-	/** Environment variables set for this app that win over these settings. */
-	envOverrides: (
-		| "LOAMS_PG_CONTROL_URL"
-		| "LOAMS_PG_CONTROL_API_KEY"
-		| "LOAMS_PG_CONTROL_API_KEY_FILE"
-	)[];
-	/** Where the key main sends comes from, or "none" (no key is sent). */
-	keySource: "env" | "env-file" | "settings-file" | "none";
-}
-
-/** The two values the Settings form edits. */
-export interface PgControlSettingsInput {
-	url: string;
-	apiKeyFile: string;
-}
-
-/** A message per field that does not pass main's checks. */
-export type PgControlFieldErrors = Partial<
-	Record<keyof PgControlSettingsInput, string>
->;
-
-export type PgControlSaveResult =
-	| { ok: true; value: PgControlSettings }
-	| {
-			ok: false;
-			code: string;
-			message: string;
-			errors?: PgControlFieldErrors;
-	  };
-
-/** "Test connection": one ListOperations call with the form's values, not yet saved. */
-export interface PgControlTestResult {
-	ok: boolean;
-	code:
-		| "ok"
-		| "invalid"
-		| "unreachable"
-		| "unauthenticated"
-		| "permission_denied"
-		| "not_pg_control"
-		| "error";
-	message: string;
-	/** The origin that was tried. */
-	url: string;
-	/** Round trip of the call, when one answered. */
-	ms?: number;
-	errors?: PgControlFieldErrors;
-}
-
 export interface LoamsDesktopApi {
 	version: string;
 	platform: DesktopPlatform;
@@ -220,29 +113,6 @@ export interface LoamsDesktopApi {
 		stop(): Promise<void>;
 		openLogs(): Promise<void>;
 		onState(cb: (s: EngineState) => void): () => void;
-		/** The user's Live store choice (`live.store` in settings.json). */
-		liveStore(): Promise<LiveStoreChoice>;
-		/** Saves the choice; the engine restarts when that changes Live's store. */
-		setLiveStore(choice: LiveStoreChoice): Promise<IpcResult<void>>;
-	};
-	factory: {
-		list(): Promise<FactoryAppInfo[]>;
-		configure(
-			app: FactoryAppId,
-			url: string,
-			fields: Record<string, string>,
-		): Promise<IpcResult<FactoryAppInfo>>;
-		test(app: FactoryAppId): Promise<IpcResult<FactoryAppInfo>>;
-		remove(app: FactoryAppId): Promise<void>;
-		query<T = unknown>(q: FactoryQuery): Promise<IpcResult<T>>;
-		openApp(app: FactoryAppId): Promise<IpcResult<void>>;
-		closeApp(app: FactoryAppId): Promise<void>;
-		/** D678: place the app's embedded view over `rect` (CSS px in the console window). */
-		showEmbedded(app: FactoryAppId, rect: EmbedRect): Promise<IpcResult<void>>;
-		hideEmbedded(): Promise<void>;
-		reloadEmbedded(app: FactoryAppId): Promise<void>;
-		/** Destroy the embedded view and open the app in its own window. */
-		popOut(app: FactoryAppId): Promise<IpcResult<void>>;
 	};
 	shell: {
 		openExternal(url: string): Promise<IpcResult<void>>;
@@ -325,20 +195,6 @@ export interface LoamsDesktopApi {
 			text: string,
 		): Promise<IpcResult<{ saved: boolean }>>;
 	};
-	/**
-	 * PG2 R9.1: where pg-control is, and the file its API key is in (App settings >
-	 * Postgres). Missing on an older desktop bridge.
-	 */
-	pgControl?: {
-		settings(): Promise<PgControlSettings>;
-		/** Checks and saves both values; the Postgres page picks them up at once. */
-		save(input: PgControlSettingsInput): Promise<PgControlSaveResult>;
-		test(input: PgControlSettingsInput): Promise<PgControlTestResult>;
-		/** The OS file picker for the key file; null when cancelled. Main never reads it here. */
-		pickKeyFile(): Promise<string | null>;
-		/** After a save, from any window. */
-		onChanged(cb: (s: PgControlSettings) => void): () => void;
-	};
 	/** D675: the agent panel. The loop runs in main; keys never cross IPC. */
 	chat: {
 		providers(): Promise<ChatProviderInfo[]>;
@@ -392,19 +248,6 @@ export const CH = {
 	engineStop: "engine:stop",
 	engineLogs: "engine:logs",
 	engineEvent: "engine:event",
-	engineLiveStore: "engine:live-store",
-	engineSetLiveStore: "engine:set-live-store",
-	factoryList: "factory:list",
-	factoryConfigure: "factory:configure",
-	factoryTest: "factory:test",
-	factoryRemove: "factory:remove",
-	factoryQuery: "factory:query",
-	factoryOpen: "factory:open",
-	factoryClose: "factory:close",
-	factoryShowEmbedded: "factory:show-embedded",
-	factoryHideEmbedded: "factory:hide-embedded",
-	factoryReloadEmbedded: "factory:reload-embedded",
-	factoryPopOut: "factory:pop-out",
 	shellOpenExternal: "shell:open-external",
 	shellNotify: "shell:notify",
 	shellClipboard: "shell:clipboard",
@@ -442,18 +285,6 @@ export const CH = {
 	chatRemove: "chat:remove",
 	chatEvent: "chat:event",
 	chatTestProvider: "chat:test-provider",
-	pgTenants: "pg:tenants",
-	pgTimelines: "pg:timelines",
-	pgCreateBranch: "pg:create-branch",
-	pgWalStatus: "pg:wal-status",
-	pgConnection: "pg:connection",
-	pgRevealPassword: "pg:reveal-password",
-	pgQuery: "pg:query",
-	wesqlConnection: "wesql:connection",
-	wesqlRevealPassword: "wesql:reveal-password",
-	wesqlSchemas: "wesql:schemas",
-	wesqlTables: "wesql:tables",
-	wesqlQuery: "wesql:query",
 	agentdStatus: "agentd:status",
 	agentdEvent: "agentd:event",
 	agentdSessions: "agentd:sessions",
@@ -468,11 +299,6 @@ export const CH = {
 	studioEditorSet: "studio:editor-set",
 	studioEditorChooseCommand: "studio:editor-choose-command",
 	studioNotifySet: "studio:notify-set",
-	pgControlSettings: "pg-control:settings",
-	pgControlSave: "pg-control:save",
-	pgControlTest: "pg-control:test",
-	pgControlPickKeyFile: "pg-control:pick-key-file",
-	pgControlEvent: "pg-control:event",
 } as const;
 
 // ---- D675: the agent panel ----
@@ -596,66 +422,6 @@ export interface SqlConnection {
 	/** Opaque id; not the password. */
 	passwordRef: string;
 }
-export interface PgTimeline {
-	timelineId: string;
-	/** User-given name from <userData>/postgres/branches.json. */
-	name?: string;
-	ancestorTimelineId?: string;
-	/** LSNs are 'X/Y' hex strings. */
-	ancestorLsn?: string;
-	lastRecordLsn: string;
-	state?: string;
-}
-export interface PgWalStatus {
-	timelineId: string;
-	flushLsn: string;
-	commitLsn: string;
-}
-export interface WesqlSchema {
-	name: string;
-}
-export interface WesqlTable {
-	name: string;
-	engine: string;
-	rows: number;
-}
-
-/** Task 22: local Postgres and WeSQL (merged into LoamsDesktopApi). Every call but connection/revealPassword returns an IpcResult. */
-export interface LoamsDesktopApi {
-	pg: {
-		tenants(): Promise<IpcResult<string[]>>;
-		timelines(tenant: string): Promise<IpcResult<PgTimeline[]>>;
-		createBranch(
-			tenant: string,
-			b: {
-				name: string;
-				ancestorTimelineId: string;
-				ancestorStartLsn?: string;
-			},
-		): Promise<IpcResult<PgTimeline>>;
-		walStatus(
-			tenant: string,
-			timeline: string,
-		): Promise<IpcResult<PgWalStatus>>;
-		connection(): Promise<SqlConnection>;
-		/** The password, on an explicit click only; `connection()` carries an opaque `passwordRef`. */
-		revealPassword(): Promise<string>;
-		/** Plain reads run read-only; anything else asks for confirmation in a native dialog first (code `cancelled` if declined). */
-		query(sql: string): Promise<IpcResult<SqlResult>>;
-	};
-	wesql: {
-		connection(): Promise<SqlConnection>;
-		revealPassword(): Promise<string>;
-		schemas(): Promise<IpcResult<WesqlSchema[]>>;
-		tables(schema: string): Promise<IpcResult<WesqlTable[]>>;
-		query(sql: string): Promise<IpcResult<SqlResult>>;
-	};
-}
-
-// ---- DD1 Tasks 6, 10, 12: the loams-agentd daemon, as the renderer sees it ----
-// Electron main holds the daemon's token and client; none of these types carry it.
-
-/** `HelloReply.mode` (§50 §5.4): a per-user service, or Electron's child. */
 export type AgentdMode = "service" | "child";
 /** `daemon.background` in settings.json; `ask` until the user answers the consent dialog. */
 export type AgentdBackground = "ask" | "on" | "off";

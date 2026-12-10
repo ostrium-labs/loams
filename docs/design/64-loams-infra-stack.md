@@ -1,6 +1,6 @@
 # 64 — Loams Infra: the HashiCorp Stack, Loams-Native and in Rust
 
-> **Amendment (approved 2026-10-23) by [§78](78-loams-cloud-on-tidb-x.md)** (Loams Cloud on TiDB X; D1700–D1735). HCP is reconciled (§78 §16, D1729): nothing in Loams depends on HCP; Ostrium's own Loams Cloud infrastructure uses OpenTofu with state in R2; HCP Terraform Free is at most an optional state-only backend; HCP Boundary and Vault are not used. §1's "HCP" row stays superseded by D1323.
+> **Amendment (approved 2026-10-23) by §78** (Loams Cloud on TiDB X; D1700–D1735). HCP is reconciled (§78 §16, D1729): nothing in Loams depends on HCP; Ostrium's own Loams Cloud infrastructure uses OpenTofu with state in R2; HCP Terraform Free is at most an optional state-only backend; HCP Boundary and Vault are not used. §1's "HCP" row stays superseded by D1323.
 
 > **Amendment (approved 2026-10-21) by [§76](76-identity-and-authorization.md)** (identity and authorization: Zitadel and OpenFGA; owner, all defaults). §2.3's "Loams keeps Authentik" becomes Zitadel (D1600; still one IdP and no new one besides it), and §10.2's "two `Authorizer` traits, two principal vocabularies" is resolved by one trait in `loams-authz` over §19's three principal kinds (D1610, D1605).
 
@@ -8,16 +8,16 @@ Status: **Approved** · 2026-10-19 (owner approved all decisions and questions, 
 
 Builds on:
 - [§36](36-loams-git.md) §19.13: `env/` secrets as code, the `loams-vault` crate and its `SecretBackend` (D839–D847).
-- [§46](46-loams-postgres-production.md) §8.6: `IssueConnectCredential` and `VALID UNTIL` login roles (D711).
+- §46 §8.6: `IssueConnectCredential` and `VALID UNTIL` login roles (D711).
 - [§02](02-stream-engine.md), [§10](10-operations.md) §4: customer-managed keys through the `KeyProvider` trait (D96).
 - [§18](18-metastore-backends-and-router.md), [§19](19-console-identity-and-agents.md), [§38](38-knative-authentik-gitops.md): principals, `ControlStore`, OpenFGA, Authentik and the RFC 8693 exchange (D65–D67, D447–D449).
 - [§24](24-cpu-time-runtime.md) and [§26](26-jobs-api.md): Dapr secrets (D189), the `Runner` trait (D375), Loams Jobs on TiKV (D204–D216).
-- [§41](41-multitenant-byoc-control-plane.md) and the [CP1](../plans/2026-10-10-cp1-control-plane-byoc.md) plan: the BYOC agent (D543), GitOps and the cluster CA (CP1 Task 18).
+- §41 and the CP1 plan: the BYOC agent (D543), GitOps and the cluster CA (CP1 Task 18).
 - [§43](43-private-networking.md): the tailnet (D580–D599).
 - [§44](44-unified-api-and-sdks.md): one Connect API and compatibility surfaces (D600–D603).
-- [§53](53-studio-ade.md), [§39](39-software-factory-and-loams-bot.md): Studio, the Software Factory and its deploy stage.
+- [§53](53-studio-ade.md), §39: Studio, the Software Factory and its deploy stage.
 - [§56](56-loams-sandbox.md), [§60](60-places-and-harness-composition.md), [§61](61-loams-jailer.md): the sandbox, Places and the Jailer's PDP.
-- [§57](57-loams-gateway.md), [§58](58-data-access-and-htap.md): the gateway and the Data API.
+- §57, §58: the gateway and the Data API.
 
 Markers, as in §62:
 - **(verify)** means the claim has not been checked against a primary source. The task that depends on it checks it first.
@@ -284,7 +284,7 @@ These four have the weakest case for new code. Each section says what Loams alre
 
 ### 9.3 Waypoint → the deploy stage of the Software Factory (IS3; D1167)
 
-- **Already there:** the factory loop's deploy stage behind an approval (SF4's when this was written; SF4 is retired and the stage is now [§72](72-software-factory-loop.md) stage 6, D1434), D842's promotion on merge into environment branches, the runners, and §45's versioned function deploys with rollback.
+- **Already there:** the factory loop's deploy stage behind an approval (SF4's when this was written; SF4 is retired and the stage is now §72 stage 6, D1434), D842's promotion on merge into environment branches, the runners, and §45's versioned function deploys with rollback.
 - **Smallest useful addition:** a deploy record (`loams.deploy.v1`: app, environment, build artifact digest, runner, config and secret revisions, state) and `loams deploy` / `loams rollback`, run as a durable workflow that builds, releases, deploys, health-checks and promotes. A deploy pins the config and secret revisions it used, so a rollback restores code and configuration together.
 - **Never:** Waypoint's plugin system or a separate "platform" abstraction.
 
@@ -441,7 +441,7 @@ Said plainly, so later plans do not drift:
 | D1164 | **Plan runs** (IS3): `tofu plan` and `apply` as sandboxed jobs on Loams Git events, credentials from ephemeral resources and trust policies only, apply after a person's approval and the plan rules |
 | D1165 | **Loams Run** (IS4) is a small placement scheduler over the `Runner` trait and `loams-sandbox`, built only after its demand gate (Q980); never a Kubernetes-scale scheduler |
 | D1166 | **`loams image`** (IS4) converts OCI images into signed rootfs and microVM images in the bucket; no golden VM images, no template language |
-| D1167 | **Deploys** (IS3) are the Software Factory's deploy stage ([§72](72-software-factory-loop.md) stage 6 since SF4's retirement, D1420): `loams.deploy.v1` records pinning artifact, config and secret revisions; `loams deploy` and `loams rollback` as durable workflows |
+| D1167 | **Deploys** (IS3) are the Software Factory's deploy stage (§72 stage 6 since SF4's retirement, D1420): `loams.deploy.v1` records pinning artifact, config and secret revisions; `loams deploy` and `loams rollback` as durable workflows |
 | D1168 | **Dev environments** (IS4): Studio and cloud workspaces read `devcontainer.json`; no Vagrantfile or box registry |
 | D1169 | **Licence rules** of §11: no BSL code; MPL only as unmodified vendored protocol files and interop; no ports; clean-room for contributors exposed to BSL source; product names avoid HashiCorp marks |
 | D1170 | **Hosted operation is a service, not an edition:** Ostrium may operate state, secrets and config for customers under SLAs, on the same Apache-2.0 code (D1119) |

@@ -146,7 +146,7 @@ export function createMockControl(options: MockOptions = {}): MockControl {
           serverVersion: options.serverVersion ?? MOCK_SERVER_VERSION,
           apiVersions,
           // `demo` tells the pages they show built-in sample data, not a server's.
-          features: { billing: false, demo: true, ...options.features },
+          features: { demo: true, ...options.features },
           signInMethods: [{ kind: instance.SignInKind.NONE }],
         };
       },

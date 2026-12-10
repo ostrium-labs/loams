@@ -23,7 +23,6 @@ import { type Panel, type StudioRoute, studioHref } from './routes.js';
 import { SettingsPage } from './settings/Settings.js';
 import { usePublishedSidebar } from './sidebar/data.js';
 import { useNewThread } from './sidebar/useThreadActions.js';
-import { DraftCard } from './thread/FactoryLinks.js';
 import { DiffTab } from './thread/LazyDiffTab.js';
 import { FilesTab } from './thread/LazyFilesTab.js';
 
@@ -103,12 +102,7 @@ function Body({
 }) {
   switch (route.kind) {
     case 'home':
-      return (
-        <>
-          {route.draft && <DraftCard draft={route.draft} />}
-          <Home agentd={agentd} />
-        </>
-      );
+      return <Home agentd={agentd} />;
     case 'project':
       return <ProjectPage agentd={agentd} projectId={route.projectId} navigate={navigate} />;
     case 'thread':

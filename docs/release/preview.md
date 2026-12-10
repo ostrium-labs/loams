@@ -1,5 +1,7 @@
 # Running Loams 0.1.4: run the whole stack yourself
 
+This page describes the historical 0.1.4 release. For this checkout, see the [engine quick start](../engine-quickstart.md) and [Release Compose](../../deploy/release/README.md).
+
 Status: **0.1.4**, a patch release of the 0.1 line (0.1.0, the first release, shipped on
 2026-10-19, after v0.1.0-preview.1 on 2026-10-12 and v0.1.0-preview.2 on 2026-10-15; 0.1.1 on
 2026-10-22, 0.1.2 on 2026-10-26, 0.1.3 on 2026-10-29). What changed is in [What is new in 0.1.4](#what-is-new-in-014),
@@ -53,7 +55,7 @@ Everything new is **preview**; the default stack is 0.1.3's.
   House pipe's cursor, and balances on any node. Threshold and access notifications reach the
   console, and email when `LOAMS_METER_MAIL_FROM` and `LOAMS_METER_RESEND_API_KEY_FILE` (a
   sending-only Resend key) are set. The Stripe, Lago and OpenMeter exports run on a 5-minute
-  schedule ([guide](../guides/meter-exports.md)). The meter needs a source build with the
+  schedule (guide). The meter needs a source build with the
   `loams` feature `meter`; the release images do not include it.
 - **The cluster CA (design 83)** and `loams ca`, behind the off-by-default `transport` feature.
   No cluster traffic uses it yet.
@@ -72,7 +74,7 @@ Everything new is **preview** and off by default; the default stack is 0.1.2's.
   `loams-gateway`, with `loams risingwave|flink|spark` and the console's Engines pages.
 - **The Temporal gateway** as the `temporal-gateway` profile, with schedules, visibility, updates,
   batch operations and SDK legs for Go, TypeScript, Python, Java, .NET, Ruby, PHP and Rust
-  ([guide and matrix](../guides/durable/temporal-gateway.md)). Airflow and DBOS run on Loams
+  (guide and matrix). Airflow and DBOS run on Loams
   Postgres.
 - **Loams Meter:** usage metering, entitlement gates, the billing view and exporters (Stripe,
   OpenMeter, Lago). Webhook secrets are sealed with `LOAMS_METER_SECRETS_KEY_FILE` (default
@@ -99,8 +101,8 @@ See the [changelog](../../CHANGELOG.md) for the full list.
   tarballs.
 - **CLI packages install on Fedora and Arch:** the `.rpm` and pacman packages declare their own
   distribution's dependency names, zlib included.
-- **The `kafka` profile (preview):** Kafka clients on `127.0.0.1:9093` through Ostrium's Iggy fork
-  ([profiles](#profiles-tikv-rustfs-and-kafka)); not wired to the engine yet.
+- **The `iggy` profile (preview):** the official Apache Iggy server, no Kafka port (D2450)
+  ([profiles](#profiles-tikv-rustfs-and-iggy)); not wired to the engine yet.
 - **Loams House** takes more of Langfuse's and SigNoz's schemas and queries on lake tables.
 - **BYOC on AWS, Google Cloud and Azure (preview):** cloud-init, OpenTofu modules and guides for
   one VM with no inbound rule and no static cloud key; not yet run on a real cloud account.
@@ -128,7 +130,7 @@ See the [changelog](../../CHANGELOG.md) for the full list.
 - **A light default stack.** `docker compose up -d` runs the engine on its embedded stores
   with a local-folder bucket, the House, Git, Loams Postgres on local folders and agentd: about
   8 GB of images and 1 GB of RAM at idle. PD, TiKV and TiDB are the `tikv` profile and RustFS
-  the `rustfs` profile ([profiles](#profiles-tikv-rustfs-and-kafka)).
+  the `rustfs` profile ([profiles](#profiles-tikv-rustfs-and-iggy)).
 - **Mastra compatibility:** the Qdrant gateway serves `DELETE` of a payload index.
 - **Fixes:** agentd keeps an orphaned steer ahead of the queue, so queued messages no longer run
   out of order.
@@ -275,7 +277,7 @@ flowchart LR
 | Loams Live | A reactive document database: transactions, indexes, live queries and a TypeScript SDK, on an embedded store or on TiKV (`live-tikv`) | Available. Deploys, rollback, validators and online index changes through `LiveAdminService` on the main port, over the tailnet; many apps per engine, per-app and per-table authorization, end users from any OIDC provider; a deploy reaches every node at once |
 | Loams Graph | `loams.graph.v1` on the main port, GQL on Grafeo (cargo feature `graph`) | Available. Writes reach the Loams log before they are acknowledged, with a fenced single owner per graph, snapshots in the bucket and crash recovery (GR1 Tasks 11 to 14), on Loams' Grafeo fork |
 | Loams House | ClickHouse-compatible analytics on chDB in `loams-fabric`, with `loams.house.v1` proxied by the engine | Experimental. On by default and linked to the engine; the `house-tailnet` profile serves its ClickHouse HTTP interface on your tailnet through its own sidecar, with chDB access control, statement checks and sealed workers. With `LOAMS_HOUSE_ENDPOINT` the engine reaches it over TLS on a private network; lake tables take `INSERT` (every declared format, `VALUES`, `SELECT`), `CREATE TABLE … AS SELECT`, `TRUNCATE` and `OPTIMIZE TABLE` |
-| Loams SQL | MySQL-compatible SQL on a patched TiDB (`v8.5.8-loams.1`) over TiKV | Available with the `tikv` profile |
+| Loams SQL | MySQL-compatible SQL on the official TiDB (`v8.5.8`) over TiKV | Available with the `tikv` profile |
 | Loams Postgres | A fork of Neon whose storage lives on the bucket; the compose stack runs its storage and computes | Available. The compose stack runs its storage and computes; `--profile postgres-control` adds `pg-control` and `pg-runner`, which provision computes and endpoints |
 | Postgres and MySQL wire | SQL over the Postgres and MySQL wire protocols, over collections | Available |
 | Streaming gRPC API | Idempotent produce and streaming subscribe over gRPC | Available |
@@ -286,7 +288,7 @@ flowchart LR
 | Self-hosting with Docker Compose | The whole stack in `deploy/release/compose.yaml`, reachable only over your Tailscale tailnet, locally or on your VMs with `byoc/install.sh` over SSH | Available. Headscale is coming soon |
 | Graph expansion | GraphRAG expansion of 1 to 2 hops from a retrieval query's hits: the `expand` stage of a search (REST and Connect), and the SQL table functions `graph_expand`, `graph_neighbors`, `graph_degree` and `graph_shortest_path` | Experimental. Runs on a Loams Graph (cargo feature `graph`, in the release `loams` image); the caller needs `reader` on each graph it touches (GR1 R24.12). The SDKs and the MCP `search` tool do not expose it yet (GR1 Task 36), and a UUID-keyed collection's neighbors come back without their documents |
 | Iceberg analytics | Iceberg tables through a REST catalog, readable by DuckDB, Spark, Trino and ClickHouse | Planned |
-| Kafka wire (`kafka` profile) | Kafka clients (kcat, librdkafka, the Java client, Kafka Connect, Flink) on `127.0.0.1:9093` through the Kafka gateway of Ostrium's fork of Apache Iggy, in front of its own Iggy server | Preview. Optional compose profile, never in the default stack; every Kafka API except transactions and exactly-once (planned, not built). Not wired to the engine yet ([guide](../guides/kafka.md)) |
+| Iggy (`iggy` profile) | The official Apache Iggy server (`docker.io/apache/iggy`), reached through an Iggy SDK or CLI. **Kafka-compatible access through Iggy is gone (D2450):** the Kafka gateway existed only in Ostrium's fork, which official Iggy replaced | Preview. Optional compose profile, never in the default stack. Not wired to the engine yet ([guide](../guides/kafka.md)) |
 | OTLP | OpenTelemetry logs ingest into streams | Planned |
 | Authorization and tenancy | Roles, per-namespace authorization, tenant quotas and a namespace router | Planned |
 | Native SDKs | TypeScript, Python, Go, Rust, C#, Swift and C++ clients with generated API bindings and shared runtime conformance fixtures, published as `0.1.4` (see [SDKs](#sdks)) | Available. Java, Kotlin, Ruby, PHP, Dart and Objective-C are in progress |
@@ -301,7 +303,7 @@ The compose file is [`deploy/release/compose.yaml`](../../deploy/release/compose
 its settings in `deploy/release/.env.example`.
 
 The default stack is the light one; profiles, set in `.env` as `COMPOSE_PROFILES`, add the
-rest (see [the profiles](#profiles-tikv-rustfs-and-kafka)).
+rest (see [the profiles](#profiles-tikv-rustfs-and-iggy)).
 
 | Service | Image | Role |
 |---|---|---|
@@ -312,17 +314,18 @@ rest (see [the profiles](#profiles-tikv-rustfs-and-kafka)).
 | `agentd` | `ghcr.io/ostrium-labs/loams-agentd` | The agent daemon |
 | `pd` (profile `tikv`) | PD | TiKV's placement driver |
 | `tikv` (profile `tikv`) | TiKV | The metastore and Live with the profile, and TiDB's storage |
-| `tidb` (profile `tikv`) | `ghcr.io/ostrium-labs/tidb:v8.5.8-loams.1` | Loams SQL (MySQL compatible) |
+| `tidb` (profile `tikv`) | `pingcap/tidb:v8.5.8` | Loams SQL (MySQL compatible) |
 | `rustfs`, `create-bucket` (profile `rustfs`) | RustFS | An S3 bucket for the Postgres stack's remote storage |
-| `iggy`, `kafka-gateway` (profile `kafka`, preview) | `ghcr.io/ostrium-labs/iggy@sha256:…` (one image, pinned by digest) | Kafka clients on `127.0.0.1:9093`: the Kafka gateway of Ostrium's Iggy fork, and its Iggy server. See [Kafka](../guides/kafka.md) |
+| `iggy` (profile `iggy`, preview) | `docker.io/apache/iggy:0.9.0@sha256:…` (the official image, pinned by version and digest) | The Iggy server, on the compose network only. No Kafka port (D2450). See [Kafka and Iggy](../guides/kafka.md) |
 | `house-tailscale` (profile `house-tailnet`) | `tailscale/tailscale` | The House's own door: joins the tailnet as `loams-house` and serves its ClickHouse HTTP interface there |
 | `console` (profile `console`, optional) | static console | A copy of the console on an origin of its own, for local trials; the engine already serves one at `/ui/` |
 | `tailscale` | `tailscale/tailscale` | The stack's only door: joins the tailnet as `loams` and serves the engine there |
 | `headscale` (profile `headscale`) | Headscale | Coming soon, unsupported in this release (see [the tailnet](#the-tailnet)) |
 
 Images are tagged `0.1.4`, `0.1` and `:latest`. The compose file pins `0.1.4` through
-`LOAMS_VERSION`. The patched TiDB image
-`ghcr.io/ostrium-labs/tidb:v8.5.8-loams.1` is public and amd64 only.
+`LOAMS_VERSION`. TiDB is the official multi-arch `pingcap/tidb:v8.5.8` image (D2450). It
+lacks pingcap/tidb#60403, so DDL in one database can stall while another database's TiDB runs on
+the same PD.
 
 Only the `tailscale` service (and, with the `house-tailnet` profile, `house-tailscale`) is reachable
 from outside the compose network, and only over your tailnet. Nothing binds `0.0.0.0` on the
@@ -421,7 +424,7 @@ the providers' documentation and have not been tested against this stack.
 - **Docker Compose v2.24.0 or later** (see the quick start). Distribution packages are often
   older; install the Compose plugin from Docker's repository.
 
-### Profiles: tikv, rustfs and kafka
+### Profiles: tikv, rustfs and iggy
 
 Set profiles in `.env`, comma-separated, before the first start:
 
@@ -438,12 +441,12 @@ COMPOSE_PROFILES=tikv,rustfs
   endpoint storage, instead of local folders in their volumes. For the engine's own bucket,
   point `LOAMS_BUCKET` at any S3 store ([the bucket](#the-bucket-a-local-directory-or-s3)).
 
-- **`kafka`** (preview): Kafka clients on `127.0.0.1:9093`. It runs Ostrium's fork of Apache
-  Iggy (`ghcr.io/ostrium-labs/iggy`, pinned by digest in `IGGY_KAFKA_IMAGE`): `iggy` is the
-  broker's storage and `kafka-gateway` speaks the Kafka wire. Optional and off by default, so
-  the default stack stays light; add about 1 GB of image and some memory. Transactions and
-  exactly-once are not supported. Set `KAFKA_IGGY_PASSWORD` in `.env` first: the profile
-  refuses to start on `.env.example`'s placeholder. See [Kafka](../guides/kafka.md).
+- **`iggy`** (preview): the official Apache Iggy server (`docker.io/apache/iggy`, pinned by
+  version and digest in `IGGY_IMAGE`), on the compose network only. Optional and off by
+  default, so the default stack stays light. Kafka-compatible access through Iggy is gone
+  (D2450): the Kafka gateway existed only in Ostrium's fork. Set `IGGY_PASSWORD` in `.env`
+  first: the profile refuses to start on `.env.example`'s placeholder. See
+  [Kafka and Iggy](../guides/kafka.md).
 
 Use `COMPOSE_PROFILES` rather than `--profile` on the command line: a `--profile` flag
 replaces the list, and the engine, `migrate` and `loams upgrade` read the list from `.env`.
@@ -858,5 +861,5 @@ Report anything you find through [SECURITY.md](../../SECURITY.md), not in a publ
 
 - [Publishing](publishing.md): how the images reach `ghcr.io/ostrium-labs`.
 - [Private networking (§43)](../design/43-private-networking.md) and
-  [multi-tenant BYOC control plane (§41)](../design/41-multitenant-byoc-control-plane.md): where
+  multi-tenant BYOC control plane (§41): where
   the managed BYOC path goes next.

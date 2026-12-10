@@ -19,7 +19,7 @@ Status: **Stub** · 2026-10-02. The protocol gateway is a commercial component, 
 | D372 | **Events → Arrow**: one Arrow schema per event type, derived from the `data` message's protobuf descriptor | §4 below |
 | D374 | **State rules**: the tenant scope on every stored key in Loams’ existing forms (`ns/<ns>/` in the bucket, keyspace plus prefix in TiKV); money as integer micros plus an ISO 4217 currency; `int64` ns UTC in new protobuf contracts; TiKV only through transactions or atomic CAS | Here |
 | D375 | **One `Runner` trait** (`SupervisorRunner` default; process, Lambda and Knative runners) | [§24 §16](24-cpu-time-runtime.md); plan [RN1](../plans/2026-10-01-rn1-runner-usage.md) |
-| D376 | **Usage from every runner reaches §27's contract**: one reporter per invocation, fields 12–16 of the private invocation record. **Superseded 2026-10-02 (D548):** the billing-grade record and the reporter moved to `loams-platform` (doc 06); every runner calls the open `InvocationObserver` instead | [§27 §3.7](27-usage-hooks.md), [§41 §10](41-multitenant-byoc-control-plane.md) |
+| D376 | **Usage from every runner reaches §27's contract**: one reporter per invocation, fields 12–16 of the private invocation record. **Superseded 2026-10-02 (D548):** the billing-grade record and the reporter moved to `loams-platform` (doc 06); every runner calls the open `InvocationObserver` instead | [§27 §3.7](27-usage-hooks.md), §41 §10 |
 | D378 | **Languages**: Rust for the data plane; other languages through `buf`-generated Connect clients; in-process embedding only after profiling; no core path depends on Go or Java SIMD | Here |
 
 ## 2. The Loams CloudEvents profile (D364)

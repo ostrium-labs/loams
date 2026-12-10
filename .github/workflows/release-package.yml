@@ -117,10 +117,9 @@ env:
   NX_NO_CLOUD: 'true'
   NX_SKIP_NX_CACHE: 'true'
   # The server's features: the release image's (deploy/release/Containerfile.loams
-  # FEATURES), so `loams dev` from a package serves what the image serves,
-  # Durable on 127.0.0.1:8001 included (#925, D262). The Linux job checks the
-  # two lists are equal.
-  LOAMS_PACKAGE_FEATURES: live,live-tikv,durable,durable-tikv,graph,git,tikv,pgwire,mysql-wire,stream-grpc
+  # FEATURES), so `loams dev` from a package serves what the image serves
+  # (#925, D262). The Linux job checks the two lists are equal.
+  LOAMS_PACKAGE_FEATURES: graph,git,tikv,pgwire,mysql-wire,stream-grpc
   RELEASE_BRANCH: ${{ vars.RELEASE_BRANCH || github.event.repository.default_branch }}
 
 jobs:
@@ -307,10 +306,8 @@ jobs:
       - name: build the server binary
         run: cargo build --release -j 4 -p loams --bin loams --locked --features "$LOAMS_PACKAGE_FEATURES"
 
-      # Durable answers on its loopback listener (#925): a package built
-      # without `durable` started and served nothing on 8001.
-      - name: smoke test (Durable on 127.0.0.1:8001)
-        run: scripts/release/smoke-durable.sh target/release/loams
+      - name: smoke test (the server starts and reports its version)
+        run: target/release/loams --version
 
       # A separate cargo call, so the helper's dependencies cannot change the
       # server's feature set (features unify across the packages of one build).
@@ -552,10 +549,6 @@ jobs:
           ./target/release/git-remote-loams.exe --version
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-      - name: smoke test (Durable on 127.0.0.1:8001)
-        shell: bash
-        run: scripts/release/smoke-durable.sh target/release/loams.exe
-
       - name: build the Windows zip
         id: package
         shell: pwsh
@@ -682,15 +675,15 @@ jobs:
 
       # Where the runner can execute the binary natively (a cross-build is
       # checked by architecture only, above).
-      - name: smoke test (Durable on 127.0.0.1:8001)
+      - name: smoke test (the server starts and reports its version)
         env:
           TARGET: ${{ matrix.target }}
         run: |
           set -euo pipefail
           if [ "$TARGET" = "$(uname -m | sed 's/^arm64$/aarch64/')-apple-darwin" ]; then
-            scripts/release/smoke-durable.sh "$RUNNER_TEMP/loams"
+            "$RUNNER_TEMP/loams" --version
           else
-            echo "::notice::$TARGET is not this runner's architecture; Durable smoke test skipped"
+            echo "::notice::$TARGET is not this runner's architecture; smoke test skipped"
           fi
 
       - name: build the macOS tarball
@@ -790,9 +783,6 @@ jobs:
           reported=$(target/release/loams-agentd version)
           [ "$reported" = "loams-agentd $VERSION" ] || { echo "::error::loams-agentd reports '$reported', not $VERSION"; exit 1; }
           target/release/loams --version
-
-      - name: smoke test (Durable on 127.0.0.1:8001)
-        run: scripts/release/smoke-durable.sh target/release/loams
 
       - name: build the loams-agentd tarball
         env:
@@ -936,7 +926,7 @@ jobs:
             echo "> ./loams-$VERSION-macos-arm64/git-remote-loams --version"
             echo "> \`\`\`"
             echo ">"
-            echo "> The server stack itself (Postgres, the images in this release) runs as Linux containers;"
+            echo "> The server stack itself (the images in this release) runs as Linux containers;"
             echo "> on macOS and Windows use Docker Desktop with the attached compose bundle."
             echo
             echo "### Git push and fetch to the bucket"

@@ -1,6 +1,6 @@
 # 69 — Edge Reach: Serverless Runtimes to a Private Loams
 
-> **Amendment (approved 2026-10-23) by [§78](78-loams-cloud-on-tidb-x.md)** (Loams Cloud on TiDB X; D1700–D1735). D1317 (no hosted relay) stands; its rationale's hosting list gains the Loams Cloud control plane (D1701). Devices enrolled in Loams Cloud only dial out; device-to-device traffic uses the user's tailnet, `tsnet` or their own Tunnel (D1722).
+> **Amendment (approved 2026-10-23) by §78** (Loams Cloud on TiDB X; D1700–D1735). D1317 (no hosted relay) stands; its rationale's hosting list gains the Loams Cloud control plane (D1701). Devices enrolled in Loams Cloud only dial out; device-to-device traffic uses the user's tailnet, `tsnet` or their own Tunnel (D1722).
 
 Status: **Approved** · 2026-10-21. The owner approved the direction on 2026-10-20 and the design with every default on 2026-10-21.
 
@@ -16,12 +16,12 @@ Plan: [ER1](../plans/2026-10-20-er1-edge-reach.md) (approved; ER0 is specified t
 **Numbering.** §67 (PR #945) uses D1228–D1250 and Q1015–Q1029. Another design, on open-protocol compute, was being written at the same time and had no ids yet. To stay well clear of both, this document reserves **D1300–D1339** and **Q1060–Q1079** and takes the number 69, leaving 68 to that design.
 
 This document builds on the designs below; §13 says where it amends each one.
-- [§57](57-loams-gateway.md): `loams-gateway`, its `pg` module (GW1) and its planned `http`, `llm` and `mcp` modules (D1010–D1024). The edge listener is the first slice of the `http` module.
+- §57: `loams-gateway`, its `pg` module (GW1) and its planned `http`, `llm` and `mcp` modules (D1010–D1024). The edge listener is the first slice of the `http` module.
 - [§43](43-private-networking.md) and the [networking map](networking-map.md): the tailnet, Cloudflare as the public front door for Ostrium's own sites (D581), the rule that the engine is never public, and the parked public URLs for private deployments (networking map §6).
-- [§65](65-loams-operator.md) §11.4: exposure is `tailnet` or `internal`, and the gateway's Service is internal only (D1195, which amended D1019 through Q992).
+- §65 §11.4: exposure is `tailnet` or `internal`, and the gateway's Service is internal only (D1195, which amended D1019 through Q992).
 - [§66](66-loams-mastra.md) §11.1: a Mastra server authenticates with an environment-scoped `lk_` key plus `LOAMS_NAMESPACE` (D1208).
 - [§19](19-console-identity-and-agents.md) §5.2–§5.5 and [§44](44-unified-api-and-sdks.md) §7.4: workload-identity federation by RFC 8693 exchange, trust policies, Loams access tokens, and the SDKs' `TokenSource` (D449, D608).
-- [§46](46-loams-postgres-production.md) §8.6: short-lived Postgres login roles by credential exchange (D711).
+- §46 §8.6: short-lived Postgres login roles by credential exchange (D711).
 - D603: the compatibility surfaces stay unchanged, and the edge carries some of them (§6.3).
 
 Markers, as in §64–§67:

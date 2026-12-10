@@ -21,14 +21,11 @@ mod connect_errors;
 mod connect_hot;
 mod connect_idempotency;
 mod connect_messages;
-#[cfg(feature = "postgres")]
-pub(crate) mod connect_postgres;
 mod connect_query;
 mod connect_query_filters;
 mod connect_query_ir;
 mod connect_sql;
 mod connect_streams;
-pub mod durable;
 mod errors;
 pub mod events;
 // Loams Git's forwarded commits and cluster seams (GT1 Task 14).
@@ -44,14 +41,9 @@ pub(crate) mod graph;
 #[cfg(feature = "graph")]
 pub(crate) mod graph_auth;
 pub mod hot;
-pub mod house_proxy;
 pub mod internal;
-pub(crate) mod live;
-pub mod meter;
 mod namespace_reach;
 pub(crate) mod objects;
-#[cfg(feature = "postgres")]
-mod postgres_messages;
 mod query;
 pub mod repos;
 mod sql;
@@ -162,10 +154,6 @@ pub struct AppState {
     /// served (`--no-graph`, or a cluster node before GR1 Task 12).
     #[cfg(feature = "graph")]
     pub graph: Option<std::sync::Arc<loams_graph::service::admin::GraphAdmin>>,
-    /// The `loams.house.v1` proxy to a `loams-fabric house` front (HS1 Task 7,
-    /// design §49 §18.1); `None` when no `[house] endpoint` is configured, and
-    /// then the package answers `house_not_configured`.
-    pub house: Option<Arc<house_proxy::HouseProxy>>,
     /// Loams Git's `RepoService` (GT1 Task 13, feature `git`): the bucket catalog and this
     /// node's repository sequencers; `None` when this node does not serve it.
     #[cfg(feature = "git")]
@@ -173,25 +161,6 @@ pub struct AppState {
     /// The principal store, its authorizer and the setup gate, behind
     /// `loams.auth.v1` and `loams.admin.v1` (API2 Tasks 6 and 7).
     pub principals: crate::auth::Principals,
-    /// Loams Live's two services (LV1 plan Task 12, feature `live`), registered on this router;
-    /// `None` when Live is off or this router may not serve it (a non-loopback main port before
-    /// LV1 Task 18), and then the package answers `feature_not_in_variant`.
-    #[cfg(feature = "live")]
-    pub live: Option<loams_live::LiveRoutes>,
-    /// Loams Meter's `meter` role (ME1 role wiring, feature `meter`): its
-    /// public services on this port; `None` where this node does not serve
-    /// them (not a gateway node), and then they answer `meter_not_served`.
-    #[cfg(feature = "meter")]
-    pub meter: Option<std::sync::Arc<loams_meter::role::MeterRole>>,
-    /// The meter's gate for this node's products (D2400): checked on the
-    /// HTTP produce and CloudEvents routes (Flight and gRPC wrap their
-    /// producers with it).
-    #[cfg(feature = "meter")]
-    pub meter_gate: Option<loams_meter_gate::Entitlements>,
-    /// The embedded durable server's protocol endpoint, served as
-    /// `POST /durable/` (B12, [`durable`]); `None` when this port does not
-    /// serve it, and then the route answers `404 durable_not_served`.
-    pub durable: Option<durable::DurableHandle>,
 }
 
 /// What a query node needs to run forwarded reads (plan M1.3 Task 11).
@@ -248,12 +217,10 @@ pub fn router(state: AppState) -> Router {
     let hot_default = state.collections.config().hot_default;
     let connect = connect::routes(&state, hot_default);
     let hot_layer = HotLayer::new(hot_default);
-    let house = state.house.clone();
     let collection = "/v1/namespaces/{ns}/collections/{c}";
-    let routes = Router::new()
+    Router::new()
         .route("/health", get(health))
         .route("/ready", get(ready))
-        .route("/durable/", post(durable::envelope))
         .route("/v1/namespaces", post(create_namespace))
         .route(
             "/v1/namespaces/{ns}/streams",
@@ -326,10 +293,7 @@ pub fn router(state: AppState) -> Router {
         .with_state(state)
         .layer(hot_layer)
         .merge(internal)
-        .merge(connect);
-    // Outermost: `/loams.house.v1.*` goes to the House front before any route,
-    // fallback, body limit or hot layer sees it (`house_proxy`).
-    house_proxy::layer(routes, house)
+        .merge(connect)
 }
 
 /// The routes of a node without the `gateway` role (plan M1.3 Task 11):
@@ -433,15 +397,6 @@ async fn health() -> StatusCode {
 }
 
 async fn ready(State(state): State<AppState>) -> StatusCode {
-    // A draining Live node leaves the load balancer first (LV1 plan Task 24).
-    #[cfg(feature = "live")]
-    if state
-        .live
-        .as_ref()
-        .is_some_and(loams_live::LiveRoutes::draining)
-    {
-        return StatusCode::SERVICE_UNAVAILABLE;
-    }
     if state.meta.is_ready() {
         StatusCode::OK
     } else {
@@ -652,30 +607,8 @@ struct Produce {
     records: Vec<RecordBody>,
 }
 
-/// The meter's gate on a produce of `bytes` logical bytes to `ns` (D2400):
-/// `stream_ingest_bytes`, as `MeteredProducer` checks Flight and gRPC.
-/// Namespaces starting with `_` are never gated.
-#[allow(clippy::unnecessary_wraps)]
-pub(crate) fn gate_produce(state: &AppState, ns: &str, bytes: u64) -> Result<(), ApiError> {
-    #[cfg(feature = "meter")]
-    if let Some(gate) = &state.meter_gate
-        && !ns.starts_with('_')
-    {
-        gate.check(
-            None,
-            ns,
-            loams_meter_gate::features::STREAM_INGEST_BYTES,
-            bytes,
-        )
-        .map_err(|r| ApiError::from(loams_query::metered::refusal_error(&r)))?;
-    }
-    let _ = (state, ns, bytes);
-    Ok(())
-}
-
 /// The records of a produce body (`{"records": [{key, value, headers,
-/// timestamp_ms}]}`, base64), as the native produce route and the meter's
-/// service ingest read them.
+/// timestamp_ms}]}`, base64), as the native produce route reads them.
 pub(crate) fn decode_records(body: &Bytes) -> Result<Vec<Record>, ApiError> {
     let request: Produce = parse_json(body)?;
     let mut records = Vec::with_capacity(request.records.len());
@@ -703,19 +636,6 @@ async fn produce(
     let (Path((ns, stream, partition)), body) = (path?, body?);
     let partition = parse_partition(&partition)?;
     let records = decode_records(&body)?;
-    let bytes: u64 = records
-        .iter()
-        .map(|r| {
-            let kv = r.key.as_ref().map_or(0, Bytes::len) + r.value.as_ref().map_or(0, Bytes::len);
-            let headers: usize = r
-                .headers
-                .iter()
-                .map(|(k, v)| k.len() + v.as_ref().map_or(0, Bytes::len))
-                .sum();
-            (kv + headers) as u64
-        })
-        .sum();
-    gate_produce(&state, &ns, bytes)?;
     let acks = produce_records(
         &state.meta,
         &state.writer,

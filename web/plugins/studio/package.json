@@ -24,16 +24,12 @@
       "inject": [
         "router",
         "slots",
-        "mode",
         "platform",
         "flags",
         "agentd",
         "inspector",
         "drawer",
         "desktop"
-      ],
-      "provides": [
-        "studio.factory"
       ],
       "slots": [
         "console.page",
@@ -42,7 +38,6 @@
         "shell.palette.source",
         "shell.sidebar.threads",
         "shell.home",
-        "studio.agentd.scope",
         "shell.inspector.tab",
         "shell.drawer.tab",
         "shell.topbar.left",

@@ -9,7 +9,7 @@ import type {
 	ChatRecord,
 	ChatStopReason,
 } from "../../shared/contracts";
-import { redact } from "../factory/host";
+import { redact } from "../redact";
 import type { Provider, ProviderStop } from "./providers/types";
 import { resultText, type ToolRegistry, truncate } from "./tools";
 

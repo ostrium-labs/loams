@@ -7,7 +7,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 # The instance name is the subcommand: `loams@dev`, `loams@standalone`,
-# `loams@cluster`, `loams@warm`, `loams@durable`. Extra arguments for a
+# `loams@cluster`. Extra arguments for a
 # subcommand that needs them (a bucket for `standalone`, peers for `cluster`)
 # go in /etc/default/loams as LOAMS_ARGS, which systemd word-splits into
 # separate arguments. See docs/release/packaging.md.

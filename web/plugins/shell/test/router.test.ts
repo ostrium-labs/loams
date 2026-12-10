@@ -113,12 +113,12 @@ describe('router hardening', () => {
   });
 });
 
-describe('replacing navigation (SD1 Task 27)', () => {
+describe('replacing navigation', () => {
   it('navigate_replace_uses_the_source_replace', () => {
     const slots = new SlotRegistry();
     const pushed: string[] = [];
     const replaced: string[] = [];
-    let path = '/factory';
+    let path = '/threads';
     const source: HashSource = {
       get: () => path,
       set: (p) => {
@@ -132,17 +132,17 @@ describe('replacing navigation (SD1 Task 27)', () => {
       listen: () => () => {},
     };
     const router = new HashRouter(slots, source);
-    router.navigate('/studio/factory', { replace: true });
-    expect(replaced).toEqual(['/studio/factory']);
+    router.navigate('/studio/threads', { replace: true });
+    expect(replaced).toEqual(['/studio/threads']);
     expect(pushed).toEqual([]);
-    expect(router.current().path).toBe('/studio/factory');
+    expect(router.current().path).toBe('/studio/threads');
     router.navigate('/studio');
     expect(pushed).toEqual(['/studio']);
   });
 
   it('a source without replace falls back to set', () => {
-    const router = new HashRouter(new SlotRegistry(), memory('/factory'));
-    router.navigate('/studio/factory', { replace: true });
-    expect(router.current().path).toBe('/studio/factory');
+    const router = new HashRouter(new SlotRegistry(), memory('/threads'));
+    router.navigate('/studio/threads', { replace: true });
+    expect(router.current().path).toBe('/studio/threads');
   });
 });

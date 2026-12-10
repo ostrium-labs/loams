@@ -3,17 +3,10 @@
 // exactly as the console does, and the page it registers is rendered over the fixture client it
 // ships with.
 
-import billing from '@loams/plugin-billing';
 import canvas from '@loams/plugin-canvas';
 import connectors from '@loams/plugin-connectors';
-import deployments from '@loams/plugin-deployments';
-import engines from '@loams/plugin-engines';
 import git from '@loams/plugin-git';
-import jobs from '@loams/plugin-jobs';
-import metrics from '@loams/plugin-metrics';
 import pipelines from '@loams/plugin-pipelines';
-import { ControlPlane, createMockPgControl } from '@loams/plugin-postgres';
-import sql from '@loams/plugin-sql';
 import { SAMPLE_DATA_TEXT } from '@loams/ui';
 import { cleanup, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
@@ -58,15 +51,8 @@ function pagesOf(plugin: Plugin): Map<string, Page> {
 const PAGES: [string, Plugin, string][] = [
   ['canvas', canvas as Plugin, '/canvas'],
   ['connectors (instances)', connectors as Plugin, '/connectors/instances'],
-  ['jobs', jobs as Plugin, '/jobs'],
-  ['sql', sql as Plugin, '/sql'],
-  ['metrics', metrics as Plugin, '/metrics'],
   ['pipelines', pipelines as Plugin, '/pipelines'],
   ['git', git as Plugin, '/git'],
-  ['deployments', deployments as Plugin, '/deployments'],
-  // The stub platform's fetch answers `{}`, not a catalog, so the page falls back to its sample.
-  ['engines', engines as Plugin, '/engines'],
-  ['billing', billing as Plugin, '/settings/billing'],
 ];
 
 describe('sample data notice', () => {
@@ -81,14 +67,8 @@ describe('sample data notice', () => {
     });
   }
 
-  it('the postgres control plane tab says its data is a sample', async () => {
-    const { container } = render(<ControlPlane client={createMockPgControl()} copy={() => {}} />);
-    await screen.findByText(/Sample data/);
-    expect(container.querySelector('[data-sample-data]')).not.toBeNull();
-  });
-
   it('uses the one sentence everywhere', async () => {
-    const page = pagesOf(jobs as Plugin).get('/jobs');
+    const page = pagesOf(git as Plugin).get('/git');
     const { container } = render(<>{page?.({ params: {} })}</>);
     await screen.findByText(/Sample data/);
     expect(container.querySelector('.loams-sample-data')?.textContent).toContain(

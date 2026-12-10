@@ -4,7 +4,7 @@
 
 Status: **Approved direction** (owner, 2026-10-15) · details **Proposed** · 2026-10-15. Source: the external proposal "Loam Io", which the owner brought on 2026-10-15, the controller's review of it, and the owner's ruling on that review (§1.1), which is binding. The pilot runs **after v0.1.0-preview.3** (the upgrades release, §54). Decisions **D946–D962** and open questions **Q835–Q842** are declared in the [decision log](13-decision-log.md). Rows that restate the owner's direction are *Approved*; rows that add detail to it are *Proposed* until the owner confirms them. Plan: [DT1](../plans/2026-10-15-dt1-commit-path-determinism.md). **No code is written by this document.**
 
-This document **amends D28** ([§12](12-roadmap-testing-risks.md) §2 item 1, the engine's seeded simulation in `crates/loams-sim`) and extends **D313** ([§31](31-loams-router-and-verification.md) §7.1 and §13, bit-exact simulation of sans-I/O machines with `loams-detsim`) from the router's control plane to the engine's commit paths (§5). It builds on D314 (shared checkers), the `FaultyStore` of [M0.1](../plans/2026-09-23-m0.1-storage-primitives.md) and the open-core rule that nothing billing-grade lives in this repository (D541, D552).
+This document **amends D28** ([§12](12-roadmap-testing-risks.md) §2 item 1, the engine's seeded simulation in `crates/loams-sim`) and extends **D313** (§31 §7.1 and §13, bit-exact simulation of sans-I/O machines with `loams-detsim`) from the router's control plane to the engine's commit paths (§5). It builds on D314 (shared checkers), the `FaultyStore` of [M0.1](../plans/2026-09-23-m0.1-storage-primitives.md) and the open-core rule that nothing billing-grade lives in this repository (D541, D552).
 
 Markers: **(verify)** means not checked against a primary source; the plan task that depends on the fact checks it first. **(estimate)** means computed or judged, not measured. **(target)** is a number this document sets as a gate.
 
@@ -92,7 +92,7 @@ The diagnosis is sound. Ambient time, ambient randomness and implicit cancellati
 ### 3.1 It contradicts D28 and D313
 
 - **D28** (2026-09-24, [§12](12-roadmap-testing-risks.md) §2 item 1): the engine's simulation is **seeded, not bit-exact**, because openraft, redb and `object_store` do real I/O and spawn blocking work; bit-exact replay would need a madsim port of every dependency, and a seed sweep on every pull request finds the same classes of bugs.
-- **D313** (2026-10-01, [§31](31-loams-router-and-verification.md) §13): bit-exact simulation is for **sans-I/O machines only**, driven by `loams-detsim`; madsim and turmoil are not used. §31 §13.1 keeps the engine in tier 2.
+- **D313** (2026-10-01, §31 §13): bit-exact simulation is for **sans-I/O machines only**, driven by `loams-detsim`; madsim and turmoil are not used. §31 §13.1 keeps the engine in tier 2.
 
 "Loam Io" would make the whole engine tier 1. That reverses both decisions for every crate, including those whose behaviour lives in third-party code (§3.3).
 
@@ -476,7 +476,7 @@ Measured at the end of the pilot (DT1 Task 8), written up as the plan's gate rep
 
 Sixteen sites in all: 8 `Instant::now`, 2 `.elapsed()`, 1 `sleep`, 2 `sleep_until`, 1 `tokio::spawn`, 2 `Ulid::generate`. Wall time already comes from `MetaStore::now_ms` at seven sites. The crate uses `BTreeMap`/`BTreeSet`, not `HashMap`, on the write path. Its failpoints are `wal.after_put`, `wal.after_commit`, `seg.after_put`, `seg.after_swap`, `retention.after_trim` and `gc.after_delete`.
 
-**`loams-detsim` does not exist.** RT1 ([plan](../plans/2026-10-01-rt1-postgres-slice-and-sim.md)) is "In progress (2026-10-03: Task 0 reconciliation; Tasks 1–11 remain)"; its Tasks 1–2 specify the crate (scheduler, simulated time, `ChaCha8Rng`, trace hash, network model, fault points, swarm runs, shrinking), and no `crates/loams-detsim` is on `dev`. What exists of D313 is RT0's seam: `loams_sqlrouter::{machine, trace}` with its `clippy.toml` bans.
+**`loams-detsim` does not exist.** RT1 (plan) is "In progress (2026-10-03: Task 0 reconciliation; Tasks 1–11 remain)"; its Tasks 1–2 specify the crate (scheduler, simulated time, `ChaCha8Rng`, trace hash, network model, fault points, swarm runs, shrinking), and no `crates/loams-detsim` is on `dev`. What exists of D313 is RT0's seam: `loams_sqlrouter::{machine, trace}` with its `clippy.toml` bans.
 
 **`loams-sim`** (`crates/loams-sim/src/sim.rs`): a current-thread runtime, three metastore nodes over the in-process `Router` with redb in temp directories, log writers, a reader, a collection, a worker (segmenter, retention, links, GC), a `FaultyStore::random` store, meta-node isolation, worker restarts and store fault bursts; checks linearizability (WGL from `loams-meta-conformance`), exactly-once reads of acknowledged appends, the link's counters, metastore invariants, missing objects and the collection's fold. CI's `Engine: simulation` job runs 32 seeds × 300 steps on pull requests and 1 000 seeds nightly. It also holds `elle`, the list-append checker.
 

@@ -71,7 +71,7 @@ The exit is "Exit criteria for production" at the end of this plan, with the own
 - [§19](../design/19-console-identity-and-agents.md) §5 (tokens, sessions), P9 (console API).
 - [§30](../design/30-loams-cli.md) §9 (variants).
 - [§37](../design/37-desktop-and-mobile-apps.md) §8 (apps on the same protos).
-- [MT1](2026-10-02-mt1-authentik-identity.md) (identity; Task 7 TLS on the main port), [LV1](2026-10-08-lv1-live-production.md) (Live on the main port), [GR1](2026-10-08-gr1-graph-production.md) Task 5, [PG2](2026-10-08-pg2-postgres-production.md) Tasks 1, 9 and 57 (package rules and served-only reflection, R1.3, R1.4).
+- [MT1](2026-10-02-mt1-authentik-identity.md) (identity; Task 7 TLS on the main port), LV1 (Live on the main port), [GR1](2026-10-08-gr1-graph-production.md) Task 5, PG2 Tasks 1, 9 and 57 (package rules and served-only reflection, R1.3, R1.4).
 - `docs/api/route-map.md`, `docs/api/reasons.md`, `docs/sdk/runtime-contract.md`, `docs/sdk/fixtures.md`, `docs/release/publishing.md`; issue #254.
 
 ## Global Constraints

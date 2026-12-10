@@ -1,6 +1,6 @@
 # Connectors on a Loams VM: `loams-fabric connect`
 
-Status: **preview** (CC1 Task 1, design [§80 §4.4](../../design/80-confluent-byoc.md), D1821).
+Status: **preview** (CC1 Task 1, design §80 §4.4, D1821).
 
 `loams-fabric connect` runs native connector instances on the machine that runs your Loams stack: a BYOC VM or your own server. Each instance either reads an outside system into a Loams stream (a source) or writes a Loams stream out to one (a sink). It is the `connectors` compose profile and is off by default.
 

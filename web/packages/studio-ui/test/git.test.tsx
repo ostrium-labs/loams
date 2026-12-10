@@ -32,7 +32,6 @@ import {
 import { GitActions, type GitActionsProps } from '../src/git/GitActions';
 import {
   deriveLocalBranchNameFromRemoteRef,
-  forgeRepositoryOfUrl,
   isTemporaryWorktreeBranch,
   resolveAutoFeatureBranchName,
 } from '../src/git/shared';
@@ -537,14 +536,6 @@ describe("the branch toolbar's logic (upstream cases)", () => {
     expect(include('feature/login', 'login')).toBe(true);
     expect(include('feature/login', 'signup')).toBe(false);
     expect(include('new-branch', 'new branch')).toBe(true);
-  });
-
-  it('reads a forge repository from a pull request URL, http(s) only', () => {
-    expect(forgeRepositoryOfUrl('https://git.example.test/acme/site/pulls/12')).toBe('acme/site');
-    expect(forgeRepositoryOfUrl('https://github.com/acme/site.git')).toBe('acme/site');
-    expect(forgeRepositoryOfUrl('javascript:alert(1)')).toBeNull();
-    expect(forgeRepositoryOfUrl('https://git.example.test/acme')).toBeNull();
-    expect(forgeRepositoryOfUrl(undefined)).toBeNull();
   });
 });
 

@@ -29,7 +29,6 @@ fn config(dir: &TempDir) -> (ServerConfig, String) {
     config.listen = LOOPBACK0;
     config.log.flush_interval = Duration::from_millis(20);
     config.worker_poll_interval = Duration::from_millis(50);
-    config.live = None;
     let (key, line) = loams::auth::api_key::new_key("transfers");
     let keys = dir.path().join("api-keys");
     std::fs::write(&keys, format!("{line}\n")).expect("the key file");

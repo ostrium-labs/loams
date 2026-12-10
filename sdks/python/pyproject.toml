@@ -107,8 +107,6 @@ module = [
   "loams.errors.*",
   "loams.graph.*",
   "loams.instance.*",
-  "loams.live.*",
-  "loams.meter.*",
   "loams.notifications.*",
   "loams.operations.*",
   "loams.options.*",

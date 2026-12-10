@@ -59,7 +59,6 @@ export {
   type MergeStrategyName,
 } from "./git/GitActions";
 export {
-  forgeRepositoryOfUrl,
   isTemporaryWorktreeBranch,
   resolveAutoFeatureBranchName,
   sanitizeNewRefName,

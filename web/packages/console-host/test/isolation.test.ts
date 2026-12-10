@@ -25,10 +25,10 @@ describe('guard', () => {
     });
     const seen: unknown[] = [];
     await root.plugin({
-      name: 'jobs',
+      name: 'collections',
       inject: ['rpc.approvals'],
       apply(c: Context) {
-        const g = guard(c, ['rpc.approvals'], 'jobs');
+        const g = guard(c, ['rpc.approvals'], 'collections');
         seen.push((g as unknown as Record<string, { list(): string }>)['rpc.approvals']?.list());
         expect(() => (g as unknown as Record<string, unknown>).platform).toThrow(GuardError);
         expect(() => g.get('platform')).toThrow(GuardError);

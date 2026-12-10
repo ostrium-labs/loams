@@ -1,6 +1,6 @@
 # 60 — Places and Harness Composition
 
-Status: **Proposed** · 2026-10-17. Decisions **D1087–D1093** and questions **Q936–Q941** are in the [decision log](13-decision-log.md). This is a research note with proposals; nothing here is built yet. It feeds Part 2 of the console redesign (the agent home, [§59](59-console-foundation.md) §9). It also feeds [§53](53-studio-ade.md) (Studio and agentd), [§57](57-loams-gateway.md) (the LLM module) and [§58](58-data-access-and-htap.md) §5 (the Data API's agent safety profile).
+Status: **Proposed** · 2026-10-17. Decisions **D1087–D1093** and questions **Q936–Q941** are in the [decision log](13-decision-log.md). This is a research note with proposals; nothing here is built yet. It feeds Part 2 of the console redesign (the agent home, [§59](59-console-foundation.md) §9). It also feeds [§53](53-studio-ade.md) (Studio and agentd), §57 (the LLM module) and §58 §5 (the Data API's agent safety profile).
 
 ## 1. Where this comes from
 

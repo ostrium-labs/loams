@@ -90,8 +90,8 @@ _DEADLINE_SLACK: Final[float] = 0.01
 
 #: The packages R11 (default namespace) and R4's `consistency.at_least` apply to.
 #: Elsewhere a `namespace` field can mean something else entirely --
-#: `loams.live.v1.CreateAppRequest.namespace` is free text naming an app's
-#: environment -- and must never be filled or refused.
+#: a `namespace` field in another package is free text naming something
+#: else -- and must never be filled or refused.
 APP_PACKAGES: Final[frozenset[str]] = frozenset(
     {"loams.collection.v1", "loams.graph.v1", "loams.sql.v1", "loams.stream.v1"}
 )
@@ -621,7 +621,7 @@ class CallInvoker(_BaseInvoker):
                     # methods. D438 notes reads are marked NO_SIDE_EFFECTS
                     # "(HTTP GET)", but every recorded fixture in
                     # `sdks/fixtures/recorded` is a POST, the fixture server keys
-                    # cases on the method, and the Go and Rust SDKs post. A GET
+                    # cases on the method, and the TypeScript SDK posts. A GET
                     # gets a 404 and the whole conformance suite fails.
                     use_get=False,
                 )
@@ -803,10 +803,10 @@ class AsyncCallInvoker(_BaseInvoker):
         """One async server stream, with the errors mapped.
 
         A plain `def` returning the iterator, not an `async def` returning one,
-        because that is what the generated `LiveModule.watch` declares --
-        `def watch(...) -> AsyncIterator[Transition]` -- and it is what
+        because that is what the generated `AdminAuditModule.watch` declares --
+        `def watch(...) -> AsyncIterator[WatchAuditEventsResponse]` -- and it is what
         `AsyncLoams.stream` passes to `async_watch`. As an `async def` this
-        returned a coroutine, so `async for t in client.live.watch(req)` raised
+        returned a coroutine, so `async for t in client.modules["admin.audit"].watch(req)` raised
         `TypeError: 'async for' requires an object with __aiter__ method, got
         coroutine`, and `AsyncLoams.stream` was broken by the same cause. Neither
         path had ever been run.

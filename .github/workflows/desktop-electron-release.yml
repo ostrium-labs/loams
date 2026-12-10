@@ -218,8 +218,8 @@ jobs:
         if: inputs.dry_run == true
         with:
           key: desktop-release-linux-${{ matrix.arch }}
-      - name: engine (live and durable)
-        run: cargo build --release -p loams --features live,durable,live-tikv,graph
+      - name: engine (tikv and graph)
+        run: cargo build --release -p loams --features tikv,graph
       # The agent daemon behind Studio (0.1.0 release fix B9); fetch-engine.mjs bundles it with
       # SHA256SUMS and VERSION, and fails the package without it (LOAMS_REQUIRE_AGENTD).
       - name: agent daemon
@@ -335,7 +335,7 @@ jobs:
         run: |
           set -euo pipefail
           rustup target add x86_64-pc-windows-msvc
-          cargo build --release -p loams --features live,durable,live-tikv,graph --target x86_64-pc-windows-msvc
+          cargo build --release -p loams --features tikv,graph --target x86_64-pc-windows-msvc
           exe=target/x86_64-pc-windows-msvc/release/loams.exe
           # smoke test: the binary starts and reports its version
           "$exe" --version
@@ -574,10 +574,10 @@ jobs:
         if: inputs.dry_run == true
         with:
           key: desktop-release-macos-${{ matrix.arch }}
-      - name: engine (live and durable)
+      - name: engine (tikv and graph)
         run: |
           set -euo pipefail
-          features=live,durable,live-tikv,graph
+          features=tikv,graph
           # A macOS build whose runner is the other architecture is a cross build (see the matrix).
           if [ "$RUNNER_OS" = macOS ]; then
             want=arm64; target=aarch64-apple-darwin

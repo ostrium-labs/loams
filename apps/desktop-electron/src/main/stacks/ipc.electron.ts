@@ -12,7 +12,6 @@ import {
 	PROBE_TIMEOUT_MS,
 	postgresReady,
 	RESET_POSTGRES_LABEL,
-	STACK_IDS,
 	StackManager,
 	type StackManagerDeps,
 	tikvReady,
@@ -79,7 +78,7 @@ export function createStackManager(
 }
 
 function isStackId(v: unknown): v is StackId {
-	return typeof v === "string" && (STACK_IDS as string[]).includes(v);
+	return v === "tikv";
 }
 
 export function registerStacksIpc(
@@ -124,10 +123,10 @@ export function registerStacksIpc(
 		getMainWindow()?.webContents.send(CH.stacksEvent, id, s);
 	});
 	// Poll every 5 s while a page is open; the first poll also adopts stacks left running.
-	void manager.poll();
+	void manager.state("tikv");
 	setInterval(() => {
 		const w = getMainWindow();
-		if (w && !w.isDestroyed()) void manager.poll();
+		if (w && !w.isDestroyed()) void manager.state("tikv");
 	}, POLL_MS).unref();
 }
 

@@ -13,11 +13,12 @@
 import { Code, ConnectError } from '@connectrpc/connect';
 import { DocumentService } from '@loams/proto/documents';
 import { InstanceService } from '@loams/proto/instance';
+import { OperationsService } from '@loams/proto/operations';
 import { describe, expect, it } from 'vite-plus/test';
 import { documentCalls, searchCalls, type UnaryCall } from '../src/app.js';
 import { Filter } from '../src/builders/filter.js';
 import { Search, Sort } from '../src/builders/search.js';
-import { MODULES, SERVICE_DESCRIPTORS } from '../src/gen/facade.js';
+import { MODULES, type CallBinding } from '../src/gen/facade.js';
 import { CollectionHandle } from '../src/handle.js';
 import { Loams } from '../src/loams.js';
 import { CallInvoker } from '../src/runtime/call.js';
@@ -74,19 +75,31 @@ describe('typescript_default_namespace', () => {
   });
 
   it('leaves a namespace field outside the app packages alone', async () => {
-    // `loams.live.v1` `CreateAppRequest.namespace` is free text naming an
-    // app's environment, not a Loams namespace: never filled, never refused.
-    const createApp = MODULES.find((module) => module.name === 'live.admin')!.calls.find(
-      (call) => call.method === 'CreateApp',
-    )!;
+    // `loams.operations.v1` `ListOperationsRequest.namespace` is left empty on
+    // purpose to mean every namespace the caller can see: never filled, never
+    // refused.
+    const service = 'loams.operations.v1.OperationsService';
+    const listOperations: CallBinding = {
+      module: 'operations',
+      name: 'list',
+      protoName: 'list',
+      method: 'ListOperations',
+      rpc: `${service}/ListOperations`,
+      service,
+      package: 'loams.operations.v1',
+      idempotency: 'no_side_effects',
+      retry: 'safe',
+      streaming: 'unary',
+      pagination: null,
+    };
     const { sent, transport } = messageTransport(() => ({}));
     const invoker = new CallInvoker(transport as never, undefined, 0, undefined, { namespace: 'app' });
-    invoker.register(createApp.service, SERVICE_DESCRIPTORS[createApp.service]!);
-    await invoker.unary(createApp, { name: 'blog' });
-    expect(sent[0]?.input).toEqual({ name: 'blog' });
+    invoker.register(service, OperationsService);
+    await invoker.unary(listOperations, { pageSize: 10 });
+    expect(sent[0]?.input).toEqual({ pageSize: 10 });
     const bare = new CallInvoker(transport as never, undefined, 0, undefined);
-    bare.register(createApp.service, SERVICE_DESCRIPTORS[createApp.service]!);
-    await expect(bare.unary(createApp, { name: 'blog' })).resolves.toBeDefined();
+    bare.register(service, OperationsService);
+    await expect(bare.unary(listOperations, { pageSize: 10 })).resolves.toBeDefined();
   });
 
   it('is the client option and LOAMS_NAMESPACE', () => {

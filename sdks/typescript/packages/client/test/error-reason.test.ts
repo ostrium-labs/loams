@@ -98,14 +98,14 @@ describe('typescript_error_reason_mapping', () => {
 
   it('reads the variant out of the metadata for the unavailable-service path', () => {
     const error = toLoamsError(
-      refuse('feature_not_in_variant', Code.Unimplemented, { variant: 'full', package: 'loams.live.v1' }),
-      'loams.live.v1.LiveService/Query',
+      refuse('feature_not_in_variant', Code.Unimplemented, { variant: 'full', package: 'loams.graph.v1' }),
+      'loams.graph.v1.GraphService/Execute',
     );
     expect(error).toBeInstanceOf(FeatureNotInVariantError);
     expect(error).toBeInstanceOf(UnimplementedError);
     expect(error.reason).toBe('feature_not_in_variant');
     expect((error as FeatureNotInVariantError).variant).toBe('full');
-    expect(error.metadata.package).toBe('loams.live.v1');
+    expect(error.metadata.package).toBe('loams.graph.v1');
     // The branch a caller writes is on the reason and the typed class; the
     // message is whatever prose the server sent and is not asserted on.
   });

@@ -151,20 +151,6 @@ test.describe("studio on the desktop edition", () => {
 		expect(repos.repos?.map((r) => r.path)).toContain(agentd.repo);
 	});
 
-	test("factory_group_visible_in_studio_only", async () => {
-		// The sidebar's Factory group; Console's overview has its own Software Factory card.
-		const factoryNav = page
-			.getByRole("navigation", { name: "Sidebar" })
-			.locator('a[href="#/studio/factory"]');
-		await expect(factoryNav.first()).toBeVisible();
-		await modes(page).console.click();
-		await expect.poll(() => hashOf(page)).toBe("/");
-		await expect(factoryNav).toHaveCount(0);
-		await modes(page).studio.click();
-		await expect.poll(() => hashOf(page)).toBe("/studio");
-		await expect(factoryNav.first()).toBeVisible();
-	});
-
 	test("thread_runs_and_shows_diff", async () => {
 		threadId = await startThread(page, agentd.repo, "Please edit the notes");
 		// The diff is the shell inspector's Diff tab (design 59).

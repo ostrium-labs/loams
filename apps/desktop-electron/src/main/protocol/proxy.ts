@@ -1,5 +1,4 @@
 const PREFIXES = [
-	"/durable/",
 	"/api/",
 	"/v1/",
 	"/loams.",

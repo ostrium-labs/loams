@@ -1,2 +1,0 @@
--- kind: Show
-SHOW TABLES

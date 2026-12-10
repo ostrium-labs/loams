@@ -5,7 +5,7 @@
 
 Status: **Approved** · 2026-09-22 · revised 2026-09-25 (architecture review; positioning D50, surfaces D42–D45)
 
-> **Amendment (approved 2026-10-21; [§77](77-kv-gateways.md), D1640).** RESP (Redis) and CQL (Cassandra) join the protocols Loams speaks (D42), as `loams-gateway` modules on the `loams-kv` store, with tight scopes and published out-of-scope lists. They are designed, not built.
+> **Amendment (approved 2026-10-21; §77, D1640).** RESP (Redis) and CQL (Cassandra) join the protocols Loams speaks (D42), as `loams-gateway` modules on the `loams-kv` store, with tight scopes and published out-of-scope lists. They are designed, not built.
 
 ---
 
@@ -104,7 +104,7 @@ Primary buyer: platform teams at companies running AI apps at scale who are payi
 - **Not a general-purpose graph database.** 1–2 hop expansion, shortest path and graph algorithms as table functions, planned with the retrieval query; no graph query language and no deep recursive traversal.
 - **Not a stream processor.** Stateless transforms and mergeable aggregates in links, yes; windowed joins with checkpointed state, no. External stream processors can write their results as Iceberg tables through Lakekeeper. RisingWave, the companion stream processor (D22), connects over the Kafka gateway in M5 (D74); before that it writes to Loams through its Elasticsearch, HTTP and Iceberg sinks (§02 §7.3).
 
-  > **Amended (approved 2026-10-29): D2240** ([§82](82-loams-stream-flink-compatible-engine.md)). Loams ships **Loams Stream**, a stream processor compatible with Apache Flink's SQL and REST APIs; Loams still invents no stream-processing dialect of its own.
+  > **Amended (approved 2026-10-29): D2240** (§82). Loams ships **Loams Stream**, a stream processor compatible with Apache Flink's SQL and REST APIs; Loams still invents no stream-processing dialect of its own.
 
 ## 8. Governance and business model (recommendation)
 

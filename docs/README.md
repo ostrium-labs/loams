@@ -1,8 +1,4 @@
-![Loams: Don't rent a cloud. Loam it.](assets/loams-banner.svg)
-
-# Loams documentation
-
-Don't rent a cloud. Loam it. Build, understand, and contribute to Loams: open-source tooling for building software with agents, on ground you own, with hybrid retrieval on object storage, reactive data and durable execution underneath. Free and open source; runs on ground you own.
+![Loams: Loams is a self-hosted engine for keyword, vector, and graph search on local or object storage.
 
 ## Start with your task
 
@@ -15,30 +11,29 @@ Don't rent a cloud. Loam it. Build, understand, and contribute to Loams: open-so
 | Work across engine, apps, and plugins | [Monorepo guide](monorepo.md) |
 | Integrate an API or SDK | [Route map](api/route-map.md), [error reasons](api/reasons.md), and [SDK runtime contract](sdk/runtime-contract.md) |
 | Contribute a change | [Contributing](../CONTRIBUTING.md), [implementation plans](plans/README.md), and [wiki](wiki/Home.md) |
-| Run Loams | [Running Loams](release/preview.md): Docker Compose, a tailnet, a console you deploy yourself |
+| Run Loams | [Release Compose](../deploy/release/README.md) for private deployments |
 | Use Loams Studio (The Field), the agentic development environment | [Studio guides](guides/studio/index.md), including [a remote agentd](guides/studio/remote-agentd.md) for the browser |
 | Package or release Loams | [Packaging](release/packaging.md), [publishing](release/publishing.md), and [signing](release/signing.md) |
-| Build a plugin | [Plugin documentation](../plugins/docs/README.md) and [marketplace publishing](marketplace/publishing.md) |
+| Build a plugin | [Plugin documentation](../plugins/docs/README.md) |
 
-## Explore the platform
+## Repository guides
 
 | Directory | Scope |
 |---|---|
 | [design/](design/README.md) | Architecture, formats, invariants, decisions, and proposed platform tracks |
 | [plans/](plans/README.md) | Implementation tasks, milestone evidence, and dependency studies |
-| [platform/](platform/README.md) | Metering, billing and hosted-cloud designs, plans and deploy runbooks merged from the former private platform repository |
 | [api/](api/) | Native routes and stable error reasons |
 | [sdk/](sdk/) | Runtime contract and cross-language fixtures |
 | [build-from-source/](build-from-source/README.md) | Toolchains and platform prerequisites |
 | [release/](release/) | Distribution, signing, and publishing policy |
-| [ecosystem/](ecosystem/) | Deploy buttons and ecosystem integrations |
+| [platform/](platform/README.md) | Identity and tailnet deploy runbooks |
 | [wiki/](wiki/README.md) | Contributor and maintainer guides |
 
 Additional references: [the headless browser](headless-browser.md) (the [remote browser provider](remote-browser-provider.md) it replaced), [architecture review](architecture-review-and-recommendations.md), and [backlog analysis](open-issues-analysis.md).
 
 ## Read status in context
 
-The code and [feature status table](release/preview.md#feature-status) describe current implementation. Design documents explain intended behavior; plans and reviews are dated snapshots and may describe work that has since landed. A proposal is not a shipped feature. Loams is at 0.x (0.1.0): APIs and on-disk formats may change between minor versions; verify flags with the binary from your checkout and keep the selected source ref with any deployment instructions.
+This checkout follows the [search design](https://github.com/ostrium-labs/loams/pull/1709). The [0.1.4 guide](https://github.com/ostrium-labs/loams/blob/v0.1.4/docs/release/preview.md) describes the historical release. Verify flags with the binary from the source ref you deploy.
 
 The public site at [loams.dev/docs](https://loams.dev/docs) combines reader guides with generated copies of `docs/design`. Update design originals here; the website syncs them with `LOAMS_REPO`, `LOAMS_REF`, or `LOAMS_DESIGN_DIR`.
 

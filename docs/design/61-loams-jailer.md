@@ -6,8 +6,8 @@ Builds on:
 - [§56](56-loams-sandbox.md) — Loams Sandbox; plan SB1.
 - [§53](53-studio-ade.md) — Studio and agentd approvals.
 - [§60](60-places-and-harness-composition.md) — Places.
-- [§58](58-data-access-and-htap.md) §5.8 — the agent safety profile.
-- [§57](57-loams-gateway.md) — the gateway's `llm` and `mcp` modules.
+- §58 §5.8 — the agent safety profile.
+- §57 — the gateway's `llm` and `mcp` modules.
 
 Owner direction, 2026-10-17: "the Loams harness should be managed by a jailer agent, an agent that oversees the sandbox", and "KVM and syscall interception, eBPF, all tools for a hypervisor agent". The name is by analogy with Firecracker's `jailer`, the process that sets up and confines each microVM.
 

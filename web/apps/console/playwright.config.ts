@@ -37,7 +37,11 @@ export default defineConfig({
   webServer: {
     // Vite+ (design 79 D1772): `vite` is aliased to vite-plus-core, which ships no
     // `vite` binary, so the dev server is `vp dev` (the same Vite dev server and flags).
-    command: `pnpm exec vp dev --host 127.0.0.1 --port ${port} --strictPort`,
+    // The package's own bin, not `pnpm exec vp`: pnpm starts what it execs in a
+    // new session, which Playwright's process-group kill at the end of the run
+    // does not reach, so the dev server outlived the tests and held the run open
+    // until the job's timeout. The bin shim execs node in the shell's group.
+    command: `./node_modules/.bin/vp dev --host 127.0.0.1 --port ${port} --strictPort`,
     url: `http://127.0.0.1:${port}/`,
     env: { LOAMS_UI_BASE: '/' },
     reuseExistingServer: !process.env.CI,

@@ -22,11 +22,11 @@ The owner's notes on Void were treated as unverified. §3 checks each claim agai
 Plan: [VV1](../plans/2026-10-23-vv1-void-and-vite-plus.md), track **VV** (a stub; VV0 is listed task by task).
 
 This document builds on:
-- [§70](70-byoc-clouds.md): data-plane BYOC (D1350–D1384). The console on Workers static assets (§70 §7.2).
-- [§71](71-app-byoc-free-tiers.md): app BYOC on free tiers (D1390–D1410). The portable contract (D1391), frameworks (D1392), ports (D1393), the `loams` target (D1396), the deploy (D1406).
-- [§72](72-software-factory-loop.md): the Factory loop and its deploy stage (D1434).
-- [§73](73-agent-marketplace.md): agent templates (D1458).
-- [§78](78-loams-cloud-on-tidb-x.md): Loams Cloud, its control plane on a Worker with a Durable Object per user (§17, D1727), and the target abstraction (D1706, D1707).
+- §70: data-plane BYOC (D1350–D1384). The console on Workers static assets (§70 §7.2).
+- §71: app BYOC on free tiers (D1390–D1410). The portable contract (D1391), frameworks (D1392), ports (D1393), the `loams` target (D1396), the deploy (D1406).
+- §72: the Factory loop and its deploy stage (D1434).
+- §73: agent templates (D1458).
+- §78: Loams Cloud, its control plane on a Worker with a Durable Object per user (§17, D1727), and the target abstraction (D1706, D1707).
 - [§24](24-cpu-time-runtime.md): Loams Functions on workerd (D171, D181).
 - [`docs/monorepo.md`](../monorepo.md): the pnpm and Nx workspace, and the current rule that Vite+ stays scoped to `plugins/`.
 
@@ -102,7 +102,7 @@ Loams' Rust engine, its data-plane BYOC (§70) and the Electron desktop's build 
 - the Loams Cloud control plane (§78 §17), as an option.
 
 **Out of scope:**
-- the Rust engine and its builds (Cargo, Nx, and `loams-build`, the Buck2 research fork);
+- the Rust engine and its builds (Cargo, Nx, and Buck2 on the official release pinned in `scripts/buck/versions.env`; the `loams-build` fork is replaced, D2450);
 - data-plane BYOC installs (§70), except the console's build;
 - native mobile and desktop apps;
 - forking Void or Vite+.
@@ -594,17 +594,17 @@ VV1 can start right after the owner approves. It doesn't block 0.1.x work, and i
 
 | Design | Amendment |
 |---|---|
-| [§70](70-byoc-clouds.md) | The console in every BYOC tier is built with Vite+ (D1772). Data-plane BYOC is otherwise unchanged; Void does not deploy the data plane |
-| [§71](71-app-byoc-free-tiers.md) | D1392: Void is the recommended authoring framework (portable by default), beside Hono, which Void apps already run on. D1406: for Void apps on Cloudflare, `void deploy` replaces `wrangler`; step 1 bundles with Vite+ (Rolldown) instead of esbuild; Void's `node` output is the artefact the AWS, Google Cloud, Azure and Vercel shims wrap. New targets: `void-platform` (D1782) and the self-hosted `node` image (D1781). The `@loams/app` Cloudflare adapter works through Void's bindings |
-| [§72](72-software-factory-loop.md) | Stage 5 waits on the `vp check`, `vp test` and `vp build` checks that the templates' CI runs for JavaScript projects (D1777). Stage 6 deploys Void apps on Cloudflare through `void deploy` and records it in `loams.deploy.v1` (D1779). Templates are Vite+ projects, and portable Void apps for web apps (D1778, Q1300) |
-| [§73](73-agent-marketplace.md) | JavaScript agent templates (D1458) are Vite+ projects. A listing built on Void's Cloudflare-only APIs shows "Cloudflare only" |
-| [§78](78-loams-cloud-on-tidb-x.md) | §17: `deploy/loams-cloud/` is a Vite+ package. Void for the control plane is a VV0 spike, and LC2a stays on `wrangler` (D1783, Q1304). §13.2: the `cloudflare` column's `apps` slot reads "Workers, deployed by Void". `void-platform` is a Cloudflare sub-target |
+| §70 | The console in every BYOC tier is built with Vite+ (D1772). Data-plane BYOC is otherwise unchanged; Void does not deploy the data plane |
+| §71 | D1392: Void is the recommended authoring framework (portable by default), beside Hono, which Void apps already run on. D1406: for Void apps on Cloudflare, `void deploy` replaces `wrangler`; step 1 bundles with Vite+ (Rolldown) instead of esbuild; Void's `node` output is the artefact the AWS, Google Cloud, Azure and Vercel shims wrap. New targets: `void-platform` (D1782) and the self-hosted `node` image (D1781). The `@loams/app` Cloudflare adapter works through Void's bindings |
+| §72 | Stage 5 waits on the `vp check`, `vp test` and `vp build` checks that the templates' CI runs for JavaScript projects (D1777). Stage 6 deploys Void apps on Cloudflare through `void deploy` and records it in `loams.deploy.v1` (D1779). Templates are Vite+ projects, and portable Void apps for web apps (D1778, Q1300) |
+| §73 | JavaScript agent templates (D1458) are Vite+ projects. A listing built on Void's Cloudflare-only APIs shows "Cloudflare only" |
+| §78 | §17: `deploy/loams-cloud/` is a Vite+ package. Void for the control plane is a VV0 spike, and LC2a stays on `wrangler` (D1783, Q1304). §13.2: the `cloudflare` column's `apps` slot reads "Workers, deployed by Void". `void-platform` is a Cloudflare sub-target |
 | [`docs/monorepo.md`](../monorepo.md) | "Vite+ stays scoped to plugins" and "Do not apply a global Vite override" are replaced by D1772 when VV1 lands |
 | [§20](20-reactive-database-on-tikv.md) | Q35: `deno_core` and `rusty_v8` are maintained by the Deno team, whose runtime development ends after a year (§3.8). A V8 choice checks their maintenance first (D1790) |
 | [§44](44-unified-api-and-sdks.md) | The TypeScript SDK's runtimes are browsers, Node and Bun. Deno is no longer claimed or tested (D1790) |
 | [§69](69-edge-reach.md) | Deno Deploy is dropped from the "others with only `fetch`" row; it shuts down in about six months (D1790) |
 | loams-site (`ostrium-labs/loams-site`) | **Follow-up:** link [Moving from Deno to Bun](../guides/migrate-deno-to-bun.md) from the site's docs, in a site PR. The guide lives in this repository at `docs/guides/migrate-deno-to-bun.md` |
-| `ostrium-labs/loams-build` `LOAMS.md` | Vite+ is the recommended toolchain. Plain Vite, Rolldown and Vitest are the fallback (done 2026-10-23 on `loams/main`, commit `4ea63e8`). Bun AOT is the way to package TypeScript outputs (D1791, D1792; commit `d9ee171`) |
+| `ostrium-labs/loams-build` `LOAMS.md` | Vite+ is the recommended toolchain. Plain Vite, Rolldown and Vitest are the fallback (done 2026-10-23 on `loams/main`, commit `4ea63e8`; historical, the `loams-build` fork is replaced by official projects, D2450). Bun AOT is the way to package TypeScript outputs (D1791, D1792; commit `d9ee171`) |
 
 ---
 

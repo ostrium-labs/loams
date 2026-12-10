@@ -218,7 +218,7 @@ Only SDK code is evicted, because only SDK code is replayable. The Resonate SDKs
 
 ## 7. Metering hooks (D175, D190)
 
-> **Amended 2026-10-02 ([§41](41-multitenant-byoc-control-plane.md), D541, D548, owner ruling): superseded in part.** The table below is **generic observability**, not metering. The per-invocation host reports and the usage reporter that §27 §3.3 and §3.6 and §16 below described are **moved to `loams-platform`** (doc 06, private, authoritative) because integrity is the security principle: billing-grade producers and validators are not published. What stays here is the metrics, the cgroup layout and pod labels, Envoy access logs, OTLP spans and the `InvocationObserver` extension point (§27 §3.7).
+> **Amended 2026-10-02 (§41, D541, D548, owner ruling): superseded in part.** The table below is **generic observability**, not metering. The per-invocation host reports and the usage reporter that §27 §3.3 and §3.6 and §16 below described are **moved to `loams-platform`** (doc 06, private, authoritative) because integrity is the security principle: billing-grade producers and validators are not published. What stays here is the metrics, the cgroup layout and pod labels, Envoy access logs, OTLP spans and the `InvocationObserver` extension point (§27 §3.7).
 
 **Billing and metering live in the private `loams-platform` repository** (owner decision, 2026-09-29; D190). That covers the aggregation pipeline, meter events, rating, invoices and pricing. This open repository only **exposes hooks** that `loams-platform`, or a self-hoster's own tooling, reads:
 

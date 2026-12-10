@@ -183,7 +183,7 @@ function fileText(path: string): string {
       'branch = "refs/heads/main"',
       'files  = ["env/_shared.env", "env/main.env"]',
       '[keys.DATABASE_URL]',
-      'rotate = { every = "30d", provider = "loams-postgres", role = "app", grace = "1h" }',
+      'rotate = { every = "30d", provider = "webhook", grace = "1h" }',
       '',
     ].join('\n');
   }
@@ -272,7 +272,7 @@ const ENV_KEYS: Omit<EnvKey, 'fingerprint'>[] = [
       main: { status: 'rotated', pinnedVersion: 5, liveVersion: 6 },
     },
     rotation: {
-      provider: 'loams-postgres',
+      provider: 'webhook',
       every: '30d',
       grace: '1h',
       status: 'ok',

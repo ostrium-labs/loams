@@ -7,11 +7,12 @@ image's features.
 
 ## What is in it
 
+The capture also held Live's keyspace and the Durable SQLite store; both were dropped with those products
+(2026-12-09).
+
 | File | What |
 |---|---|
 | `loams_meta.jsonl` | Every key of TiKV keyspace `loams_meta` (the metastore), one `{"k": hex, "v": hex}` per line, in key order, from one snapshot. The root prefix is empty, as in the compose stack. |
-| `loams_live_dev.jsonl` | The same for keyspace `loams_live_dev`. It holds only Live's own records: no Live app was deployed. |
-| `durable/default.db` | The Durable SQLite store, checkpointed by a clean engine shutdown. `_sqlx_migrations` lists only `1 initial`. It holds promises `up1-p1` (pending) and `up1-p2` (resolved). |
 | `bucket/` | The bucket objects the metastore's pointers name: the graph catalog document (`graphs/1/catalog/*.json`, the `graph-catalog` pointer), collection 1's manifest (`OPCM` 1) and its PK delta (`OPPD` 1). Lance, Tantivy, SlateDB and WAL objects are left out. |
 
 The data:

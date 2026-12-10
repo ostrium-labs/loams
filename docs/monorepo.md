@@ -1,6 +1,6 @@
 # Loams Nx monorepo
 
-Loams engine, console, SDKs, desktop, native mobile applications, and plugin services now live in one repository. Nx **23.3.0** orchestrates existing build tools; pnpm **11.27.1** owns the JavaScript workspace and root lockfile.
+Loams engine, console, SDKs, desktop, and plugin services now live in one repository. Nx **23.3.0** orchestrates existing build tools; pnpm **11.27.1** owns the JavaScript workspace and root lockfile.
 
 ## Layout and installation
 
@@ -10,9 +10,6 @@ proto/                        Canonical Loams contracts
 web/                          Console, design system, web plugin host
 sdks/                         Existing language SDKs
 apps/desktop/native/          Independent Rust/GPUI desktop workspace
-apps/mobile/android/          Native Kotlin/Compose Gradle build
-apps/mobile/ios/              Swift/Xcode application and packages
-apps/mobile/mock/             Go mock service
 plugins/                      Plugin runtime, adapters, dashboard, BI contracts
 tools/monorepo/                Migration provenance and structural checks
 ```
@@ -42,14 +39,8 @@ Run from the repository root:
 | Desktop reduced check | `pnpm nx run loams-desktop:check-minimal` | Linux GPUI development libraries; browser excluded |
 | Desktop focused tests | `pnpm nx run loams-desktop:test-focused` | Desktop Rust toolchain |
 | Desktop provenance/identity checks | `pnpm nx run loams-desktop:verify-import` | Python 3.11+; no source sibling required |
-| Android build | `pnpm build:android` | JDK 17+, Android SDK |
-| Android unit tests | `pnpm nx run mobile-android:test` | JDK and Android SDK |
-| Mobile conformance | `pnpm nx run mobile-android:conformance` | Go, JDK; starts/stops its own local mock |
-| iOS build/test | `pnpm build:ios`; `pnpm nx run mobile-ios:test` | macOS, Xcode, XcodeGen, simulator |
-| Mock checks | `pnpm nx run-many -p mobile-mock -t vet,test,build` | Go 1.25+, supported C toolchain for race tests |
 | Plugin checks | `pnpm nx run plugins:validate` | Installed JavaScript dependencies |
 | Canonical contract drift | `pnpm nx run loams-contracts:drift` | Installed JavaScript dependencies, Python |
-| Mobile contract drift | `pnpm nx run mobile-contracts:drift` | Buf; remote generation requires network |
 | BI contract drift | `pnpm nx run plugins:proto-drift` | Python, Buf, installed JavaScript dependencies |
 
 Interactive development targets are noncacheable. Native builds remain separate Cargo/Gradle/Xcode/Go commands. The desktop workspace is intentionally **not** a member of the engine's Cargo workspace: they have different dependency sets, profiles, licenses, and toolchains. Core `loams-link` and desktop `loams-desktop-link` are distinct libraries.
@@ -110,7 +101,6 @@ Validated on this Linux host:
 - Root frozen dependency installation and Nx project discovery.
 - Existing web/TypeScript SDK builds, typechecks, and tests across 16 runnable projects.
 - Plugin aggregate and per-package tests: 46 files, **1,069 tests**; composite/dashboard builds and proto drift.
-- Go mock vet/race tests/build; mobile conformance: **7 tests, zero skips**; mobile proto lint/drift and Python regressions.
 - Desktop workspace/all-target minimal check, formatting, **144 focused tests**, executable/path checks, installer fixture tests, and source-independent import verification.
 - Canonical app generated bindings: **7 files**, no drift.
 - Root structural checks and regression tests.

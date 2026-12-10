@@ -8,7 +8,7 @@ The reasons are practical. A change that lives upstream is maintained by everyon
 
 ## What stays open, and what is yours
 
-Loams has no open core (see [CONTRIBUTING](CONTRIBUTING.md#everything-is-open-source)): everything is Apache-2.0, and the metering, billing and control-plane code is moving into the open repo now. Your product can add whatever it likes on top (a console, billing, a vertical UI, a hosted offer) and keep it private, as long as you follow the Apache-2.0 license and the [trademark policy](TRADEMARKS.md).
+Loams has no open core (see [CONTRIBUTING](CONTRIBUTING.md#everything-is-open-source)): everything is Apache-2.0. Your product can add whatever it likes on top (a console, billing, a vertical UI, a hosted offer) and keep it private, as long as you follow the Apache-2.0 license and the [trademark policy](TRADEMARKS.md).
 
 Upstream the things that are **generic**: a new extension point, a bug fix, a new adapter that any user of that platform would want, a protocol compatibility fix, docs. Keep in your product the things that are **specific to you**: your brand, your UI, your pricing and billing, your hosted fleet's operations.
 
@@ -26,7 +26,6 @@ Prefer these over patching the core. If the one you need doesn't exist yet, that
 |---|---|---|
 | Plugins and providers | Add a model, embedding, auth, secrets or state provider | [`docs/design`](docs/design/README.md) |
 | `Runner` adapters | Run functions and jobs on another compute substrate (process, Lambda, Knative, your own) | [§34 D375](docs/design/34-protocol-gateway-and-standards.md), [§24](docs/design/24-cpu-time-runtime.md) |
-| Deploy targets | Package Loams for a platform (Helm, Argo CD, Terraform, a provider's template format) | [Deploy buttons](docs/ecosystem/deploy-buttons.md), [`deploy/`](deploy) |
 | Wire protocols and SDKs | Add or fix a client compatibility surface, or a generated SDK | [`sdks/`](sdks), [`conformance/`](conformance) |
 | Usage and audit hooks | Observe usage and audit events from your own platform (hooks only; no metering ledger here) | [§27](docs/design/27-usage-hooks.md) |
 
@@ -52,21 +51,6 @@ Suppose a team that builds an AI coding tool wants to ship a hosted cloud produc
 | Compatibility tests and docs for flows they rely on | Their hosted operations and support tooling |
 
 They would say "built on Loams" (see [TRADEMARKS.md](TRADEMARKS.md), a provisional policy pending legal review), run Loams from a tagged release plus a short, documented patch queue, and use [Discussions](https://github.com/ostrium-labs/loams/discussions) to agree each upstream change before sending it.
-
-### A "Deploy to Cloudflare" button
-
-Suppose a cloud provider, say Cloudflare, wants users to run Loams on the provider's own infrastructure with one click. That is a **deploy-target adapter** plus a **button**:
-
-1. The provider (or a community member) contributes a template under `deploy/<provider>/` that maps Loams’ components onto the provider's services (compute, object storage, key-value or SQL metadata, queues).
-2. The deployment is **BYOC**: it runs in the user's account on the provider, and the user owns the bucket and the data.
-3. Any provider-specific compute substrate is added as a `Runner` adapter upstream when it is generic.
-4. The README of `deploy/<provider>/` carries the button, built to the [button specification](docs/ecosystem/deploy-buttons.md).
-
-The provider keeps its own account flow, console and billing. Loams only needs the template and adapter, which are Apache-2.0 and reviewed like any other PR.
-
-## Becoming a marketplace listing
-
-If you want your project to be installable from the Loams Cloud marketplace, read [Publish your project to the Loams Cloud Marketplace](docs/marketplace/publishing.md).
 
 ## Talk to us
 

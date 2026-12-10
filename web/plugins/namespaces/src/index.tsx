@@ -75,7 +75,6 @@ const RECENT_KEYS = [
   'loams.streams.namespaces',
   'loams.graph.namespaces',
   'loams.git.namespaces',
-  'loams.jobs.namespaces',
 ];
 
 /** `default`, the environments' namespaces, then the ones opened in this browser. */

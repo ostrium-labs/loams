@@ -45,7 +45,6 @@ import { Button, Empty, Notice, Select, Spinner, StatusTag } from '@loams/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { FlaskConical, Gavel, GitMerge, Layers } from 'lucide-react';
 import { type ReactNode, useCallback, useMemo, useState } from 'react';
-import { httpUrl } from '../factory.js';
 import { gitErrorOf } from '../git/errors.js';
 import { studioHref } from '../routes.js';
 import { useWatch } from '../sidebar/data.js';
@@ -55,6 +54,17 @@ import {
   newThreadId,
 } from '../sidebar/useThreadActions.js';
 import { groupView, pendingView, resolveErrorOf, resolveRequest } from './data.js';
+
+/** An http(s) URL, or undefined (§53 D919). */
+function httpUrl(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  try {
+    const u = new URL(url);
+    return u.protocol === 'https:' || u.protocol === 'http:' ? url : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 function Padded({ children }: { children: ReactNode }) {
   return <div className="p-6">{children}</div>;

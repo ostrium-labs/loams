@@ -4,7 +4,6 @@
 
 import type { Location, PanelService, PanelState, RouterService } from '@loams/console-host';
 import { type ComponentProps, useState, useSyncExternalStore } from 'react';
-import type { StudioFactory } from '../src/factory.js';
 import { createStudioKeys } from '../src/palette/commands.js';
 import { STUDIO_TABS, StudioTerminalTab, StudioThreads, StudioThreadTab } from '../src/regions.js';
 import { STUDIO_PAGES, type StudioRoute } from '../src/routes.js';
@@ -68,14 +67,11 @@ type ViewProps = ComponentProps<typeof StudioView>;
 
 /** The page in the shell: pass the same props as `StudioView`. */
 export function StudioInShell(
-  allProps: Omit<ViewProps, 'inspector' | 'drawer'> & {
+  props: Omit<ViewProps, 'inspector' | 'drawer'> & {
     inspector?: PanelService;
     drawer?: PanelService;
-    /** The sidebar's Factory group (desktop). */
-    factory?: StudioFactory;
   },
 ) {
-  const { factory, ...props } = allProps;
   // One keys object and one pair of panels per mount, as the plugin shares them.
   const [own] = useState(() => ({
     keys: createStudioKeys({ edition: props.agentd.kind }),
@@ -93,7 +89,7 @@ export function StudioInShell(
   const active = STUDIO_TABS.find((t) => `studio.${t.panel}` === i.tab) ?? STUDIO_TABS[0];
   return (
     <>
-      <StudioThreads agentd={props.agentd} factory={factory} router={router} keys={keys} />
+      <StudioThreads agentd={props.agentd} router={router} keys={keys} />
       <StudioView {...props} keys={keys} inspector={inspector} drawer={drawer} />
       {thread && i.open && active && (
         <aside aria-label="Inspector">

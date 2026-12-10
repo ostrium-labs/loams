@@ -44,22 +44,6 @@ const api: LoamsDesktopApi = {
 		stop: () => invoke(CH.engineStop),
 		openLogs: () => invoke(CH.engineLogs),
 		onState: (cb) => subscribe(CH.engineEvent, cb),
-		liveStore: () => invoke(CH.engineLiveStore),
-		setLiveStore: (choice) => invoke(CH.engineSetLiveStore, choice),
-	},
-	factory: {
-		list: () => invoke(CH.factoryList),
-		configure: (app, url, fields) =>
-			invoke(CH.factoryConfigure, app, url, fields),
-		test: (app) => invoke(CH.factoryTest, app),
-		remove: (app) => invoke(CH.factoryRemove, app),
-		query: (q) => invoke(CH.factoryQuery, q),
-		openApp: (app) => invoke(CH.factoryOpen, app),
-		closeApp: (app) => invoke(CH.factoryClose, app),
-		showEmbedded: (app, rect) => invoke(CH.factoryShowEmbedded, app, rect),
-		hideEmbedded: () => invoke(CH.factoryHideEmbedded),
-		reloadEmbedded: (app) => invoke(CH.factoryReloadEmbedded, app),
-		popOut: (app) => invoke(CH.factoryPopOut, app),
 	},
 	shell: {
 		openExternal: (url) => invoke(CH.shellOpenExternal, url),
@@ -81,13 +65,6 @@ const api: LoamsDesktopApi = {
 		setEditor: (editor) => invoke(CH.studioEditorSet, editor),
 		chooseEditorCommand: () => invoke(CH.studioEditorChooseCommand),
 		setNotifications: (prefs) => invoke(CH.studioNotifySet, prefs),
-	},
-	pgControl: {
-		settings: () => invoke(CH.pgControlSettings),
-		save: (input) => invoke(CH.pgControlSave, input),
-		test: (input) => invoke(CH.pgControlTest, input),
-		pickKeyFile: () => invoke(CH.pgControlPickKeyFile),
-		onChanged: (cb) => subscribe(CH.pgControlEvent, cb),
 	},
 	update: {
 		state: () => invoke(CH.updateState),
@@ -132,22 +109,6 @@ const api: LoamsDesktopApi = {
 			invoke(CH.chatApprove, chatId, callId, decision),
 		remove: (chatId) => invoke(CH.chatRemove, chatId),
 		onEvent: (cb) => subscribe(CH.chatEvent, cb),
-	},
-	pg: {
-		tenants: () => invoke(CH.pgTenants),
-		timelines: (t) => invoke(CH.pgTimelines, t),
-		createBranch: (t, b) => invoke(CH.pgCreateBranch, t, b),
-		walStatus: (t, tl) => invoke(CH.pgWalStatus, t, tl),
-		connection: () => invoke(CH.pgConnection),
-		revealPassword: () => invoke(CH.pgRevealPassword),
-		query: (sql) => invoke(CH.pgQuery, sql),
-	},
-	wesql: {
-		connection: () => invoke(CH.wesqlConnection),
-		revealPassword: () => invoke(CH.wesqlRevealPassword),
-		schemas: () => invoke(CH.wesqlSchemas),
-		tables: (schema) => invoke(CH.wesqlTables, schema),
-		query: (sql) => invoke(CH.wesqlQuery, sql),
 	},
 	// DD1: the daemon's token stays in main; these are named, validated channels.
 	agentd: {

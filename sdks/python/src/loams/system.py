@@ -88,8 +88,8 @@ def spoken_packages() -> tuple[str, ...]:
 def package_of(module_or_package: str) -> str:
     """The proto package behind a module name or a package name.
 
-    Takes either, so a caller holding `loams.live` can pass `"live"` and a caller
-    reading a `ServiceStatus` can pass `"loams.live.v1"`.
+    Takes either, so a caller holding `loams.sql` can pass `"sql"` and a caller
+    reading a `ServiceStatus` can pass `"loams.sql.v1"`.
     """
     if module_or_package.startswith("loams."):
         return module_or_package

@@ -1,13 +1,11 @@
 import { readFile, stat } from "node:fs/promises";
 import { basename } from "node:path";
 import { protocol, type Session } from "electron";
-import type { EngineState, ServerEntry } from "../../shared/contracts";
+import type { ServerEntry } from "../../shared/contracts";
 import { isAgentdPath } from "../agentd/allowlist";
 import type { AgentdTarget } from "../agentd/discover";
-import type { PgControlTarget } from "../pgcontrol/target";
 import { handleAgentdRequest } from "./agentd";
 import { upstream } from "./inflight";
-import { handlePgControlRequest, isPgControlPath } from "./pg-control";
 import { isProxied, proxyRequest } from "./proxy";
 import { routeRequest } from "./route";
 import { ensureCspMeta, resolveStatic } from "./static";
@@ -28,14 +26,10 @@ export type LocalShim = (
 export interface AppProtocolDeps {
 	distRoot: string;
 	activeServer: () => ServerEntry;
-	/** The engine supervisor's state, for the durable and live listeners. */
-	engineState: () => EngineState;
 	/** Answers a few endpoints itself when the active server is the local engine. */
 	localShim: LocalShim;
 	/** The local daemon's Connect listener and token (SD1 Task 5), or null. */
 	agentd: () => AgentdTarget | null;
-	/** pg-control's API listener and key (PG2 R9.1), read per request. */
-	pgControl: () => PgControlTarget;
 }
 
 /** Must run before app ready. */
@@ -97,16 +91,9 @@ export function installAppProtocol(ses: Session, deps: AppProtocolDeps): void {
 				globalThis.fetch(r as Request),
 			);
 
-		// loams.postgres.v1 is pg-control's, on its own listener, never the
-		// engine's; main adds the API key (Node's fetch: no session state).
-		if (isPgControlPath(url.pathname))
-			return handlePgControlRequest(req, deps.pgControl, (r) =>
-				globalThis.fetch(r as Request),
-			);
-
 		if (isProxied(url.pathname)) {
 			const server = deps.activeServer();
-			const route = routeRequest(url.pathname, server, deps.engineState());
+			const route = routeRequest(server);
 			if (route.kind === "reject")
 				return new Response(
 					JSON.stringify({

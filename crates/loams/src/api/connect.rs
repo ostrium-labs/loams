@@ -166,20 +166,6 @@ const CATALOGUE: &[Package] = &[
         unstable: false,
     },
     Package {
-        // Loams Live (design §45, D688; LV1 plan Task 12): served with the
-        // `live` cargo feature while Live runs (dev and standalone, unless
-        // `--no-live`), by the running Live server's own services
-        // (`super::live`); otherwise every RPC refuses with
-        // `feature_not_in_variant`. Unstable until LV1 Task 40.
-        package: "loams.live.v1",
-        services: &[
-            "loams.live.v1.LiveService",
-            "loams.live.v1.LiveAdminService",
-        ],
-        available: cfg!(feature = "live"),
-        unstable: true,
-    },
-    Package {
         // Loams Graph (GR1 Task 5, design §48 §8, D741): served with the `graph` cargo feature
         // (the `full` variant) on dev and standalone; otherwise every RPC answers
         // `feature_not_in_variant` (`super::graph`). Unstable until GR1 Task 39.
@@ -189,17 +175,6 @@ const CATALOGUE: &[Package] = &[
             "loams.graph.v1.GraphService",
         ],
         available: cfg!(feature = "graph"),
-        unstable: true,
-    },
-    Package {
-        // Loams House (HS1 Task 7, design §49 §18, D778): served by a separate
-        // `loams-fabric house` front and proxied by this port
-        // (`super::house_proxy`), so `available` here only says "this binary can
-        // proxy it": the row is available while `[house] endpoint` is configured
-        // **and** its health check passes ([`Served`]). Unstable until HS1 Task 38.
-        package: "loams.house.v1",
-        services: &["loams.house.v1.HouseService"],
-        available: true,
         unstable: true,
     },
     Package {
@@ -217,47 +192,22 @@ const CATALOGUE: &[Package] = &[
         available: super::repos::SERVED,
         unstable: true,
     },
-    Package {
-        // Loams Meter (design §63 §17.1, D1131; ME1 role wiring): customers,
-        // entitlements and grants, plans, notifications. Served with the
-        // `loams` feature `meter` on a gateway node; `LeaseService` is internal
-        // (service identities, the cluster listener) and is not listed.
-        // Unstable until ME1's exit.
-        package: "loams.meter.v1",
-        services: &[
-            "loams.meter.v1.CustomerService",
-            "loams.meter.v1.EntitlementService",
-            "loams.meter.v1.PlanService",
-            "loams.meter.v1.NotificationService",
-            "loams.meter.v1.MeterService",
-        ],
-        available: super::meter::SERVED,
-        unstable: true,
-    },
 ];
 
 /// What this running server serves beyond the build's catalogue: the graph
-/// runtime, Loams Live, and a healthy House front behind the proxy.
+/// runtime.
 #[derive(Clone, Copy, Debug)]
 struct Served {
     /// The graph runtime is on (not `--no-graph`, not a cluster node).
     graph: bool,
-    /// Loams Live runs and this router serves it (`super::live`).
-    live: bool,
-    /// `[house] endpoint` is configured and answered its last health check.
-    house: bool,
 }
 
 /// Whether a catalogue package is served by this running server: the build's `available`, and
-/// for `loams.graph.v1` also whether the graph runtime is on (`--no-graph`, cluster nodes), for
-/// `loams.live.v1` whether Live runs and this router serves it, for `loams.house.v1` whether the
-/// House front is configured and healthy.
+/// for `loams.graph.v1` also whether the graph runtime is on (`--no-graph`, cluster nodes).
 fn is_available(entry: &Package, served: Served) -> bool {
     entry.available
         && match entry.package {
             "loams.graph.v1" => served.graph,
-            "loams.live.v1" => served.live,
-            super::house_proxy::PACKAGE => served.house,
             _ => true,
         }
 }
@@ -272,54 +222,27 @@ const PRODUCT_FEATURES: &[(&str, bool)] = &[
     ("flight", cfg!(feature = "flight")),
     ("qdrant", cfg!(feature = "qdrant")),
     ("hnsw", cfg!(feature = "hnsw")),
-    ("live", cfg!(feature = "live")),
-    ("live-tikv", cfg!(feature = "live-tikv")),
     ("tikv", cfg!(feature = "tikv")),
-    ("durable", cfg!(feature = "durable")),
-    ("durable-mysql", cfg!(feature = "durable-mysql")),
-    ("durable-tikv", cfg!(feature = "durable-tikv")),
     ("graph", cfg!(feature = "graph")),
     ("git", cfg!(feature = "git")),
-    ("postgres", cfg!(feature = "postgres")),
     ("pgwire", cfg!(feature = "pgwire")),
     ("mysql-wire", cfg!(feature = "mysql-wire")),
     ("stream-grpc", cfg!(feature = "stream-grpc")),
-    ("sqldb", cfg!(feature = "sqldb")),
     ("registry", cfg!(feature = "registry")),
     ("buildcache", cfg!(feature = "buildcache")),
-    ("meter", cfg!(feature = "meter")),
-    (
-        "meter-export-webhook",
-        cfg!(feature = "meter-export-webhook"),
-    ),
-    ("meter-export-stripe", cfg!(feature = "meter-export-stripe")),
-    ("meter-export-lago", cfg!(feature = "meter-export-lago")),
-    (
-        "meter-export-openmeter",
-        cfg!(feature = "meter-export-openmeter"),
-    ),
-    ("knowledge", cfg!(feature = "knowledge")),
     // Resumable transfers and job runs (design 85; preview, on by default).
     ("transfer", cfg!(feature = "transfer")),
     // The cluster CA and `loams ca` (design 83; off by default).
     ("transport", cfg!(feature = "transport")),
-    // The managed engines' CLIs (design 81; preview).
-    ("flink", cfg!(feature = "flink")),
-    ("spark", cfg!(feature = "spark")),
 ];
 
 /// `GetInstance.features`: every product feature of the build
-/// (`feature.<name>`) and every role this server runs (`role.graph`,
-/// `role.live`, `role.house`).
+/// (`feature.<name>`) and every role this server runs (`role.graph`).
 fn features(served: Served) -> impl Iterator<Item = (String, bool)> {
     PRODUCT_FEATURES
         .iter()
         .map(|(name, on)| (format!("feature.{name}"), *on))
-        .chain([
-            ("role.graph".to_owned(), served.graph),
-            ("role.live".to_owned(), served.live),
-            ("role.house".to_owned(), served.house),
-        ])
+        .chain([("role.graph".to_owned(), served.graph)])
 }
 
 /// `GetInstance.min_app_versions`: the oldest app per platform this release
@@ -356,14 +279,10 @@ fn statuses(served: Served) -> Vec<ServiceStatus> {
 
 /// The services a `grpc.health.v1` probe may ask about. The whole-process
 /// entry (the empty name) is pre-registered by `connectrpc-health` and is not
-/// repeated here. The registration is static, so `loams.house.v1`, whose
-/// health is another process's and changes while this one runs, is never in
-/// it: the catalogue's `available` is the place to ask.
-fn served_services(graph_served: bool, live_served: bool) -> Vec<&'static str> {
+/// repeated here.
+fn served_services(graph_served: bool) -> Vec<&'static str> {
     let served = Served {
         graph: graph_served,
-        live: live_served,
-        house: false,
     };
     CATALOGUE
         .iter()
@@ -382,21 +301,15 @@ static INSTANCE_ID: LazyLock<String> = LazyLock::new(|| Ulid::generate().to_stri
 struct Instance {
     /// Whether `loams.graph.v1` is served by this running server.
     graph_served: bool,
-    /// Whether `loams.live.v1` is served by this router.
-    live_served: bool,
-    /// The House proxy, whose health decides `loams.house.v1`'s row.
-    house: Option<Arc<super::house_proxy::HouseProxy>>,
     /// The principal store, which says whether first-run setup is due.
     principals: crate::auth::Principals,
 }
 
 impl Instance {
-    /// What is served right now (the House's health changes while the server runs).
+    /// What is served right now.
     fn served(&self) -> Served {
         Served {
             graph: self.graph_served,
-            live: self.live_served,
-            house: self.house.as_ref().is_some_and(|house| house.healthy()),
         }
     }
 
@@ -591,16 +504,12 @@ pub(crate) fn install_reflection(rpc: Router, also: &[&str]) -> Router {
 /// `/internal`, `/health` or `/ready`, so the two sets cannot collide.
 pub(crate) fn routes(state: &AppState, hot_default: bool) -> AxumRouter {
     let graph_served = super::graph::served(state);
-    let live_served = super::live::served(state);
     let mut rpc = Router::new();
     rpc = Arc::new(Instance {
         graph_served,
-        live_served,
-        house: state.house.clone(),
         principals: state.principals.clone(),
     })
     .register(rpc);
-    rpc = super::live::register(rpc, state);
     rpc = super::graph::register(rpc, state);
     rpc = super::repos::register(rpc, state);
     rpc = super::objects::register(rpc, state);
@@ -612,18 +521,9 @@ pub(crate) fn routes(state: &AppState, hot_default: bool) -> AxumRouter {
     rpc = super::connect_streams::register(rpc, state);
     rpc = super::connect_auth::register(rpc, &state.principals);
     rpc = super::connect_admin::register(rpc, &state.principals);
-    rpc = super::meter::register(rpc, state);
-    let (rpc, _health) =
-        connectrpc_health::install_static(rpc, served_services(graph_served, live_served));
+    let (rpc, _health) = connectrpc_health::install_static(rpc, served_services(graph_served));
     let rpc = if state.reflection {
-        // `loams.house.v1` is answered by the House layer around these
-        // routes (`super::house_proxy`), not by a route of `rpc`.
-        let layered: Vec<&str> = CATALOGUE
-            .iter()
-            .filter(|entry| entry.package == super::house_proxy::PACKAGE)
-            .flat_map(|entry| entry.services.iter().copied())
-            .collect();
-        install_reflection(rpc, &layered)
+        install_reflection(rpc, &[])
     } else {
         rpc
     };
@@ -633,27 +533,6 @@ pub(crate) fn routes(state: &AppState, hot_default: bool) -> AxumRouter {
     let mut axum = AxumRouter::new();
     for path in paths {
         axum = axum.route_service(&path, service.clone());
-    }
-    // Loams Meter's OpenMeter-compatible HTTP routes (`/api/v1/meters/…`,
-    // `/api/v1/subjects/…`), inside the meter's caller layer below.
-    #[cfg(feature = "meter")]
-    if let Some(meter) = &state.meter {
-        axum = axum.merge(meter.http_routes());
-    }
-    // Live's admin service records who deployed: the principal the port's
-    // authentication layer (outside these routes) admitted.
-    #[cfg(feature = "live")]
-    if live_served {
-        axum = axum.layer(axum::middleware::from_fn(super::live::caller));
-    }
-    // The meter's own view of the caller (operator or authorizer subject),
-    // from the principal the port's authentication layer admitted.
-    #[cfg(feature = "meter")]
-    if state.meter.is_some() {
-        axum = axum.layer(axum::middleware::from_fn_with_state(
-            state.principals.clone(),
-            super::meter::caller,
-        ));
     }
     // Inside `HotLayer`, and with this router's own Connect-shaped refusal of an
     // unusable `Loams-Hot` in front of it (`super::connect_hot`). Applied here
@@ -716,19 +595,12 @@ from = "fresh"
     /// its state in this build, and one `role.<name>` per role.
     #[test]
     fn get_instance_reports_features() {
-        let served = Served {
-            graph: true,
-            live: false,
-            house: true,
-        };
+        let served = Served { graph: true };
         let map: BTreeMap<String, bool> = features(served).collect();
         assert_eq!(map["feature.es"], cfg!(feature = "es"));
-        assert_eq!(map["feature.durable"], cfg!(feature = "durable"));
-        assert_eq!(map["feature.postgres"], cfg!(feature = "postgres"));
+        assert_eq!(map["feature.graph"], cfg!(feature = "graph"));
         assert!(map["role.graph"]);
-        assert!(!map["role.live"]);
-        assert!(map["role.house"]);
-        assert_eq!(map.len(), PRODUCT_FEATURES.len() + 3);
+        assert_eq!(map.len(), PRODUCT_FEATURES.len() + 1);
         // Every product feature of Cargo.toml is listed; test-only ones are not.
         let manifest = include_str!("../../Cargo.toml");
         let section = manifest
@@ -743,14 +615,7 @@ from = "fresh"
             else {
                 continue;
             };
-            if [
-                "default",
-                "failpoints",
-                "cluster-tests",
-                "postgres-kubernetes",
-            ]
-            .contains(&name)
-            {
+            if ["default", "failpoints", "cluster-tests"].contains(&name) {
                 continue;
             }
             assert!(

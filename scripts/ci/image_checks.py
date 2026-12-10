@@ -2,8 +2,8 @@
 """`cargo check` every release image's Rust build, with its exact feature set.
 
 The release images are built only at release time (release-images.yml), so a
-compile break in a feature set that no other CI job turns on (the 0.1.3
-`loams-pg-control` break: `loams --features postgres,tikv`) reached a tag.
+compile break in a feature set that no other CI job turns on (0.1.3 shipped
+one: an image's `loams --features ...` combination no dev job built) reached a tag.
 This script derives each image's `cargo build` invocations from the files the
 release itself uses, so the CI check cannot drift from them:
 
@@ -11,7 +11,7 @@ release itself uses, so the CI check cannot drift from them:
   (both matrices there, and build.sh's default list, must agree);
 - each image's builds are the `cargo build` commands in the `RUN` steps of
   deploy/release/Containerfile.<image>, with the `ARG` defaults substituted
-  (`FEATURES`, `GATEWAY_FEATURES`, ...) and the `cd` before them honoured
+  (`FEATURES`, ...) and the `cd` before them honoured
   (loams-fabric builds in the `fabric/` workspace).
 
 Each `cargo build --release ...` becomes `cargo check --locked ...` with the
@@ -215,7 +215,7 @@ def self_test() -> int:
 FROM rust AS build
 ARG FEATURES=a,b
 ARG EMPTY=
-ARG GW=spark,temporal
+ARG GW=connectors,extra
 RUN --mount=type=cache,target=/x \\
     --mount=type=cache,target=/y \\
     if [ -n "$CARGO_BUILD_JOBS" ]; then export CARGO_BUILD_JOBS; fi \\
@@ -232,7 +232,7 @@ RUN apt-get install -y cargo-is-not-built-here
     got = cargo_builds(cf)
     want = [
         {"dir": ".", "args": ["--locked", "-p", "loams", "--bin", "loams", "--features", "a,b"]},
-        {"dir": "fabric", "args": ["--locked", "-p", "f", "--bin", "f", "--features", "spark,temporal"]},
+        {"dir": "fabric", "args": ["--locked", "-p", "f", "--bin", "f", "--features", "connectors,extra"]},
         {"dir": "fabric", "args": ["--locked", "-p", "g"]},
     ]
     assert got == want, got
@@ -251,10 +251,10 @@ RUN apt-get install -y cargo-is-not-built-here
     else:
         raise AssertionError("unknown flag accepted")
     assert images_from_build_sh('((${#images[@]})) || images=(a b c)\n') == ["a", "b", "c"]
-    # The real files parse, and the 0.1.3 regression case is in the plan.
+    # The real files parse, and the engine image's TiKV build is in the plan.
     checks = plan()
     cmds = [command(c) for c in checks]
-    assert any("-p loams --bin loams --features postgres,tikv" in c for c in cmds), cmds
+    assert any(re.search(r"-p loams --bin loams --features \S*tikv", c) for c in cmds), cmds
     print(f"self-test ok ({len(checks)} checks from the release files)")
     return 0
 

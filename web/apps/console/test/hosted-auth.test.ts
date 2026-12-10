@@ -97,7 +97,7 @@ function setup(opts: Parameters<typeof issuer>[0] = {}) {
     now: idp.now,
   });
   /** Signs in and returns from the issuer with a code. */
-  const signIn = async (returnTo = '#/live') => {
+  const signIn = async (returnTo = '#/graph') => {
     await auth.signIn(returnTo);
     const url = new URL(assigned.at(-1) ?? '');
     idp.setNonce(url.searchParams.get('nonce') ?? '');
@@ -130,8 +130,8 @@ describe('OidcAuth', () => {
 
   it('exchanges the code with the verifier and keeps the tokens in memory only', async () => {
     const { auth, idp, storage, signIn } = setup();
-    const { result } = await signIn('#/live');
-    expect(result).toEqual({ kind: 'signed-in', returnTo: '#/live' });
+    const { result } = await signIn('#/graph');
+    expect(result).toEqual({ kind: 'signed-in', returnTo: '#/graph' });
     const body = idp.tokenBodies[0];
     expect(body?.get('grant_type')).toBe('authorization_code');
     expect(body?.get('code')).toBe('code-1');
@@ -168,7 +168,7 @@ describe('OidcAuth', () => {
 
   it('ignores a page load that is not a callback', async () => {
     const { auth } = setup();
-    expect(await auth.completeSignIn(new URL(`${REDIRECT}#/live`))).toEqual({ kind: 'none' });
+    expect(await auth.completeSignIn(new URL(`${REDIRECT}#/graph`))).toEqual({ kind: 'none' });
   });
 
   it('renews silently with prompt=none and falls back to the sign-in screen', async () => {

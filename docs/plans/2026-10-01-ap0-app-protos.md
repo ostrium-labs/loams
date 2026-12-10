@@ -16,7 +16,7 @@
 
 **Spec:**
 - [§37 Desktop and mobile apps](../design/37-desktop-and-mobile-apps.md): §8 (the proto surface), §7.2 (pairing), §7.3 (approvals), §7.4 (push), §12 (testing).
-- [§19](../design/19-console-identity-and-agents.md) §5 (principals, tokens, vending), §6 (sessions); [§21](../design/21-durable-execution.md) §6.4 (operations, D146) and §6.5 (approval gates); D111, D128, D146.
+- [§19](../design/19-console-identity-and-agents.md) §5 (principals, tokens, vending), §6 (sessions); §21 §6.4 (operations, D146) and §6.5 (approval gates); D111, D128, D146.
 - `proto/loams/live/v1/live.proto` (style: comments, heartbeats, no bidi), `buf.yaml` (STANDARD lint), `crates/loams-live-proto/build.rs` (how connect-rust code is generated in this workspace).
 
 ## Global Constraints

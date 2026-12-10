@@ -776,15 +776,8 @@ impl Dev {
                 "--flight-sql-listen",
                 "127.0.0.1:0",
                 "--no-qdrant",
-                "--no-durable",
                 "--no-es",
             ])
-            // Nor Live's (feature live, default port 7710; LV1 plan Task 23).
-            .args(if cfg!(feature = "live") {
-                &["--no-live"][..]
-            } else {
-                &[]
-            })
             .arg("--data-dir")
             .arg(dir.path())
             .env("RUST_LOG", "warn")
@@ -1014,18 +1007,10 @@ async fn the_link_endpoint_shows_version_and_applied_for_collections() {
         node_info: None,
         cloudevents: Default::default(),
         reflection: false,
-        house: None,
         principals: loams::auth::Principals::new(
             loams::auth::directory::Directory::new(meta.clone().into(), store.clone()),
             loams::auth::SetupGate::Open,
         ),
-        #[cfg(feature = "live")]
-        live: None,
-        durable: None,
-        #[cfg(feature = "meter")]
-        meter: None,
-        #[cfg(feature = "meter")]
-        meter_gate: None,
     });
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
@@ -1112,15 +1097,8 @@ fn a_build_without_failpoints_refuses_to_arm_them() {
             "--flight-sql-listen",
             "127.0.0.1:0",
             "--no-qdrant",
-            "--no-durable",
             "--no-es",
         ])
-        // Nor Live's (feature live, default port 7710; LV1 plan Task 23).
-        .args(if cfg!(feature = "live") {
-            &["--no-live"][..]
-        } else {
-            &[]
-        })
         .arg("--data-dir")
         .arg(dir.path())
         .env("LOAMS_FAILPOINTS", "wal.after_put")
@@ -1350,15 +1328,8 @@ fn the_dev_binary_prints_the_flight_sql_line() {
             "--flight-sql-listen",
             "127.0.0.1:0",
             "--no-qdrant",
-            "--no-durable",
             "--no-es",
         ])
-        // Nor Live's (feature live, default port 7710; LV1 plan Task 23).
-        .args(if cfg!(feature = "live") {
-            &["--no-live"][..]
-        } else {
-            &[]
-        })
         .arg("--data-dir")
         .arg(dir.path())
         .env("RUST_LOG", "warn")
