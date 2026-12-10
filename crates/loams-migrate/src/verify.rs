@@ -83,8 +83,6 @@ pub async fn verify_stores(cx: &Cx, release: &str) -> VerifyReport {
     report
         .products
         .insert("streams".to_string(), streams(cx).await);
-    report.products.insert("durable".to_string(), durable(cx));
-    report.products.insert("house".to_string(), house(cx));
     report
 }
 
@@ -156,43 +154,5 @@ async fn streams(cx: &Cx) -> Probe {
         Ok(s) if s.is_empty() => Probe::empty("no streams"),
         Ok(s) => Probe::ok(format!("{} streams", s.len())),
         Err(e) => Probe::failed(format!("streams: {e}")),
-    }
-}
-
-fn durable(cx: &Cx) -> Probe {
-    let Ok(durable) = cx.durable_cx() else {
-        return Probe::empty("no data directory");
-    };
-    if !durable.exists() {
-        return Probe::empty("no durable store");
-    }
-    match durable.applied_migrations() {
-        Ok(applied) if applied.is_empty() => Probe::failed("the durable store has no schema"),
-        Ok(applied) => Probe::ok(format!("{} Resonate migrations applied", applied.len())),
-        Err(e) => Probe::failed(e.to_string()),
-    }
-}
-
-fn house(cx: &Cx) -> Probe {
-    let Ok(house) = cx.house_cx() else {
-        return Probe::empty("no House directory");
-    };
-    let catalog = house.dir().join("catalog.sqlite");
-    if !catalog.exists() {
-        return Probe::empty("no House catalog");
-    }
-    if let Err(e) = formats::check_dir_stamp(house.dir(), formats::HOUSE_DIR) {
-        return Probe::failed(e.to_string());
-    }
-    let read =
-        rusqlite::Connection::open_with_flags(&catalog, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-            .and_then(|conn| {
-                conn.query_row("SELECT count(*) FROM tables", [], |row| {
-                    row.get::<_, i64>(0)
-                })
-            });
-    match read {
-        Ok(tables) => Probe::ok(format!("{tables} lake tables")),
-        Err(e) => Probe::failed(format!("catalog.sqlite: {e}")),
     }
 }

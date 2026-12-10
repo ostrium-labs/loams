@@ -120,7 +120,7 @@ pub fn restore(runtime: &dyn Runtime, stack: &mut StackDir, restore: &Restore) -
         }
     };
     let mut sub = vec!["restore".to_string()];
-    sub.extend(helpers::migrate_store_args(stack, false));
+    sub.extend(helpers::migrate_store_args(stack));
     sub.push(format!("--from={SNAPSHOTS}/{id}"));
     if let Some(version) = tikv_version {
         sub.push(format!("--tikv-version={version}"));

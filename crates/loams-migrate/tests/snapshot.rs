@@ -22,8 +22,6 @@ struct Stores {
     stack: Stack,
     bucket_dir: TempDir,
     bucket: ObjectStore,
-    house: TempDir,
-    pg: TempDir,
     raft: TempDir,
 }
 
@@ -74,29 +72,13 @@ impl Stores {
         .await
         .into_result()
         .expect("pointer");
-        // Durable.
-        let durable = stack.data.path().join("durable");
-        std::fs::create_dir_all(&durable).expect("mkdir");
-        rusqlite::Connection::open(durable.join("default.db"))
-            .expect("db")
-            .execute_batch("CREATE TABLE promises (id TEXT); INSERT INTO promises VALUES ('p1');")
-            .expect("seed");
-        // House, pg-control, the embedded metastore's directory.
-        let house = TempDir::new().expect("house");
-        std::fs::write(house.path().join("catalog.sqlite"), b"house catalog").expect("w");
-        std::fs::write(house.path().join("house.key"), b"secret-house-key").expect("w");
-        std::fs::create_dir_all(house.path().join("spool")).expect("mkdir");
-        std::fs::write(house.path().join("spool/a"), b"spooled").expect("w");
-        let pg = TempDir::new().expect("pg");
-        std::fs::write(pg.path().join("pg-control.redb"), b"records").expect("w");
+        // The embedded metastore's directory.
         let raft = TempDir::new().expect("raft");
         std::fs::write(raft.path().join("meta.redb"), b"raft log").expect("w");
         Stores {
             stack,
             bucket_dir,
             bucket,
-            house,
-            pg,
             raft,
         }
     }
@@ -104,8 +86,6 @@ impl Stores {
     fn cx(&self) -> loams_migrate::Cx {
         let mut cx = self.stack.cx();
         cx.bucket = Some(self.bucket.clone());
-        cx.house_dir = Some(self.house.path().to_path_buf());
-        cx.pg_control_dir = Some(self.pg.path().to_path_buf());
         cx
     }
 
@@ -149,7 +129,7 @@ async fn snapshot_manifest_written_last() {
         .iter()
         .map(|c| c.store.as_str())
         .collect();
-    assert_eq!(stores, ["bucket", "raft", "durable", "house", "pg_control"]);
+    assert_eq!(stores, ["bucket", "raft"]);
     assert_eq!(manifest.release.as_deref(), Some("0.1.0-preview.2"));
     // Recorded as a GC root once complete.
     let floor = snapshot_gc_floor(&*s.stack.meta).await.expect("floor");
@@ -186,19 +166,19 @@ async fn restore_after_crash_mid_snapshot_refused() {
     let dir = to.path().join(&manifest.id);
     // A crash before the manifest: the directory has copies but no manifest.
     std::fs::remove_file(dir.join(MANIFEST_FILE)).expect("remove");
-    let before = read_dir(s.house.path());
+    let before = read_dir(s.raft.path());
     let err = snapshot::restore(&s.cx(), &dir, Some(s.raft.path()), None, None)
         .await
         .unwrap_err();
     assert!(matches!(err, SnapshotError::Incomplete(_)), "{err}");
     assert!(err.to_string().starts_with("snapshot_incomplete"), "{err}");
-    assert_eq!(read_dir(s.house.path()), before, "nothing restored");
+    assert_eq!(read_dir(s.raft.path()), before, "nothing restored");
     // And a component that does not match its digest.
     let other = snapshot::snapshot(&s.cx(), to.path(), &s.opts())
         .await
         .expect("snapshot");
     let other_dir = to.path().join(&other.id);
-    std::fs::write(other_dir.join("house/catalog.sqlite"), b"tampered").expect("w");
+    std::fs::write(other_dir.join("raft/meta.redb"), b"tampered").expect("w");
     let err = snapshot::restore(&s.cx(), &other_dir, Some(s.raft.path()), None, None)
         .await
         .unwrap_err();
@@ -213,21 +193,12 @@ async fn restore_after_crash_mid_snapshot_refused() {
 async fn snapshot_then_restore_round_trips_every_loams_store() {
     let s = Stores::new().await;
     let to = TempDir::new().expect("to");
-    let house_before = read_dir(s.house.path());
-    let pg_before = read_dir(s.pg.path());
     let raft_before = read_dir(s.raft.path());
     let manifest = snapshot::snapshot(&s.cx(), to.path(), &s.opts())
         .await
         .expect("snapshot");
     // The upgrade changes everything after the snapshot.
-    std::fs::write(s.house.path().join("catalog.sqlite"), b"migrated").expect("w");
-    std::fs::write(s.house.path().join("FORMAT"), b"house.dir 2\n").expect("w");
-    std::fs::write(s.pg.path().join("pg-control.redb"), b"new records").expect("w");
     std::fs::write(s.raft.path().join("meta.redb"), b"new raft").expect("w");
-    rusqlite::Connection::open(s.stack.data.path().join("durable/default.db"))
-        .expect("db")
-        .execute_batch("INSERT INTO promises VALUES ('p2');")
-        .expect("write");
     s.bucket
         .delete("graphs/1/catalog/01A.json")
         .await
@@ -241,23 +212,8 @@ async fn snapshot_then_restore_round_trips_every_loams_store() {
     )
     .await
     .expect("restore");
-    assert_eq!(
-        report.restored,
-        ["bucket", "raft", "durable", "house", "pg_control"]
-    );
-    assert_eq!(read_dir(s.house.path()), house_before);
-    assert_eq!(read_dir(s.pg.path()), pg_before);
+    assert_eq!(report.restored, ["bucket", "raft"]);
     assert_eq!(read_dir(s.raft.path()), raft_before);
-    let ids: Vec<String> =
-        rusqlite::Connection::open(s.stack.data.path().join("durable/default.db"))
-            .expect("db")
-            .prepare("SELECT id FROM promises ORDER BY id")
-            .expect("prepare")
-            .query_map([], |row| row.get(0))
-            .expect("query")
-            .collect::<Result<_, _>>()
-            .expect("rows");
-    assert_eq!(ids, ["p1"]);
     // The pointer's object came back; the immutable data object was never
     // copied (it is pinned instead).
     let (bytes, _) = s
@@ -353,37 +309,6 @@ async fn prune_removes_gc_root_then_files() {
 }
 
 #[tokio::test]
-async fn sqlite_snapshot_uses_backup_api_and_is_consistent() {
-    let s = Stores::new().await;
-    let db = s.stack.data.path().join("durable/default.db");
-    // A writer holds the database open in WAL mode with uncheckpointed
-    // writes: the backup API still copies a consistent database.
-    let writer = rusqlite::Connection::open(&db).expect("db");
-    writer
-        .execute_batch("PRAGMA journal_mode = WAL; INSERT INTO promises VALUES ('p2');")
-        .expect("wal write");
-    let to = TempDir::new().expect("to");
-    let manifest = snapshot::snapshot(&s.cx(), to.path(), &s.opts())
-        .await
-        .expect("snapshot");
-    writer
-        .execute_batch("INSERT INTO promises VALUES ('p3');")
-        .expect("after");
-    let copy = to.path().join(&manifest.id).join("durable/default.db");
-    let count: i64 = rusqlite::Connection::open(&copy)
-        .expect("copy")
-        .query_row("SELECT count(*) FROM promises", [], |r| r.get(0))
-        .expect("count");
-    assert_eq!(count, 2, "p1 and p2, not the write after the snapshot");
-    let durable = manifest
-        .components
-        .iter()
-        .find(|c| c.store == "durable")
-        .expect("durable");
-    assert_eq!(durable.method, "sqlite_backup");
-}
-
-#[tokio::test]
 async fn snapshot_dir_is_0700_and_files_0600() {
     let s = Stores::new().await;
     let to = TempDir::new().expect("to");
@@ -409,7 +334,7 @@ async fn snapshot_listing_has_no_secret_values() {
         .expect("snapshot");
     let listed = snapshot::list(to.path()).expect("list");
     let json = serde_json::to_string(&listed).expect("json");
-    for secret in ["secret-house-key", "records", "raft log", "p1", "graphs"] {
+    for secret in ["raft log", "graphs"] {
         assert!(
             !json.contains(secret),
             "the listing shows {secret:?}: {json}"
@@ -419,13 +344,13 @@ async fn snapshot_listing_has_no_secret_values() {
     // The manifest itself holds no file contents either.
     let manifest = SnapshotManifest::read(&to.path().join(&listed[0].id)).expect("read");
     let text = serde_json::to_string(&manifest).expect("json");
-    assert!(!text.contains("secret-house-key"));
+    assert!(!text.contains("raft log"));
 }
 
 #[tokio::test]
 async fn estimate_within_20_percent_of_actual() {
     let s = Stores::new().await;
-    let estimate = snapshot::estimate_bytes(&s.cx(), &s.opts());
+    let estimate = snapshot::estimate_bytes(&s.opts());
     let to = TempDir::new().expect("to");
     let manifest = snapshot::snapshot(&s.cx(), to.path(), &s.opts())
         .await

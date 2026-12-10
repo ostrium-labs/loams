@@ -18,7 +18,7 @@ async fn verify_reports_empty_for_unused_products() {
     stack.stamp(RELEASE).await;
     let report = verify_stores(&stack.cx(), RELEASE).await;
     assert_eq!(report.products["stack"].state, ProbeState::Ok);
-    for product in ["collections", "streams", "durable", "house"] {
+    for product in ["collections", "streams"] {
         assert_eq!(
             report.products[product].state,
             ProbeState::Empty,

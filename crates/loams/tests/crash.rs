@@ -183,15 +183,8 @@ impl Dev {
                 // Nor the Qdrant gateway's.
                 "--no-qdrant",
                 // Nor the durable listener's (feature durable).
-                "--no-durable",
                 "--no-es",
             ])
-            // Nor Live's (feature live, default port 7710; LV1 plan Task 23).
-            .args(if cfg!(feature = "live") {
-                &["--no-live"][..]
-            } else {
-                &[]
-            })
             .arg("--data-dir")
             .arg(dir)
             .args([

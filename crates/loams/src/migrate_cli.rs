@@ -84,9 +84,6 @@ pub(crate) enum MigrateCommand {
         /// The TiKV version the backup was taken at (`v8.5.8`).
         #[arg(long)]
         tikv_version: Option<String>,
-        /// How long the drain may take, in seconds.
-        #[arg(long, default_value_t = 300)]
-        drain_timeout_secs: u64,
         #[arg(long, value_enum, default_value_t = Output::Json)]
         output: Output,
     },
@@ -157,30 +154,13 @@ pub(crate) struct StoreArgs {
     /// The bucket [default: file://<data-dir>/bucket].
     #[arg(long)]
     bucket: Option<String>,
-    /// The engine's data directory (the embedded metastore, Durable's SQLite).
+    /// The engine's data directory (the embedded metastore).
     #[arg(long)]
     pub(crate) data_dir: PathBuf,
-    /// Live's store, `tikv://<pd>[,<pd>]/<keyspace>` (Live migrations only).
-    #[arg(long)]
-    live_store: Option<String>,
-    /// The House data directory.
-    #[arg(long)]
-    house_dir: Option<PathBuf>,
-    /// `pg-control`'s data directory.
-    #[arg(long)]
-    pg_control_dir: Option<PathBuf>,
     /// The release the stack says it runs (its LOAMS_VERSION): adopting a
     /// preview.2 stack needs it.
     #[arg(long)]
     declared_release: Option<String>,
-    /// Loams Postgres's pageserver management API (`http://pageserver:9898`):
-    /// a snapshot drains the safekeeper and branches every timeline;
-    /// `0001-safekeeper-volume` drains before the safekeeper is recreated.
-    #[arg(long, requires = "safekeeper")]
-    pageserver: Option<String>,
-    /// Loams Postgres's safekeeper HTTP API (`http://safekeeper1:7676`).
-    #[arg(long, requires = "pageserver")]
-    safekeeper: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
@@ -263,42 +243,11 @@ pub(crate) async fn open(args: &StoreArgs) -> Result<OpenStores, String> {
     let mut cx = Cx::new(meta);
     cx.bucket = Some(store);
     cx.data_dir = Some(args.data_dir.clone());
-    cx.house_dir = args.house_dir.clone();
-    cx.pg_control_dir = args.pg_control_dir.clone();
     cx.declared_release = args.declared_release.clone();
-    cx.postgres = args.pageserver.clone().zip(args.safekeeper.clone());
-    cx.live = open_live(args.live_store.as_deref()).await?;
     Ok(OpenStores { cx, node })
 }
 
-#[cfg(feature = "live-tikv")]
-async fn open_live(url: Option<&str>) -> Result<Option<loams_kv::Store>, String> {
-    let Some(url) = url else {
-        return Ok(None);
-    };
-    let rest = url
-        .strip_prefix("tikv://")
-        .ok_or_else(|| format!("--live-store {url:?}: expected tikv://<pd>[,<pd>]/<keyspace>"))?;
-    let (hosts, keyspace) = rest
-        .split_once('/')
-        .ok_or_else(|| format!("--live-store {url:?}: the keyspace is missing"))?;
-    let pd = hosts.split(',').map(str::to_string).collect();
-    let config = loams_kv::StoreConfig::Tikv(loams_tikv::TikvConfig::new(pd, keyspace));
-    loams_kv::Store::open(config)
-        .await
-        .map(Some)
-        .map_err(|e| format!("Live's store: {e}"))
-}
 
-#[cfg(not(feature = "live-tikv"))]
-async fn open_live(url: Option<&str>) -> Result<Option<loams_kv::Store>, String> {
-    match url {
-        None => Ok(None),
-        Some(url) => Err(format!(
-            "--live-store {url:?}: this loams was built without the live-tikv feature"
-        )),
-    }
-}
 
 /// The lease holder of this process.
 fn holder() -> String {
@@ -327,24 +276,7 @@ fn print(output: Output, value: &serde_json::Value, text: impl FnOnce() -> Strin
     }
 }
 
-/// Runs Resonate's own migrations on the Durable SQLite store, if there is
-/// one (the `durable-resonate` step of §54 §6.1): serving never migrates it.
-#[cfg(feature = "durable")]
-async fn durable_resonate(data_dir: &Path) -> Result<bool, String> {
-    let path = data_dir.join("durable").join("default.db");
-    if !path.exists() {
-        return Ok(false);
-    }
-    loams_durable::DurableServer::migrate(loams_durable::DurableStore::Sqlite { path })
-        .await
-        .map(|()| true)
-        .map_err(|e| format!("the durable store's migrations: {e}"))
-}
 
-#[cfg(not(feature = "durable"))]
-async fn durable_resonate(_data_dir: &Path) -> Result<bool, String> {
-    Ok(false)
-}
 
 pub(crate) async fn run(command: MigrateCommand) -> ExitCode {
     let started = Instant::now();
@@ -444,11 +376,11 @@ async fn execute(
     let runner = Runner::new(MIGRATIONS, path);
     match command {
         MigrateCommand::Run {
-            stores,
             target_release,
             abandon,
             no_snapshot_i_accept_data_loss,
             output,
+            ..
         } => {
             let target = target_release.as_deref().unwrap_or(this_release());
             let mut cx = cx.clone();
@@ -476,13 +408,6 @@ async fn execute(
                     return ExitCode::FAILURE;
                 }
             };
-            let durable = match durable_resonate(&stores.data_dir).await {
-                Ok(durable) => durable,
-                Err(err) => {
-                    eprintln!("loams migrate: migration_failed: {err}");
-                    return ExitCode::from(65);
-                }
-            };
             match runner.run(&mut cx, target, &opts).await {
                 Ok(report) => {
                     let value = json!({
@@ -490,7 +415,6 @@ async fn execute(
                         "to": report.to,
                         "applied": report.applied,
                         "stack_written": report.stack_written,
-                        "durable_migrated": durable,
                         "host_changes": cx.host.changes(),
                         "elapsed_ms": started.elapsed().as_millis() as u64,
                     });
@@ -550,8 +474,6 @@ async fn execute(
             id,
             tikv,
             tikv_version,
-            drain_timeout_secs,
-            stores,
             output,
             ..
         } => {
@@ -565,20 +487,9 @@ async fn execute(
                 }
                 _ => None,
             };
-            let postgres = match (&stores.pageserver, &stores.safekeeper) {
-                (Some(pageserver), Some(safekeeper)) => {
-                    Some(loams_migrate::snapshot::PostgresOptions {
-                        pageserver: pageserver.clone(),
-                        safekeeper: safekeeper.clone(),
-                        drain_timeout: std::time::Duration::from_secs(*drain_timeout_secs),
-                    })
-                }
-                _ => None,
-            };
             let opts = loams_migrate::snapshot::SnapshotOptions {
                 id: id.clone(),
                 tikv,
-                postgres,
                 target_release: target_release
                     .clone()
                     .unwrap_or_else(|| this_release().to_string()),

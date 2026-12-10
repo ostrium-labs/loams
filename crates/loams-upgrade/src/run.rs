@@ -265,16 +265,6 @@ impl Run<'_> {
         Ok((config, services))
     }
 
-    /// Whether Loams Postgres's storage is up: the snapshot drains it and
-    /// `0001-safekeeper-volume` checks the drain.
-    fn postgres_running(&self) -> Result<bool> {
-        let rows = compose::ps(self.runtime, &self.stack.dir)?;
-        let running = compose::running(&rows);
-        Ok(["pageserver", "safekeeper1"]
-            .iter()
-            .all(|s| running.iter().any(|r| r == s)))
-    }
-
     fn preflight(&mut self) -> Result<()> {
         if checkout_at(&self.stack.dir, &self.to)?
             && self.bundle.release_dir.canonicalize().ok() != self.stack.dir.canonicalize().ok()
@@ -365,10 +355,7 @@ impl Run<'_> {
             None
         };
         let mut sub = vec!["snapshot".to_string()];
-        sub.extend(helpers::migrate_store_args(
-            self.stack,
-            self.postgres_running()?,
-        ));
+        sub.extend(helpers::migrate_store_args(self.stack));
         sub.extend([format!("--to={SNAPSHOTS}"), format!("--id={id}")]);
         if let Some((method, version)) = &tikv {
             sub.extend([
@@ -384,12 +371,11 @@ impl Run<'_> {
             .runtime
             .engine(&helpers::migrate_helper(self.stack, &image, &sub).render())?;
         if !out.ok() {
-            let code = if out.stderr.contains("postgres_not_drained") {
-                "timeout"
-            } else {
-                "snapshot_incomplete"
-            };
-            return Err(failed_output(code, "loams migrate snapshot", &out));
+            return Err(failed_output(
+                "snapshot_incomplete",
+                "loams migrate snapshot",
+                &out,
+            ));
         }
         self.snapshot = Some(id);
         self.tikv = tikv;
@@ -451,10 +437,7 @@ impl Run<'_> {
 
     fn migrate(&mut self) -> Result<()> {
         let mut sub = vec!["run".to_string()];
-        sub.extend(helpers::migrate_store_args(
-            self.stack,
-            self.postgres_running()?,
-        ));
+        sub.extend(helpers::migrate_store_args(self.stack));
         sub.extend([
             format!("--target-release={}", self.to),
             format!("--declared-release={}", self.from),
@@ -539,7 +522,7 @@ impl Run<'_> {
 /// container (it listens on loopback).
 pub fn verify(runtime: &dyn Runtime, stack: &StackDir, image: &str, to: &str) -> Result<()> {
     let mut sub = vec!["verify".to_string()];
-    sub.extend(helpers::migrate_store_args(stack, false));
+    sub.extend(helpers::migrate_store_args(stack));
     sub.extend([
         format!("--target-release={to}"),
         "--output=json".to_string(),
