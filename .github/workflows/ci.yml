@@ -255,7 +255,7 @@ jobs:
               # UP1 Task 17: the SDKs stay additive against the previous release.
               - "sdks/**"
               - "release/upgrade-path.toml"
-            # SDK2 Task 0: the TypeScript SDK (@loams/client, @loams/live), its
+            # SDK2 Task 0: the TypeScript SDK (@loams/client), its
             # generator (crates/loams-facade-gen), and the conformance corpus.
             sdk-typescript:
               - *pnpm-workspace
@@ -1005,7 +1005,6 @@ jobs:
         working-directory: web
         run: |
           pnpm --filter @loams/client typecheck
-          pnpm --filter @loams/live typecheck
           pnpm --filter @loams/proto typecheck
       - name: the SDK conformance suite
         working-directory: web

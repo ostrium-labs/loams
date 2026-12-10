@@ -3,7 +3,7 @@ name: Release SDKs
 # Publishes the Loams SDKs from one release tag, each to its own registry.
 #
 #   SDK         Registry  Name                        Version for v0.1.0
-#   TypeScript  npm       @loams/live, @loams/client  0.1.0, dist-tag `latest`
+#   TypeScript  npm       @loams/client  0.1.0, dist-tag `latest`
 #   Python      PyPI      loams                       0.1.0 (PEP 440)
 #
 # Since the enterprise search cut (2026-12-09) these are the only SDKs; the
@@ -231,12 +231,11 @@ jobs:
           # builds what the publish jobs upload (CodeQL cache poisoning).
           cache: ${{ github.event_name == 'pull_request' && 'pnpm' || '' }}
           cache-dependency-path: pnpm-lock.yaml
-      - name: install the two packages and what they depend on
-        run: pnpm install --frozen-lockfile --filter '@loams/client...' --filter '@loams/live...'
+      - name: install the search SDK and its dependencies
+        run: pnpm install --frozen-lockfile --filter '@loams/client...'
       - name: typecheck and test
         working-directory: web
         run: |
-          pnpm --filter @loams/live typecheck
           pnpm --filter @loams/client typecheck
           pnpm --filter @loams/client test
       - name: stage, install the tarballs and load them in Node
@@ -247,19 +246,17 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/npm"
-          for pkg in live client; do
-            dir="sdks/typescript/packages/$pkg/build/npm"
-            name=$(node -p "require('./$dir/package.json').name")
-            version=$(node -p "require('./$dir/package.json').version")
-            # npm 11's dry run asks the registry and refuses a version it already has
-            # (v0.1.2's re-run): the publish job skips that version anyway, so only pack.
-            if npm view "$name@$version" version >/dev/null 2>&1; then
-              echo "$name@$version is already on npm; packing without the publish dry run"
-            else
-              (cd "$dir" && npm publish --dry-run --tag "$NPM_TAG")
-            fi
-            (cd "$dir" && npm pack --pack-destination "$RUNNER_TEMP/npm")
-          done
+          dir="sdks/typescript/packages/client/build/npm"
+          name=$(node -p "require('./$dir/package.json').name")
+          version=$(node -p "require('./$dir/package.json').version")
+          # npm 11's dry run asks the registry and refuses a version it already has
+          # (v0.1.2's re-run): the publish job skips that version anyway, so only pack.
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "$name@$version is already on npm; packing without the publish dry run"
+          else
+            (cd "$dir" && npm publish --dry-run --tag "$NPM_TAG")
+          fi
+          (cd "$dir" && npm pack --pack-destination "$RUNNER_TEMP/npm")
           ls -l "$RUNNER_TEMP/npm"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -289,7 +286,7 @@ jobs:
         with:
           name: sdk-npm
           path: npm
-      - name: publish @loams/live, then @loams/client
+      - name: publish @loams/client
         env:
           VERSION: ${{ needs.plan.outputs.semver }}
           NPM_TAG: ${{ needs.plan.outputs.npm_tag }}
@@ -303,14 +300,11 @@ jobs:
             echo "//registry.npmjs.org/:_authToken=${NPM_TOKEN}" > "$HOME/.npmrc"
             echo "::warning::publishing with the NPM_TOKEN bootstrap secret; delete it once the trusted publisher is configured"
           fi
-          for name in live client; do
-            pkg="@loams/$name"
-            if npm view "$pkg@$VERSION" version >/dev/null 2>&1; then
-              echo "$pkg@$VERSION is already on npm; skipped"; continue
-            fi
-            # A bare "npm/x.tgz" is read as a GitHub shorthand (npm/x.tgz.git); "./" makes it a file.
-            npm publish "./npm/loams-$name-$VERSION.tgz" --access public --tag "$NPM_TAG" --provenance
-          done
+          if npm view "@loams/client@$VERSION" version >/dev/null 2>&1; then
+            echo "@loams/client@$VERSION is already on npm; skipped"
+            exit 0
+          fi
+          npm publish "./npm/loams-client-$VERSION.tgz" --access public --tag "$NPM_TAG" --provenance
 
   # ---------------------------------------------------------------- Python
   python:
