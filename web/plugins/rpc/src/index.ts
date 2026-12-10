@@ -1,8 +1,8 @@
 // @loams/plugin-rpc: one cordis service per app proto service (§37 §5.4).
 //
 // `rpc.<name>` is provided only when GetInstance.api_versions lists its
-// package (AP1a Ruling 6), so a page that injects `rpc.jobs` appears by
-// itself on instances that serve loams.jobs.v1 and stays silently pending
+// package (AP1a Ruling 6), so a page that injects `rpc.graph` appears by
+// itself on instances that serve loams.graph.v1 and stays silently pending
 // elsewhere. Replacing `transport` (switching environments) reloads this
 // plugin and so every `rpc.*` dependent.
 

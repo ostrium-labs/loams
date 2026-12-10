@@ -4,4 +4,4 @@
 
 - Policy, extension points and worked examples (illustrations only): [ECOSYSTEM.md](https://github.com/ostrium-labs/loams/blob/dev/ECOSYSTEM.md)
 - Using the name (provisional policy, pending legal review): [TRADEMARKS.md](https://github.com/ostrium-labs/loams/blob/dev/TRADEMARKS.md). "Built on Loams" is fine; don't name a product "Loams" without permission.
-- See [[Building a product on Loams]], [[Deploy buttons]] and [[Marketplace developer guide]].
+- See [[Building a product on Loams]].

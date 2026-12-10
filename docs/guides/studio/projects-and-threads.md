@@ -5,7 +5,7 @@ Studio's model is **project → thread → worktree** (D903). A thread is one co
 ## The layout
 
 - **The header** is the shell's: the Console | Studio switcher, the breadcrumbs (starting at "Studio"), the [notification bell](notifications.md) and, on a project or thread, its [git toolbar](git.md).
-- **The left sidebar** lists the projects with their threads and run groups. On the desktop, the [factory apps](factory.md) are listed below the projects. **Mod+B** hides and shows it.
+- **The left sidebar** lists the projects with their threads and run groups. On the desktop, the factory apps are listed below the projects. **Mod+B** hides and shows it.
 - **The thread** fills the middle: the timeline above and the [composer](composer.md) below.
 - **The right panel** has the tabs **Diff**, **Files**, **Terminal**, **Preview** and **Plan**. Each tab is part of the address (`?panel=diff`), so a link can open one. **Mod+Alt+B** hides and shows the panel. The **Terminal** and **Plan** tabs show nothing yet: terminals live in the bottom drawer ([Terminals](terminal.md)), and an agent's plan shows as a card in the timeline.
 - **The bottom drawer** holds the [terminals](terminal.md). **Ctrl+`** opens and closes it.

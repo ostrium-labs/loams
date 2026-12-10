@@ -248,7 +248,7 @@ describe('GitPage', () => {
     const keys = await screen.findByRole('table', { name: /Env keys/ });
     const row = within(keys).getByRole('row', { name: /DATABASE_URL/ });
     expect(row.textContent).toContain('rotated: pinned v5, live v6');
-    expect(row.textContent).toContain('loams-postgres');
+    expect(row.textContent).toContain('webhook');
     expect(row.textContent).toMatch(/<redacted fp=[0-9a-f]{8}>/);
     const stripe = within(keys).getByRole('row', { name: /STRIPE_KEY/ });
     expect(stripe.textContent).toContain('pending promotion');

@@ -58,7 +58,7 @@ scripts/nightly/run-local.sh --keep --legs airflow    # leave the stack up to lo
 | `compatibility-durable.md` | the durable section of the matrix, from this run |
 
 The script splices the same section into
-[`docs/guides/compute/compatibility.md`](compute/compatibility.md) and labels
+`docs/guides/compute/compatibility.md` and labels
 it "local run <date> <commit>". The page changes in the working tree only.
 Commit it by hand when a run should be published (owner ruling, 2026-10-27). A
 leg that stops before its strict expected-failure check shows red in the

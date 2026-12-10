@@ -44,8 +44,8 @@
 
 **Spec:**
 - [§56](../design/56-loams-sandbox.md) (all of it).
-- [§49](../design/49-loams-house-production.md) §12–§13 and [HS1](2026-10-08-hs1-house-production.md) R1.10, R1.11, R6.1, R6.6, R-ACL.1.
-- [§45](../design/45-loams-live-production.md) §3.1–§3.2 and [LV1](2026-10-08-lv1-live-production.md) Task 5.
+- §49 §12–§13 and HS1 R1.10, R1.11, R6.1, R6.6, R-ACL.1.
+- §45 §3.1–§3.2 and LV1 Task 5.
 - [§50](../design/50-loams-desktop-daemon.md) §7, [§53](../design/53-studio-ade.md) §8, [DD1](2026-10-09-dd1-desktop-daemon.md), [SD1](2026-10-13-sd1-studio-ade.md) Task 13.
 - [§24](../design/24-cpu-time-runtime.md) §4, §10, §16, and [§15](../design/15-agent-workspaces.md) §5, §8.
 

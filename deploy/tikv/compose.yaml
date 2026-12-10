@@ -1,11 +1,11 @@
 # PD plus one TiKV store (API v2 with TTL, Loams keyspaces) for Loams Desktop's local TiKV stack
-# (AP1e Task 21). Same configs and PD port as scripts/tikv/playground.sh (the engine's --live-pd default): PD answers on
+# (AP1e Task 21). Same configs and PD port as scripts/tikv/playground.sh: PD answers on
 # 127.0.0.1:19379. Host networking keeps the advertised addresses reachable from the engine.
 #
 # Why network_mode: host (reviewed for AP1e): PD hands clients the addresses the members
 # advertise, so every advertised address must be one the engine on the host can dial.
 # With host networking they are all 127.0.0.1 and match what each process listens on:
-#   PD   client 127.0.0.1:19379 (= --client-urls = --advertise-client-urls, the engine's --live-pd)
+#   PD   client 127.0.0.1:19379 (= --client-urls = --advertise-client-urls)
 #        peer   127.0.0.1:19380 (= --peer-urls  = --advertise-peer-urls = --initial-cluster)
 #   TiKV       127.0.0.1:20160 (= --addr = --advertise-addr), status 127.0.0.1:20180
 # Published ports on a bridge network would make TiKV advertise a container address the

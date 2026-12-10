@@ -1,13 +1,12 @@
 [package]
 name = "loams-fabric"
-description = "The Loams Fabric binary: `loams-fabric house` runs the Loams House front (HS1 Task 7, design §49 §3); `loams-fabric connect` runs native connector instances on a BYOC VM (CC1 Task 1, D1821). The roles of FL1 (`ingest`, `flow`) join it when FL1 lands. Links no libchdb (D761) unless built with `inproc-worker`."
+description = "The Loams Fabric binary: `loams-fabric connect` runs native connector instances over Loams streams (CC1 Task 1, D1821). The roles of FL1 (`ingest`, `flow`) join it when FL1 lands."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 authors.workspace = true
 # The rpath to `libchdb.so`, only with `inproc-worker`; see the file.
-build = "build.rs"
 publish = false
 
 [[bin]]
@@ -15,11 +14,6 @@ name = "loams-fabric"
 path = "src/main.rs"
 
 [features]
-# `--workers=inproc` (§49 §17): chDB in the front's own process, for single-node
-# development and the desktop. It brings libchdb into this binary, which D761
-# forbids in release images, so it is off by default; `no_libchdb_in_front`
-# checks the default graph.
-inproc-worker = ["loams-house/inproc-worker", "dep:loams-chdb-sys"]
 # The connector families `connect` runs (CC1 Task 1, OR-6: `rdkafka` and the
 # database drivers stay in their family crates). The release image builds with
 # all three (`connectors`); a dev build has none and runs only what tests
@@ -31,18 +25,11 @@ connectors = ["conn-kafka", "conn-postgres", "conn-mysql"]
 
 [dependencies]
 clap.workspace = true
-loams-house = { path = "../loams-house" }
-# `house-cache`, the workers' only way to the bucket (HS1 Task 9), and the cache
-# configuration it is built with.
-loams-house-cache = { path = "../loams-house-cache" }
-loams-cache = { path = "../../../crates/loams-cache" }
-# The format registry and the directory stamp check (UP1 Task 4).
-loams-common = { path = "../../../crates/loams-common" }
-# The catalog's metadata files go to `--store` (HS1 Task 10).
+# The role's state (lock, checkpoints, controls) goes to `--store`.
 loams-store = { path = "../../../crates/loams-store" }
-# `--single-node`'s generated local key.
+# Instance ids for the engine's idempotency keys.
 uuid.workspace = true
-# The front runs on a multi-threaded runtime and stops on SIGINT or SIGTERM.
+# The role runs on a multi-threaded runtime and stops on SIGINT or SIGTERM.
 tokio = { workspace = true, features = ["rt-multi-thread", "signal", "macros", "net", "fs", "io-util", "time", "sync"] }
 
 # `connect` (CC1 Task 1, D1821): the SDK's pipeline, the registry and
@@ -70,19 +57,11 @@ thiserror.workspace = true
 # SDK logs through `tracing`.
 tracing.workspace = true
 
-# Only with `inproc-worker`: the `links = "chdb"` package whose
-# `DEP_CHDB_LIB_DIR` this package's `build.rs` turns into an rpath.
-loams-chdb-sys = { path = "../loams-chdb-sys", optional = true }
-
 [dev-dependencies]
 # `connect_*` tests: the SDK's reference connector and paused clocks.
 loams-connector-sdk = { path = "../loams-connector-sdk" }
 tokio = { workspace = true, features = ["rt-multi-thread", "signal", "macros", "net", "fs", "io-util", "time", "sync", "test-util"] }
-# The data directory stamp's tests (UP1 Task 6).
 tempfile.workspace = true
-# `tls_listener_serves_with_its_certificate` (HS1 Task 20): a TLS client that
-# trusts only the House's own certificate.
-rustls.workspace = true
 
 [lints]
 workspace = true

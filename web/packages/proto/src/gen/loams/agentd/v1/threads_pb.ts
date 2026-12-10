@@ -1746,8 +1746,7 @@ export type RunRequest = Message<"loams.agentd.v1.RunRequest"> & {
   mcp?: McpServer | undefined;
 
   /**
-   * MCP servers installed from the marketplace (MK1 Task 4b), injected by
-   * the daemon beside `mcp`.
+   * Further MCP servers for the run, beside `mcp`.
    *
    * @generated from field: repeated loams.agentd.v1.McpServer mcp_servers = 13;
    */

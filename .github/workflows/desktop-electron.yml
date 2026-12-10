@@ -26,8 +26,6 @@ on:
       - 'plugins/core/**'
       - 'plugins/packages/**'
       # The stacks the desktop packages (electron-builder.config.cjs `extraResources`).
-      - 'deploy/loams-postgres-dev/**'
-      - 'deploy/wesql/**'
       - 'deploy/tikv/**'
       - 'scripts/release/**'
       # The root workspace it installs from (electron and electron-builder among them).
@@ -192,15 +190,15 @@ jobs:
           key: desktop-${{ matrix.name }}
           save-if: ${{ (github.ref == 'refs/heads/dev' && matrix.name == 'linux-x64') || github.base_ref == 'main' || startsWith(github.base_ref, 'release/') }}
 
-      # The desktop engine needs durable, live-tikv (Live on the TiKV stack, ruling T23-7) and
-      # graph (the Graph page, GR1 Task 8); the default build has live (the embedded store) only.
+      # The desktop engine needs tikv (the bundled TiKV stack) and graph (the Graph page,
+      # GR1 Task 8), neither of which is in the default build.
       # A cross build goes to target/<triple>/release; LOAMS_BIN points fetch-engine.mjs at it.
       - name: engine
         if: needs.platforms.outputs.full == 'true'
         shell: bash
         run: |
           set -euo pipefail
-          features=live,durable,live-tikv,graph
+          features=tikv,graph
           # A macOS build whose runner is the other architecture is a cross build (see the matrix).
           if [ "$RUNNER_OS" = macOS ]; then
             want=arm64; target=aarch64-apple-darwin

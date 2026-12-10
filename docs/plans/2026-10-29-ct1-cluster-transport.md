@@ -26,7 +26,7 @@ The CA service, `loams.ca.internal.v1.CertificateService`, runs in the `meta` ro
 - `rustls` 0.23 with `aws-lc-rs`, `hyper` 1, `tokio-rustls`, `rcgen` and `x509-parser`, all already in Cargo.lock.
 - `connectrpc` 0.9 unchanged.
 
-**Spec:** [§83](../design/83-cluster-transport-http3-mtls.md), all of it; [§63](../design/63-loams-meter.md) §11–§13 (D2203, D2206); issue #1560; [networking map](../design/networking-map.md) §4–§5; `crates/loams/src/tls.rs` (the existing main-port TLS and client-CA verifier).
+**Spec:** [§83](../design/83-cluster-transport-http3-mtls.md), all of it; §63 §11–§13 (D2203, D2206); issue #1560; [networking map](../design/networking-map.md) §4–§5; `crates/loams/src/tls.rs` (the existing main-port TLS and client-CA verifier).
 
 ## Global Constraints
 

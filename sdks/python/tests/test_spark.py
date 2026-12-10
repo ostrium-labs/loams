@@ -25,7 +25,7 @@ from loams.runtime.errors import (
     UnauthenticatedError,
     UnavailableError,
 )
-from loams.spark import CatalogOptions, RunStatus, catalog_conf, house_table, job_spec
+from loams.spark import CatalogOptions, RunStatus, catalog_conf, job_spec
 from loams.spark.driver import main as driver_main
 from loams.spark.driver import add_py_files, env_conf, split_sql
 
@@ -356,17 +356,6 @@ def test_catalog_options_from_env() -> None:
     assert CatalogOptions.from_env(env) == CatalogOptions(uri="http://lk", warehouse="wh")
     with pytest.raises(InvalidArgumentError, match="LOAMS_ICEBERG_WAREHOUSE"):
         CatalogOptions.from_env({"LOAMS_ICEBERG_URI": "http://lk"})
-
-
-def test_house_table_plain_and_quoted() -> None:
-    assert house_table(42, "sales", "orders") == "loams.ns_42.sales.orders"
-    assert house_table(42, "default", "orders") == "loams.ns_42.orders"
-    assert house_table(7, "my-db", "2024 events") == "loams.ns_7.`my-db`.`2024 events`"
-    assert house_table(1, "db", "we`ird", catalog="lake") == "lake.ns_1.db.`we``ird`"
-    with pytest.raises(ValueError):
-        house_table(-1, "db", "t")
-    with pytest.raises(ValueError):
-        house_table(1, "", "t")
 
 
 # --------------------------------------------------------------------------

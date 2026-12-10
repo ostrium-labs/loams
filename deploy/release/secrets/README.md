@@ -16,7 +16,3 @@ committed except this file (see `.gitignore`).
   `AZURE_STORAGE_ACCOUNT_NAME` and `AZURE_STORAGE_ACCOUNT_KEY` for `az://` (or, on an Azure VM with a managed identity, `AZURE_CREDENTIAL_TYPE=managed_identity` and no key). See
   "The bucket" in `docs/release/preview.md` for AWS, R2, MinIO/RustFS, GCS and
   Azure.
-- `pg-api-keys.json`: the API keys of `pg-control` (`--profile postgres-control`),
-  `{"keys": [<entry>, …]}`, each entry made by `loams pg-api-key` (see the
-  release README). It holds the keys' hashes, not the keys. `pg-control`
-  reads it at `/etc/loams-pg-control/api-keys.json`; the engine does not.

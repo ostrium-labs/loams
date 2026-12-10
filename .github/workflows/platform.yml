@@ -1,9 +1,5 @@
 # The hosted-deploy checks imported from the former private
 # ostrium-labs/loams-platform repository on 2026-10-19 (docs/platform/README.md).
-# The `platform/` Cargo workspace and its `platform-rust` job are gone: the node
-# agent moved to crates/loams-meter-agent in the root workspace, which ci.yml
-# builds and tests (design 63 D1135, plan ME1 Task 0b).
-#
 #   tailnet-lint      offline HuJSON/subset check of deploy/tailnet's policy
 #   tailnet-headscale Headscale's own `policy check` against a throwaway
 #                     database (pinned image), so the shared policy stays valid

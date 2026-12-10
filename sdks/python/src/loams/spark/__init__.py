@@ -44,7 +44,6 @@ from __future__ import annotations
 import importlib
 import json
 import os
-import re
 import time
 import urllib.parse
 from collections.abc import Callable, Mapping, Sequence
@@ -79,7 +78,6 @@ __all__ = [
     "RunStatus",
     "catalog_conf",
     "delete_schedule",
-    "house_table",
     "job_spec",
     "list_jobs",
     "logs",
@@ -121,8 +119,6 @@ _DEFAULT_RESOURCES: Final[Mapping[str, int | str]] = {
 #: The cap on the exponential backoff between attempts, in seconds.
 _BACKOFF_MAX_SECS: Final[int] = 600
 
-_PLAIN_IDENT: Final[re.Pattern[str]] = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
-
 
 # --------------------------------------------------------------------------
 # Catalog
@@ -139,7 +135,7 @@ class CatalogOptions:
         RustFS on compose; it also turns on path-style access.
     :param default: make this catalog `spark.sql.defaultCatalog`.
     :param name: the Spark catalog name. Keep `loams` unless two catalogs meet
-        in one session: `house_table` and the docs assume it.
+        in one session: the docs assume it.
     """
 
     uri: str
@@ -188,34 +184,6 @@ def catalog_conf(options: CatalogOptions, token: str | None) -> dict[str, str]:
     if options.default:
         conf["spark.sql.defaultCatalog"] = options.name
     return conf
-
-
-def _quote_ident(name: str) -> str:
-    if not name:
-        raise ValueError("loams.spark: an identifier may not be empty")
-    if _PLAIN_IDENT.fullmatch(name):
-        return name
-    return "`" + name.replace("`", "``") + "`"
-
-
-def house_table(namespace_id: int, database: str, table: str, catalog: str = "loams") -> str:
-    """The Spark name of a table the House sees as `<database>.<table>`.
-
-    The House reads the Iceberg namespace `ns_<id>.<db>` as the ClickHouse
-    database `<db>` (design 49 §5.3), so a table Spark writes there is a House
-    external table with no registration step (D2005). Identifiers that are not
-    `[A-Za-z_][A-Za-z0-9_]*` are quoted with backticks.
-    """
-    if isinstance(namespace_id, bool) or not isinstance(namespace_id, int) or namespace_id < 0:
-        raise ValueError(
-            f"loams.spark: namespace_id must be a non-negative int, got {namespace_id!r}"
-        )
-    # `default` is the root namespace itself (design 49 §5.3), as in the Rust
-    # `loams_spark::catalog::house_table`.
-    parts = [catalog, f"ns_{namespace_id}", table]
-    if database != "default":
-        parts.insert(2, database)
-    return ".".join(_quote_ident(part) for part in parts)
 
 
 # --------------------------------------------------------------------------

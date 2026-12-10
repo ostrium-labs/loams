@@ -1,7 +1,6 @@
 # Engine quick start
 
-Build the `loams` binary from source and try its APIs on one machine. To run the whole stack
-(engine, TiKV, TiDB, Postgres, House) instead, see [Running Loams](release/preview.md).
+Build the `loams` binary from source and try its APIs on one machine. For a private deployment with the console, see [Release Compose](../deploy/release/README.md).
 
 ## Prerequisites
 
@@ -16,7 +15,7 @@ On **Windows** and **macOS** there are extra prerequisites (the MSVC Build Tools
 `loams dev` runs everything in one process, with data in a local directory (`.loams/` by default):
 
 ```sh
-cargo run --release -p loams -- dev
+cargo run --release -p loams --features graph -- dev
 ```
 
 It serves these listeners, each of which you can move or turn off (`loams dev --help`):
@@ -27,7 +26,6 @@ It serves these listeners, each of which you can move or turn off (`loams dev --
 | Arrow Flight SQL | `127.0.0.1:8082` | `--flight-sql-listen`, `--no-flight-sql` |
 | Qdrant REST and gRPC | `127.0.0.1:6333`, `127.0.0.1:6334` | `--qdrant-listen`, `--qdrant-grpc-listen`, `--no-qdrant` |
 | Elasticsearch REST | `127.0.0.1:9200` | `--es-listen`, `--no-es` |
-| Resonate (with `--features durable`) | `127.0.0.1:8001` | `--durable-listen`, `--no-durable` |
 
 To run against a bucket instead of a local directory, use `loams standalone --bucket s3://bucket/prefix`. For a multi-node deployment, use `loams cluster`.
 
@@ -130,8 +128,6 @@ Writes that the pinned version does not hold yet (the plan's *tail*) are readabl
 | Flight SQL | Arrow Flight over gRPC | SQL from any ADBC or Flight SQL client, with Arrow results | [`crates/loams`](../crates/loams) |
 | Qdrant | REST and gRPC | Existing Qdrant clients and framework integrations | [`crates/loams-qdrant`](../crates/loams-qdrant) |
 | Elasticsearch subset | REST (JSON, NDJSON) | Existing Elasticsearch 8 clients, LangChain and LlamaIndex stores | [`crates/loams-es`](../crates/loams-es) |
-| Resonate | HTTP | Durable promises and tasks from the Resonate SDKs (TypeScript, Python, Rust, Go, Java) | [`crates/loams-durable`](../crates/loams-durable) |
-| Loams Live | Connect / gRPC (`loams.live.v1`) | Reactive documents and live queries (in progress) | [`proto/loams`](../proto/loams), [`sdks/typescript`](../sdks/typescript) |
 | Console API | REST (OpenAPI) | The web console (in progress, served by a mock for now) | [`api/console`](../api/console) |
 
 Each gateway documents where it differs from the original in its crate's module docs.

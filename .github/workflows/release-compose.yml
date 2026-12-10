@@ -7,7 +7,6 @@ on:
   pull_request:
     paths:
       - "deploy/release/**"
-      - "deploy/loams-postgres-dev/**"
       - "deploy/openfga/**"
       - ".github/workflows/release-compose.yml"
   # Not on dev: the pull request already ran it on the same files.
@@ -15,7 +14,6 @@ on:
     branches: [main]
     paths:
       - "deploy/release/**"
-      - "deploy/loams-postgres-dev/**"
       - "deploy/openfga/**"
       - ".github/workflows/release-compose.yml"
 
@@ -35,43 +33,37 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: compose config (default, each store profile, every profile, without Postgres)
+      - name: compose config (default, each profile, every profile)
         working-directory: deploy/release
         run: |
           docker compose --env-file .env.example config -q
-          for profiles in tikv rustfs iggy authz connectors browser tikv,rustfs tikv,rustfs,iggy,authz,connectors,browser,house-tailnet,postgres-control,console,headscale; do
+          for profiles in tikv iggy authz connectors browser console headscale tikv,iggy,authz,connectors,browser,console,headscale; do
             COMPOSE_PROFILES="$profiles" docker compose --env-file .env.example config -q
-            COMPOSE_PROFILES="$profiles" LOAMS_POSTGRES_COMPOSE=./postgres-off.yaml \
-              docker compose --env-file .env.example config -q
           done
           docker compose --env-file .env.example --profile '*' config -q
-          LOAMS_POSTGRES_COMPOSE=./postgres-off.yaml docker compose --env-file .env.example config -q
-      # The light default (D1340): the engine on its embedded stores, the
-      # House, Loams Postgres on local folders and agentd; PD, TiKV, TiDB and
-      # RustFS only with their profiles, which reach the services that choose
-      # their store by them.
-      - name: the light default and the store profiles
+      # The light default (D1340): the engine on its embedded stores and
+      # agentd; PD and TiKV only with their profile, which reaches the
+      # services that choose their store by it.
+      - name: the light default and the store profile
         working-directory: deploy/release
         run: |
           services() { docker compose --env-file .env.example config --services | sort | tr '\n' ' '; }
-          want="agentd compute1 house house-init loams migrate pageserver pg-bootstrap pg-upcall-token safekeeper1 storage_broker tailscale "
+          want="agentd loams migrate tailscale "
           [ "$(services)" = "$want" ] || { echo "default services: $(services)"; echo "expected: $want"; exit 1; }
-          [ "$(COMPOSE_PROFILES=tikv,rustfs services)" = "agentd compute1 create-bucket house house-init loams migrate pageserver pd pg-bootstrap pg-upcall-token rustfs safekeeper1 storage_broker tailscale tidb tikv " ] \
-            || { echo "tikv,rustfs services: $(COMPOSE_PROFILES=tikv,rustfs services)"; exit 1; }
-          cfg="$(COMPOSE_PROFILES=tikv,rustfs docker compose --env-file .env.example config --format json)"
-          for s in loams migrate pageserver safekeeper1; do
-            jq -e --arg s "$s" '.services[$s].environment.LOAMS_PROFILES == "tikv,rustfs"' <<<"$cfg"
+          [ "$(COMPOSE_PROFILES=tikv services)" = "agentd loams migrate pd tailscale tikv " ] \
+            || { echo "tikv services: $(COMPOSE_PROFILES=tikv services)"; exit 1; }
+          cfg="$(COMPOSE_PROFILES=tikv docker compose --env-file .env.example config --format json)"
+          for s in loams migrate; do
+            jq -e --arg s "$s" '.services[$s].environment.LOAMS_PROFILES == "tikv"' <<<"$cfg"
           done
           # The engine and migrate choose their stores in config/stores.sh, and
           # name none themselves.
           for s in loams migrate; do
             jq -e --arg s "$s" '.services[$s]
                    | (.entrypoint == ["/usr/bin/tini", "--", "/bin/sh", "/etc/loams/stores.sh"])
-                     and ([.command[] | select(test("^--(meta|live-store|durable-store)="))] == [])
+                     and ([.command[] | select(test("^--meta="))] == [])
                      and (.depends_on.pd.required == false) and (.depends_on.tikv.required == false)' <<<"$cfg"
           done
-          # The engine reads the House's link certificate at start.
-          jq -e '.services.loams.depends_on.house.condition == "service_healthy"' <<<"$cfg"
       # The `connectors` profile (CC1 Task 1, D1821, ruling R1.1): connect is
       # off in the default stack, publishes no port, joins no other service's
       # network namespace, and is with the engine the only mounter of the
@@ -94,7 +86,7 @@ jobs:
         working-directory: deploy/release
         run: |
           services() { docker compose --env-file .env.example config --services | sort | tr '\n' ' '; }
-          [ "$(COMPOSE_PROFILES=browser services)" = "agentd browser browser-gateway compute1 house house-init loams migrate pageserver pg-bootstrap pg-upcall-token safekeeper1 storage_broker tailscale " ] \
+          [ "$(COMPOSE_PROFILES=browser services)" = "agentd browser loams migrate tailscale " ] \
             || { echo "browser services: $(COMPOSE_PROFILES=browser services)"; exit 1; }
           cfg="$(COMPOSE_PROFILES=browser docker compose --env-file .env.example config --format json)"
           jq -e '.services.browser
@@ -102,20 +94,13 @@ jobs:
                    and (.image | test("^docker\\.io/h4ckf0r0day/obscura:[0-9.]+@sha256:[0-9a-f]{64}$"))
                    and ((.ports // []) == []) and (.network_mode == null) and (.privileged != true)
                    and (.read_only == true) and ((.cap_drop // []) == ["ALL"])
-                   and ((.networks | keys | sort) == ["browser-egress", "browser-engine"])' <<<"$cfg"
-          # agentd reaches only the gateway (D2118); only the gateway reaches the engine.
-          jq -e '.services["browser-gateway"]
-                 | .profiles == ["browser"] and ((.ports // []) == []) and (.read_only == true)
-                   and ((.cap_drop // []) == ["ALL"])
-                   and ((.networks | keys | sort) == ["browser", "browser-engine"])' <<<"$cfg"
-          jq -e '(.networks.browser.internal == true) and (.networks["browser-engine"].internal == true)' <<<"$cfg"
+                   and ((.networks | keys | sort) == ["browser", "browser-egress"])' <<<"$cfg"
+          jq -e '.networks.browser.internal == true' <<<"$cfg"
           jq -e '[.services | to_entries[] | select((.value.networks // {}) | has("browser")) | .key]
-                 | sort == ["agentd", "browser-gateway"]' <<<"$cfg"
-          jq -e '[.services | to_entries[] | select((.value.networks // {}) | has("browser-engine")) | .key]
-                 | sort == ["browser", "browser-gateway"]' <<<"$cfg"
+                 | sort == ["agentd", "browser"]' <<<"$cfg"
           jq -e '[.services | to_entries[] | select((.value.networks // {}) | has("browser-egress")) | .key]
                  == ["browser"]' <<<"$cfg"
-          jq -e '.services.agentd.environment.LOAMS_BROWSER_SERVICE_URL == "ws://browser-gateway:9223/devtools/browser"' <<<"$cfg"
+          jq -e '.services.agentd.environment.LOAMS_BROWSER_SERVICE_URL == "ws://browser:9222/devtools/browser"' <<<"$cfg"
       # The `iggy` profile (D2450): the official Apache Iggy server, off in the
       # default stack (the exact service list above), pinned by version and
       # digest, publishing nothing, and not part of the engine's network namespace.
@@ -123,7 +108,7 @@ jobs:
         working-directory: deploy/release
         run: |
           services() { docker compose --env-file .env.example config --services | sort | tr '\n' ' '; }
-          [ "$(COMPOSE_PROFILES=iggy services)" = "agentd compute1 house house-init iggy loams migrate pageserver pg-bootstrap pg-upcall-token safekeeper1 storage_broker tailscale " ] \
+          [ "$(COMPOSE_PROFILES=iggy services)" = "agentd iggy loams migrate tailscale " ] \
             || { echo "iggy services: $(COMPOSE_PROFILES=iggy services)"; exit 1; }
           cfg="$(COMPOSE_PROFILES=iggy docker compose --env-file .env.example config --format json)"
           jq -e '.services.iggy
@@ -142,7 +127,7 @@ jobs:
         working-directory: deploy/release
         run: |
           services() { docker compose --env-file .env.example config --services | sort | tr '\n' ' '; }
-          [ "$(COMPOSE_PROFILES=authz services)" = "agentd compute1 house house-init loams migrate openfga openfga-init openfga-migrate pageserver pg-bootstrap pg-upcall-token safekeeper1 storage_broker tailscale " ] \
+          [ "$(COMPOSE_PROFILES=authz services)" = "agentd loams migrate openfga openfga-init openfga-migrate tailscale " ] \
             || { echo "authz services: $(COMPOSE_PROFILES=authz services)"; exit 1; }
           cfg="$(COMPOSE_PROFILES=authz docker compose --env-file .env.example config --format json)"
           jq -e '[.services.openfga, .services["openfga-migrate"]]
@@ -166,12 +151,12 @@ jobs:
       - name: config/openfga-model.json matches deploy/openfga
         run: deploy/openfga/model-json.sh --check
       # The profile refuses to start on .env.example's placeholder password
-      # (config/iggy-guard.sh), and its service goes through the guard.
+      # (config/iggy-guard.sh), and both its services go through the guard.
       - name: the iggy profile refuses the placeholder password
         run: deploy/release/ci/iggy-guard-test.sh
-      # 0.1.0 blocker: an apostrophe in endpoint-storage's `sh -c` script
-      # ("pg-control's key") opened a quote that never closed, and the
-      # service restart-looped. Every inline shell script must parse.
+      # 0.1.0 blocker: an apostrophe in a service's `sh -c` script opened a
+      # quote that never closed, and the service restart-looped. Every inline
+      # shell script must parse.
       - name: every inline shell script parses (sh -n)
         working-directory: deploy/release
         run: |
@@ -191,24 +176,14 @@ jobs:
         run: |
           docker compose --env-file .env.example --profile '*' config --format json \
             | jq -e '[.services[] | (.ports // [])[] | select((.host_ip // "") != "127.0.0.1")] | length == 0'
-      - name: a container runtime socket only in pg-runner, on an internal network (PG2 R-REL.1)
+      - name: no service mounts a container runtime socket
         working-directory: deploy/release
         run: |
           cfg="$(docker compose --env-file .env.example --profile '*' config --format json)"
-          # Only pg-runner mounts a socket.
           jq -e '[.services | to_entries[]
                   | select([(.value.volumes // [])[] | ((.source // "") + " " + (.target // ""))
                             | test("\\.sock( |$)")] | any)
-                  | .key] == ["pg-runner"]' <<<"$cfg"
-          # pg-runner: its own network only, nothing published, no privilege.
-          jq -e '.services["pg-runner"]
-                 | ((.networks | keys) == ["pg-runner"]) and ((.ports // []) == [])
-                   and (.privileged != true) and (.network_mode == null) and (.pid == null)
-                   and ((.cap_add // []) == [])' <<<"$cfg"
-          # Its network has no route out, and pg-control is its only neighbour.
-          jq -e '.networks["pg-runner"].internal == true' <<<"$cfg"
-          jq -e '[.services | to_entries[] | select((.value.networks // {}) | has("pg-runner")) | .key]
-                 | sort == ["pg-control", "pg-runner"]' <<<"$cfg"
+                  | .key] == []' <<<"$cfg"
       - name: the migrate service runs first and has no door (UP1 Task 7)
         working-directory: deploy/release
         run: |
@@ -225,30 +200,17 @@ jobs:
                    and (.command[0:2] == ["migrate", "run"])' <<<"$cfg"
           # No tailscale sidecar shares its network namespace.
           jq -e '[.services[] | select((.network_mode // "") == "service:migrate")] | length == 0' <<<"$cfg"
-          # The engine, the House and pg-control start only after it succeeded.
-          for service in loams house pg-control; do
+          # The engine starts only after it succeeded.
+          for service in loams; do
             jq -e --arg s "$service" \
               '.services[$s].depends_on.migrate.condition == "service_completed_successfully"' <<<"$cfg"
           done
-      - name: compose_safekeeper_has_volume (UP1 Task 10)
-        working-directory: deploy/release
-        run: |
-          cfg="$(docker compose --env-file .env.example config --format json)"
-          jq -e '.services.safekeeper1.volumes
-                 | map(select(.source == "safekeeper-data" and .target == "/data/.neon")) | length == 1' <<<"$cfg"
-          # migrate reaches the Postgres storage APIs to drain before a recreate.
-          jq -e '.services.migrate.command
-                 | (index("--pageserver=http://pageserver:9898") != null)
-                   and (index("--safekeeper=http://safekeeper1:7676") != null)' <<<"$cfg"
       - name: shellcheck
-        run: shellcheck deploy/release/ci/iggy-smoke.sh deploy/release/ci/iggy-guard-test.sh deploy/release/config/iggy-guard.sh deploy/release/ci/iggy-sink-it.sh deploy/release/build.sh deploy/release/config/stores.sh deploy/release/config/openfga-init.sh deploy/openfga/model-json.sh deploy/release/byoc/install.sh deploy/release/byoc/uninstall.sh deploy/release/byoc/upgrade.sh deploy/release/byoc/upgrade-test.sh deploy/loams-postgres-dev/bootstrap/pg-bootstrap.sh deploy/loams-postgres-dev/compute/start.sh
-      # UP1 Task 22: upgrade_sh_dry_run_prints_remote_commands.
-      - name: byoc upgrade.sh
-        run: deploy/release/byoc/upgrade-test.sh
+        run: shellcheck deploy/release/ci/iggy-smoke.sh deploy/release/ci/iggy-guard-test.sh deploy/release/config/iggy-guard.sh deploy/release/ci/iggy-sink-it.sh deploy/release/build.sh deploy/release/config/stores.sh deploy/release/config/openfga-init.sh deploy/openfga/model-json.sh
 
   # The `iggy` profile starts cleanly and the official Iggy server accepts the
   # profile's password (D2450). Pulls the official image by the version and
-  # digest in .env.example; starts neither the engine nor the Postgres stack.
+  # digest in .env.example; starts only the Iggy service.
   iggy:
     name: Iggy profile smoke
     runs-on: ubuntu-24.04

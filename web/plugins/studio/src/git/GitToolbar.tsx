@@ -3,8 +3,8 @@
 //
 //   - On a project: where work happens (its checkout, a new worktree, the previous
 //     one) and on which branch; creating a worktree shows its setup card.
-//   - On a thread: its checkout and branch (fixed: the thread runs there), its project
-//     actions, and the Forgejo pull request of its branch (T27-5).
+//   - On a thread: its checkout and branch (fixed: the thread runs there) and its
+//     project actions.
 //   - Both: the git actions (commit, push, open a PR, merge into the base, fetch) and
 //     ahead/behind and the PR's state.
 //
@@ -18,7 +18,6 @@ import {
   BranchToolbar,
   buildGitPaletteActions,
   type EnvMode,
-  forgeRepositoryOfUrl,
   GitActions,
   type GitDialogAction,
   GitStatusChips,
@@ -31,10 +30,8 @@ import { AlertDialog, Button, Dialog, Notice, toastManager } from '@loams/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { Project, StudioAgentd } from '../agentd.js';
-import type { StudioFactory } from '../factory.js';
 import { useProjects } from '../projects/queries.js';
 import type { StudioRoute } from '../routes.js';
-import { BranchPr } from '../thread/FactoryLinks.js';
 import type { GitActionBus } from './bus.js';
 import { gitErrorOf } from './errors.js';
 import { ProjectActionsEditor } from './ProjectActions.js';
@@ -52,27 +49,19 @@ function CheckoutActions({
   repoPath,
   cwd,
   git,
-  factory,
   canWrite,
   request,
 }: {
   repoPath: string;
   cwd: string;
   git: CheckoutGit;
-  factory?: StudioFactory | undefined;
   canWrite: boolean;
   request: { action: GitDialogAction; nonce: number } | null;
 }) {
   const writes = useGitWrites({ repoPath, cwd, git });
-  const pr = git.status?.pr ?? null;
-  const forgeRepo = pr?.provider === 'forgejo' ? forgeRepositoryOfUrl(pr.url) : null;
-  const branch = git.status?.refName ?? null;
   return (
     <>
       <GitStatusChips status={git.status} />
-      {factory && forgeRepo && branch && (
-        <BranchPr factory={factory} repo={forgeRepo} branch={branch} />
-      )}
       <GitActions
         status={git.status}
         files={git.files}
@@ -109,12 +98,10 @@ function useBusEntry(bus: GitActionBus | undefined, threadId: string, git: Check
 /** A thread's toolbar: its checkout is fixed, its git actions and PR are live. */
 export function ThreadGitTools({
   threadId,
-  factory,
   bus,
   canWrite = true,
 }: {
   threadId: string;
-  factory?: StudioFactory | undefined;
   bus?: GitActionBus | undefined;
   canWrite?: boolean;
 }) {
@@ -143,7 +130,6 @@ export function ThreadGitTools({
         repoPath={repoPath}
         cwd={cwd}
         git={git}
-        factory={factory}
         canWrite={canWrite}
         request={request}
       />
@@ -156,12 +142,10 @@ type Confirm = { kind: 'switch'; ref: BranchRef } | { kind: 'worktree'; base: st
 /** A project's toolbar: choose the checkout or a worktree, and its branch. */
 export function ProjectGitTools({
   project,
-  factory,
   canWrite = true,
   openTerminal,
 }: {
   project: Project;
-  factory?: StudioFactory | undefined;
   canWrite?: boolean;
   /** Shows the terminal drawer (a setup action's terminal). */
   openTerminal?: () => void;
@@ -308,7 +292,6 @@ export function ProjectGitTools({
             repoPath={repoPath}
             cwd={cwd}
             git={git}
-            factory={factory}
             canWrite={canWrite}
             request={null}
           />
@@ -394,21 +377,17 @@ export function ProjectGitTools({
 export function StudioGitTools({
   agentd,
   route,
-  factory,
   bus,
   openTerminal,
 }: {
   agentd: StudioAgentd;
   route: StudioRoute;
-  factory?: StudioFactory | undefined;
   bus?: GitActionBus | undefined;
   openTerminal?: () => void;
 }) {
   const projects = useProjects(agentd);
   if (route.kind === 'thread') {
-    return (
-      <ThreadGitTools key={route.threadId} threadId={route.threadId} factory={factory} bus={bus} />
-    );
+    return <ThreadGitTools key={route.threadId} threadId={route.threadId} bus={bus} />;
   }
   if (route.kind === 'project') {
     const project = projects.data?.find((p) => p.id === route.projectId);
@@ -416,7 +395,6 @@ export function StudioGitTools({
       <ProjectGitTools
         key={project.id}
         project={project}
-        factory={factory}
         {...(openTerminal ? { openTerminal } : {})}
       />
     ) : null;

@@ -29,7 +29,7 @@ from loams.instance.v1.instance_pb2 import GetInstanceResponse, ServiceStatus
 from loams.runtime.errors import FeatureNotInVariantError, LoamsError
 from loams.system import AsyncSystemApi, SystemApi, package_of, spoken_packages
 
-SERVED = "loams.live.v1"
+SERVED = "loams.sql.v1"
 ABSENT = "loams.notifications.v1"
 
 
@@ -75,7 +75,7 @@ class _Stub:
 
 def test_package_of_takes_a_module_or_a_package() -> None:
     assert package_of(SERVED) == SERVED, "a package name passed through unchanged"
-    assert package_of("live") == SERVED, "a module name did not resolve to its package"
+    assert package_of("sql") == SERVED, "a module name did not resolve to its package"
 
 
 def test_an_unknown_module_name_is_refused() -> None:
@@ -121,7 +121,7 @@ def test_a_failed_fetch_is_not_left_in_flight() -> None:
 
 def test_available_accepts_either_spelling() -> None:
     system = SystemApi(_Stub().sync)
-    assert system.available("live") is True
+    assert system.available("sql") is True
     assert system.available(SERVED) is True
     assert system.available(ABSENT) is False
 

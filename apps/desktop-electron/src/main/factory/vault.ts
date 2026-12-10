@@ -1,7 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { inspect } from "node:util";
-import type { FactoryAppId } from "../../shared/contracts";
 
 /** A credential value. It never serialises, logs or inspects as its content. */
 export class Secret {
@@ -30,10 +29,10 @@ export interface VaultCrypto {
 }
 
 /**
- * A factory app, an agent provider's key (D675: `agent:<provider>`), or a
+ * An agent provider's key (D675: `agent:<provider>`), or a
  * server's transfer key (§85 §12: `transfer:<serverId>`).
  */
-export type VaultKey = FactoryAppId | `agent:${string}` | `transfer:${string}`;
+export type VaultKey = `agent:${string}` | `transfer:${string}`;
 
 export interface VaultEntry {
 	url: string;

@@ -8,7 +8,7 @@
 // `fixtures_pass_against_real_server` and `mock_injects_retryable_errors`.
 //
 //   node --test sdks/conformance/
-//   LOAMS_TEST_ENDPOINT=http://127.0.0.1:8080 node --test sdks/conformance/   # `loams dev --no-live`
+//   LOAMS_TEST_ENDPOINT=http://127.0.0.1:8080 node --test sdks/conformance/   # `loams dev`
 //
 // With `LOAMS_TEST_ENDPOINT` set, `fixtures_pass_against_real_server` replays
 // every recorded case against the **real** server as well, and a difference
@@ -446,7 +446,7 @@ describe('encoding agreement between a recorded body and its content-type', () =
     assert.equal(encodingMismatch('application/connect+json', compressed), null);
   });
 
-  it('passes the shape live_watch actually ships', () => {
+  it('passes a JSON end frame after an empty data frame under +proto (the shape of the former live_watch recording)', () => {
     // The real recording's frame layout, so a future change to the rule is caught
     // against the fixture that motivated it rather than against a synthetic body:
     // an empty data frame, then a JSON end frame, under `+proto`.

@@ -2,7 +2,8 @@
 //
 //   const loams = new Loams({ endpoint, auth: apiKey(process.env.LOAMS_API_KEY) });
 //   const info = await loams.instance.getInstance({});
-//   for await (const t of loams.live.watch({ start: { case: 'initial', value: querySet } })) {}
+//   const hits = await loams.search.text('notes', 'quarterly plan');
+//   for await (const event of loams.admin.audit.watch({ project: 'shop' })) {}
 //
 // What is generated and what is hand-written, once more, because it decides
 // where a change goes. The **module surface** is generated: `gen/facade.ts` has
@@ -38,10 +39,7 @@ import {
   type SearchModule,
   type VectorModule,
   type InstanceModule,
-  type LiveAdminModule,
-  type LiveModule,
   type ModuleBinding,
-  type TablesModule,
 } from './gen/facade.js';
 import { attachAppCalls, type documentCalls, type searchCalls, type sqlCalls, type streamCalls } from './app.js';
 import { CollectionHandle, type HandleModules } from './handle.js';
@@ -125,16 +123,8 @@ export type { Catalogue, VersionReport } from './system.js';
  * carries its facade options (API1 Task 2). */
 export interface LoamsModules {
   readonly instance: InstanceModule;
-  readonly live: LiveModule;
-  readonly tables: TablesModule;
   readonly [module: string]: unknown;
 }
-
-/** `loams.live`: the session calls, with `loams.live.admin` under it. */
-export type LiveNamespace = LiveModule & {
-  /** `loams.live.admin` — apps, deploy, roll back, index status and logs. */
-  readonly admin: LiveAdminModule;
-};
 
 /** A paged call's `<call>All` iterator, which `attachAppCalls` adds. */
 type AllOf<Item> = (request?: object, options?: CallOptions) => AsyncGenerator<Item, void, undefined>;
@@ -169,11 +159,6 @@ export interface AdminNamespace {
 export class Loams {
   /** `loams.instance` — what this instance is, and who the caller is. */
   readonly instance: InstanceModule;
-  /** `loams.live` — the live sync session half, and `loams.live.admin`.
-   * Its package is `unstable`. */
-  readonly live: LiveNamespace;
-  /** `loams.tables` — the table half of the same service (design §44 §7.2). */
-  readonly tables: TablesModule;
   /** `loams.admin` — org, projects, agents, keys and audit. */
   readonly admin: AdminNamespace;
   /** `loams.auth` — sessions and sign-in. */
@@ -196,9 +181,9 @@ export class Loams {
   readonly streams: StreamsNamespace;
   /** The module catalogue, feature detection and the version check. */
   readonly system: SystemApi;
-  /** Every generated module, by its dotted name (`'live.admin'`): the
+  /** Every generated module, by its dotted name (`'admin.audit'`): the
    * catalogue a caller iterates. The same objects are reachable as
-   * properties, `loams.live.admin` for `'live.admin'`. */
+   * properties, `loams.admin.audit` for `'admin.audit'`. */
   readonly modules: Readonly<Record<string, unknown>>;
   /** The default namespace (R11), if the client has one. */
   readonly namespace: string | undefined;
@@ -237,8 +222,6 @@ export class Loams {
     attachAppCalls(this.modules as Record<string, unknown>, MODULES);
     const tree = nestModules(this.modules);
     this.instance = tree.instance as InstanceModule;
-    this.live = tree.live as LiveNamespace;
-    this.tables = tree.tables as TablesModule;
     this.admin = tree.admin as AdminNamespace;
     this.auth = tree.auth as AuthModule;
     this.namespaces = tree.namespaces as NamespacesNamespace;
@@ -393,8 +376,8 @@ function readEnvironment(): LoamsEnvironment {
  * each delegating to the same invoker.
  *
  * A server-streaming call returns the `AsyncIterable` directly rather than a
- * promise of one, so `for await (const t of loams.live.watch(...))` reads the
- * way design §44 §7.1 says it should.
+ * promise of one, so `for await (const e of loams.admin.audit.watch(...))` reads
+ * the way design §44 §7.1 says it should.
  */
 function buildModules(invoker: CallInvoker): Record<string, unknown> {
   const modules: Record<string, unknown> = {};
@@ -421,9 +404,10 @@ function buildModules(invoker: CallInvoker): Record<string, unknown> {
     };
     for (const binding of module.calls) {
       // A server-streaming call returns the `AsyncIterable` directly rather
-      // than a promise of one, so `for await (const t of loams.live.watch(..))`
-      // reads the way design §44 §7.1 says it should. `loams.stream()` wraps
-      // the same call with cursor resume.
+      // than a promise of one, so
+      // `for await (const e of loams.admin.audit.watch(..))` reads the way
+      // design §44 §7.1 says it should. `loams.stream()` wraps the same call
+      // with cursor resume.
       calls[binding.name] =
         binding.streaming === 'server'
           ? (request: unknown, options?: CallOptions) => invoker.stream(binding, request, options)
@@ -435,14 +419,13 @@ function buildModules(invoker: CallInvoker): Record<string, unknown> {
 }
 
 /**
- * The module tree a dotted name implies: `'live.admin'` becomes `live.admin`
- * and `'admin.org'` becomes `admin.org`.
+ * The module tree a dotted name implies: `'admin.org'` becomes `admin.org`.
  *
- * A child is attached to its parent module object when the parent exists
- * (`live` is a module with calls of its own), and to a plain namespace object
- * when it does not (`admin` has only children). The flat catalogue is left as
- * it is; the tree reuses its objects, so `loams.live.admin` and
- * `loams.modules['live.admin']` are the same object.
+ * A child is attached to its parent module object when the parent is a module
+ * with calls of its own, and to a plain namespace object when it is not
+ * (`admin` has only children). The flat catalogue is left as it is; the tree
+ * reuses its objects, so `loams.admin.org` and `loams.modules['admin.org']` are
+ * the same object.
  */
 function nestModules(flat: Record<string, unknown>): Record<string, unknown> {
   const tree: Record<string, unknown> = {};

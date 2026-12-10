@@ -37,18 +37,10 @@
   name: '@loams/plugin-approvals'
   config:
     notify: false
-- id: deployments
-  name: '@loams/plugin-deployments'
 
 # Loams Studio (design §53, SD1 Task 15): `modes: [studio]`, so it loads the first
 # time Studio mode is entered. The switch shows in every edition; in a browser
 # without an agentd host Studio says how to connect one. desktop.yml adds the bridge.
 - id: studio
   name: '@loams/plugin-studio'
-  inject: [router, slots, mode, platform, flags, agentd, inspector, drawer]
-
-# The Seed Exchange, the Loams marketplace (design §73 §7.1, MK1 Task 9):
-# `modes: [console, studio]`. Experimental. It reaches agentd through `agentd`, or
-# through Studio's host once Studio has loaded (the `studio.agentd.scope` slot).
-- id: marketplace
-  name: '@loams/plugin-marketplace'
+  inject: [router, slots, platform, flags, agentd, inspector, drawer]

@@ -23,9 +23,7 @@
 use std::io::{Read, Write};
 use std::path::Path;
 
-use loams_facade_gen::{
-    Options, go, index, model_from_request, python, reasons, rust, typescript, wire,
-};
+use loams_facade_gen::{Options, index, model_from_request, python, reasons, typescript, wire};
 
 /// Where the generated file lands inside the template's `out` directory, per
 /// language. Each renderer writes one aggregate file over the whole proto
@@ -34,8 +32,6 @@ fn file_name(lang: &str) -> Result<&'static str, String> {
     match lang {
         "typescript" => Ok("facade.ts"),
         "python" => Ok("facade.py"),
-        "go" => Ok("facade.go"),
-        "rust" => Ok("facade.rs"),
         // `sdks/fixtures/facade-index.json` (SDKP P0a): every facade call, for
         // the hand-written SDKs' `<lang>_facade_matches_index` tests.
         "index" => Ok("facade-index.json"),
@@ -85,8 +81,6 @@ fn run() -> Result<Vec<u8>, String> {
     let rendered = match options.lang.as_str() {
         "typescript" => typescript::render(&model, &options.packages, &options.proto_rev)?,
         "python" => python::render(&model, &options.packages, &options.proto_rev)?,
-        "go" => go::render(&model, &options.packages, &options.proto_rev)?,
-        "rust" => rust::render(&model, &options.packages, &options.proto_rev)?,
         "index" => index::render(&model, &options.proto_rev),
         // `file_name` has already rejected anything else.
         other => return Err(format!("no template for {other:?} (SDK1 Task 3)")),
@@ -163,8 +157,6 @@ mod tests {
     fn the_output_file_is_named_for_the_language() {
         assert_eq!(file_name("typescript").expect("ts"), "facade.ts");
         assert_eq!(file_name("python").expect("py"), "facade.py");
-        assert_eq!(file_name("go").expect("go"), "facade.go");
-        assert_eq!(file_name("rust").expect("rs"), "facade.rs");
         let err = file_name("cobol").expect_err("an unimplemented language must fail");
         assert!(err.contains("no template for \"cobol\""), "{err}");
     }

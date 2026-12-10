@@ -3,24 +3,8 @@
 # the console header (src/hosted/demo.ts). Every one of these pages says on
 # the page that it shows sample data.
 
-- id: deployments
-  disabled: false
 - insert:
-    - id: sql
-      name: '@loams/plugin-sql'
-    - id: metrics
-      name: '@loams/plugin-metrics'
     - id: pipelines
       name: '@loams/plugin-pipelines'
     - id: git
       name: '@loams/plugin-git'
-    # Managed engines (design 81, preview). The page asks the server for GET /v1/engines
-    # and runs on built-in sample data, saying so, until the engines API is served.
-    - id: engines
-      name: '@loams/plugin-engines'
-    # Loams Meter (design 63 §18, ME1 Task 27): Settings › Billing on fixtures until the
-    # meter serves loams.meter.v1 (D2220).
-    - id: billing
-      name: '@loams/plugin-billing'
-      config:
-        sample: true

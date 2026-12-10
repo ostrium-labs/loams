@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # loams_sink's integration tests (crates/loams-iggy-sink/tests/iggy.rs, FL1
 # Task 10, design 32 5.10) against the image the `kafka` profile pins: starts
-# `iggy` and `kafka-gateway` from deploy/release/compose.yaml (with
+# `iggy` from deploy/release/compose.yaml (with
 # ci/compose.iggy-it.yaml publishing Iggy's TCP port on loopback), produces two
 # records with kcat through the gateway, runs the tests (including a restart of
 # the Iggy container) and removes the project with its volumes.
@@ -17,7 +17,6 @@ repo="$(cd "$release/../.." && pwd)"
 
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-loams-iggy-sink-it}"
 export IGGY_IT_PORT="${IGGY_IT_PORT:-28190}"
-export LOAMS_POSTGRES_COMPOSE=./postgres-off.yaml
 export COMPOSE_PROFILES=iggy
 IGGY_PASSWORD="it-$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
 export IGGY_PASSWORD

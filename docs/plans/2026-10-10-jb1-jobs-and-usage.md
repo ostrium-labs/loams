@@ -40,10 +40,10 @@ The exit is the checklist at the end of this plan, with the owning tasks.
 **Spec:**
 - [§26](../design/26-jobs-api.md) (all), and D204–D216, Q95–Q104 in the [decision log](../design/13-decision-log.md).
 - [§27](../design/27-usage-hooks.md) §3 (the hooks), §3.5 (what the engine keeps), §4 (what is not here), §6 (Q-UH-1 to Q-UH-3); D200–D202, D549.
-- [§21](../design/21-durable-execution.md) §3.5 (in-process functions), §5.1 (tenancy), §6, §8 (promise retention, Q40).
+- §21 §3.5 (in-process functions), §5.1 (tenancy), §6, §8 (promise retention, Q40).
 - [§44](../design/44-unified-api-and-sdks.md) §4–§10 (API rules, facades, SDK generation).
-- [§41](../design/41-multitenant-byoc-control-plane.md) §9–§11 (limits, the open-core boundary).
-- [LV1](2026-10-08-lv1-live-production.md) Tasks 27–28 (the metrics registry, admin listener, OTLP), [RN1](2026-10-01-rn1-runner-usage.md) Task 3 (`InvocationObserver`), [MT1](2026-10-02-mt1-authentik-identity.md) (auth), [MT2](2026-10-02-mt2-knative.md) (pod labels), [MT4](2026-10-02-mt4-byoc-control-plane.md) Task 8 (the no-metering guard).
+- §41 §9–§11 (limits, the open-core boundary).
+- LV1 Tasks 27–28 (the metrics registry, admin listener, OTLP), [RN1](2026-10-01-rn1-runner-usage.md) Task 3 (`InvocationObserver`), [MT1](2026-10-02-mt1-authentik-identity.md) (auth), MT2 (pod labels), MT4 Task 8 (the no-metering guard).
 
 ## Owner rulings 2026-10-10 (defaults)
 

@@ -15,8 +15,8 @@ url="https://loams.dev"
 license=('Apache-2.0')
 
 # The default feature set, exactly as release/nfpm.yaml packages it: es, flight,
-# hnsw, qdrant. See docs/release/packaging.md for why `durable` and `tikv` are
-# not in the packaged build -- if you enable one here, this PKGBUILD no longer
+# hnsw, qdrant, transfer. See docs/release/packaging.md for why `tikv` is
+# not in the packaged build -- if you enable it here, this PKGBUILD no longer
 # matches the .deb and the .rpm, and its dependency list is then wrong.
 makedepends=('cargo' 'rust' 'protobuf-compiler')
 

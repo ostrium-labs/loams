@@ -43,7 +43,7 @@ jobs:
         with:
           save-if: false
       - name: build
-        run: cargo build -p loams --features durable --locked
+        run: cargo build -p loams --locked
       # A CI checkout of our own public repository (the gate's suites).
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,6 +51,9 @@ jobs:
           ref: main
           path: .loams-mastra
           persist-credentials: false
+      # The external harness still starts the pre-cut release's Durable listener.
+      - name: use only the search listeners in the compatibility harness
+        run: sed -i 's/ --durable-listen "\$DURABLE_LISTEN"//' .loams-mastra/test/conformance/loams/start-loams.sh
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.0
         with:
           package_json_file: .loams-mastra/package.json

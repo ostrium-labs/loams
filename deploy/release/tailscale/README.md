@@ -13,6 +13,4 @@
 
 Both are HTTP proxies (not TCP forwards), so `tailscale serve` adds the
 `Tailscale-User-Login` headers that `LOAMS_AUTH_MODE=tailscale` relies on.
-Only the engine's HTTP API is forwarded. To reach TiDB or a Postgres compute
-over the tailnet, add a `TCPForward` entry (for example `"4000": {"TCPForward":
-"tidb:4000"}`) after setting their passwords.
+Only the engine's HTTP API is forwarded.

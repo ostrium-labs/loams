@@ -3,10 +3,9 @@
 Loams ports code from other open-source projects only under licences that
 allow it (Apache-2.0, MIT, BSD), never from AGPL, BSL, FSL, SSPL, ELv2 or
 the Redis source licences (design 77 section 12, D1649). This page is the
-rule for every ported file, and the register of them. Today it covers the KV
-gateways (`crates/loams-resp`, `crates/loams-cql`) and the CDC consumer in
-`crates/loams-tikv` (plan KV1); other ported code keeps the attribution
-recorded in `NOTICE`.
+rule for every ported file, and the register of them. No file carries a
+`ported-from:` header today (the KV gateways that did were removed on
+2026-12-09); other ported code keeps the attribution recorded in `NOTICE`.
 
 ## The header
 
@@ -49,8 +48,8 @@ attribution in a later edit.
 
 | Loams file | Origin | Origin files |
 |---|---|---|
-| `crates/loams-resp/src/frame.rs` | Tidis `5558562`, mini-redis (through Tidis) | `src/frame.rs`, `src/parse.rs` |
-| `crates/loams-resp/src/server.rs` | Tidis `5558562`, mini-redis (through Tidis) | `src/server.rs`, `src/connection.rs` |
+
+The register is empty: no file is ported today.
 
 ## The check
 

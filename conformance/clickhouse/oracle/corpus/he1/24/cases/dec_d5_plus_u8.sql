@@ -1,1 +1,0 @@
-SELECT d5 + u8 FROM t24d ORDER BY id

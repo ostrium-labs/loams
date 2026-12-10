@@ -48,8 +48,7 @@ worktree?: WorktreeSpec | null,
  */
 mcp?: McpServer | null, 
 /**
- * MCP servers installed from the marketplace (MK1 Task 4b, D1463),
- * injected by the host beside [`Self::mcp`]. Additive and
+ * Further MCP servers for the run, beside [`Self::mcp`]. Additive and
  * serde-defaulted; a driver that cannot pass more than one server
  * ignores them.
  */

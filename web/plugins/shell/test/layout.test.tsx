@@ -76,17 +76,17 @@ describe('shell chrome', () => {
   });
 
   it('breadcrumbs name the instance and the page, without a section (D1080)', () => {
-    const { slots, router } = setup('/live', flags);
+    const { slots, router } = setup('/graph', flags);
     act(() => {
-      section(slots, 'Live', 'Data', 40);
-      router.page({ id: 'live', path: '/live', title: 'Live' }, () => <p>live page</p>);
+      section(slots, 'Graph', 'Data', 40);
+      router.page({ id: 'graph', path: '/graph', title: 'Graph' }, () => <p>graph page</p>);
     });
     const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect([...trail.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
       'Acme Loams',
-      'Live',
+      'Graph',
     ]);
-    expect(within(trail).getByText('Live').closest('li')?.getAttribute('aria-current')).toBe(
+    expect(within(trail).getByText('Graph').closest('li')?.getAttribute('aria-current')).toBe(
       'page',
     );
   });

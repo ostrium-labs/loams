@@ -26,13 +26,7 @@ fn dev(dir: &Path) -> Command {
             "127.0.0.1:0",
             "--no-qdrant",
             "--no-es",
-            "--no-durable",
         ])
-        .args(if cfg!(feature = "live") {
-            &["--no-live"][..]
-        } else {
-            &[]
-        })
         .args(if cfg!(feature = "graph") {
             &["--no-graph"][..]
         } else {

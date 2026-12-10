@@ -50,7 +50,7 @@ out="$(sh "$guard" KAFKA_TEST_PW 2>&1)" && status=0 || status=$?
 # The compose wiring: the service goes through the guard with the variable
 # that carries IGGY_PASSWORD, and .env.example's value reaches them (so
 # an unedited .env is refused).
-cfg="$(COMPOSE_PROFILES=iggy LOAMS_POSTGRES_COMPOSE=./postgres-off.yaml \
+cfg="$(COMPOSE_PROFILES=iggy \
   docker compose --env-file .env.example config --format json)"
 jq -e --arg v IGGY_ROOT_PASSWORD --arg pw "$example" '.services.iggy
    | (.entrypoint == ["/bin/sh", "/etc/loams/iggy-guard.sh", $v])

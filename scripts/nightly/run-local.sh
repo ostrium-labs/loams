@@ -1,28 +1,25 @@
 #!/usr/bin/env bash
 # The nightly, on this machine (owner, 2026-10-28: "do not run nightly in ci
-# only local"). It runs the suites the GitHub nightly ran, one leg at a time,
-# each heavy step through the shared build-slot limiter, writes JUnit and a
-# results JSON per leg, regenerates the compute matrix page from them, and
-# removes what it created (compose projects, their volumes, its caches).
+# only local"). It runs the nightly-only Rust suites, one leg at a time,
+# each heavy step through the shared build-slot limiter, and writes JUnit and
+# a results JSON per leg.
 #
 #   scripts/nightly/run-local.sh                    # every leg
-#   scripts/nightly/run-local.sh --legs durable,corpus,temporal-pg16
+#   scripts/nightly/run-local.sh --legs sim,git-seeds
 #   scripts/nightly/run-local.sh --list             # the legs and what they run
 #   scripts/nightly/run-local.sh --results DIR      # default: target/nightly/<date>-<commit>
-#   scripts/nightly/run-local.sh --no-matrix        # do not touch the matrix page
-#   scripts/nightly/run-local.sh --keep             # leave the stacks up (debugging)
 #
 # Environment:
 #   LOAMS_BUILDSLOT   the limiter (default: ~/Documents/Ostriumlabs/loams-wt/.he0-shared/buildslot.sh
 #                     when it exists, else none); every heavy step runs under it
 #   CARGO_BUILD_JOBS  cargo's parallelism (default 4)
-#   NIGHTLY_LABEL     the matrix's run line (default "local run <date> <commit>")
+#   NIGHTLY_LABEL     the summary's run label (default "local run <date> <commit>")
 #   NIGHTLY_BENCHSLOT opt-in: a bench lock (e.g. .he0-shared/benchslot.sh); each
 #                     leg's execution phase (not its build) runs under
 #                     `<lock> dx0-nightly <cmd>`, one leg per hold, so legs
 #                     interleave with benchmark runs instead of skewing them
 #
-# Results: <results>/compute-<leg>/ holds the leg's JUnit, logs and
+# Results: <results>/<leg>/ holds the leg's JUnit, logs and
 # leg.exit; <results>/summary.json lists every leg with its exit status,
 # duration and JUnit files. The exit status is non-zero when any leg failed.
 # Guide: docs/guides/nightly-local.md. Timer: deploy/nightly/.
@@ -34,15 +31,7 @@ DATE=$(date -u +%F)
 SHA=$(git rev-parse --short=9 HEAD 2>/dev/null || echo unknown)
 RESULTS="$ROOT/target/nightly/$DATE-$SHA"
 LEGS=all
-MATRIX=1
-KEEP=0
 export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-4}
-# Rootless podman without docker: compose (docker-compose or podman compose)
-# talks to the user's podman socket.
-if ! command -v docker >/dev/null 2>&1 && [ -z "${DOCKER_HOST:-}" ] &&
-  [ -S "${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock" ]; then
-  export DOCKER_HOST="unix://${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/podman/podman.sock"
-fi
 SLOT=${LOAMS_BUILDSLOT:-$HOME/Documents/Ostriumlabs/loams-wt/.he0-shared/buildslot.sh}
 [ -x "$SLOT" ] || SLOT=
 BENCH=${NIGHTLY_BENCHSLOT:-}
@@ -50,29 +39,18 @@ if [ -n "$BENCH" ] && [ ! -x "$BENCH" ]; then echo "run-local.sh: NIGHTLY_BENCHS
 
 # --- The legs ------------------------------------------------------------------
 # name | kind | command [| build]. The optional build phase (compiling, no
-# measurement) runs first under the build-slot limiter only. `compute` legs run a conformance/compute suite in a
-# compose project of their own; `cargo` legs are the nightly-only Rust suites
-# of ci.yml and gt1-nightly.yml (the rest of the GitHub nightly re-ran the
-# per-PR workflows, which the local runners already run on every PR).
+# measurement) runs first under the build-slot limiter only. `cargo` legs are
+# the nightly-only Rust suites of ci.yml and gt1-nightly.yml (the rest of the
+# GitHub nightly re-ran the per-PR workflows, which the local runners already
+# run on every PR).
 LEG_TABLE=$(cat <<'EOF'
-durable|compute|conformance/compute/durable/run.sh
-corpus|compute|conformance/compute/temporal/corpus/replay.sh
-temporal-pg16|compute|COMPUTE_PG_MAJOR=16 conformance/compute/temporal/run.sh
-temporal-pg17|compute|COMPUTE_PG_MAJOR=17 conformance/compute/temporal/run.sh
-dbos-py|compute|conformance/compute/dbos-py/run.sh
-dbos-ts|compute|conformance/compute/dbos-ts/run.sh
-dbos-go|compute|conformance/compute/dbos-go/run.sh
-dbos-java|compute|conformance/compute/dbos-java/run.sh
-airflow|compute|conformance/compute/airflow/run.sh
-airflow-local|compute|AIRFLOW_EXECUTOR=LocalExecutor OC_SKIP=edge conformance/compute/airflow/run.sh
-spec|cargo|scripts/spec/check.sh --all --nightly
 sim|cargo|SIM_SEEDS=1000 cargo test -p loams-sim --release --locked --test it sim::|cargo test -p loams-sim --release --locked --test it --no-run
 tail-merge|cargo|TAIL_PROP_CASES=256 cargo test -p loams-query --release --locked --test it tail_vs_rebuild::|cargo test -p loams-query --release --locked --test it --no-run
 git-seeds|cargo|LOAMS_GIT_LIN_SEEDS=1024 cargo test -p loams-git --locked --test linearizable|cargo test -p loams-git --locked --test linearizable --no-run
 EOF
 )
 
-usage() { sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; }
 
 # Internal: the bench lock re-enters this script to take a build slot.
 if [ "${1:-}" = --_slot ]; then
@@ -84,8 +62,6 @@ while [ $# -gt 0 ]; do
   case $1 in
     --legs) LEGS=$2; shift 2 ;;
     --results) RESULTS=$2; shift 2 ;;
-    --no-matrix) MATRIX=0; shift ;;
-    --keep) KEEP=1; shift ;;
     --list) echo "$LEG_TABLE" | awk -F'|' '{ printf "%-14s %-8s %s\n", $1, $2, $3 }'; exit 0 ;;
     -h | --help) usage; exit 0 ;;
     *) echo "run-local.sh: unknown argument $1" >&2; usage >&2; exit 2 ;;
@@ -102,30 +78,6 @@ slot() { if [ -n "$SLOT" ]; then "$SLOT" "$@"; else "$@"; fi; }
 exec_slot() { if [ -n "$BENCH" ]; then "$BENCH" dx0-nightly "$0" --_slot "$@"; else slot "$@"; fi; }
 log() { printf '%s %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 
-# --- Cleaning up ---------------------------------------------------------------
-# A compute leg's compose project, every profile and overlay it may have used,
-# with its volumes. Only that project: never a prune, never another stack.
-clean_compute() {
-  local project=$1
-  # shellcheck source=conformance/compute/lib.sh
-  (
-    . "$ROOT/conformance/compute/lib.sh"
-    export OC_PROJECT=$project OC_NETWORK=${project}_default
-    export OC_COMPOSE_EXTRA=$ROOT/conformance/compute/airflow/compose.test.yaml
-    oc_compose --txn --profile temporal --profile dbos --profile airflow --profile rustfs \
-      down -v --remove-orphans --timeout 10 >/dev/null 2>&1
-  ) || true
-}
-# The harness's own named volumes (Temporal's source and Go cache) and the
-# Git DAG repository volume; removed after the run unless --keep.
-clean_volumes() {
-  local rt v
-  rt=$(command -v docker || command -v podman) || return 0
-  for v in $("$rt" volume ls -q 2>/dev/null | grep -E '^(dx0-temporal-src-|dx0-gocache$|ln-[a-z0-9-]+_)'); do
-    "$rt" volume rm -f "$v" >/dev/null 2>&1 || true
-  done
-}
-
 # --- Running a leg -------------------------------------------------------------
 SUMMARY="$RESULTS/summary.jsonl"
 : >"$SUMMARY"
@@ -133,37 +85,36 @@ failed=0
 
 run_leg() {
   local name=$1 kind=$2 cmd=$3 build=${4:-} dir rc t0 t1
-  dir="$RESULTS/compute-$name"
+  dir="$RESULTS/$name"
   rm -rf "$dir"
   mkdir -p "$dir"
   log "---- $name ($kind): $cmd"
   t0=$(date +%s)
-  if [ "$kind" = compute ]; then
-    local project="ln-$name"
-    clean_compute "$project"
-    # Each leg in a project of its own, beside any running stack.
-    ( export OC_OUT=$dir OC_PROJECT=$project OC_NETWORK=${project}_default
-      exec_slot bash -c "set -e; cd '$ROOT'; $cmd" ) >"$dir/leg.log" 2>&1
-    rc=$?
-    if [ "$KEEP" = 0 ]; then clean_compute "$project"; fi
-  else
-    rc=0
-    if [ -n "$build" ]; then
-      ( slot bash -c "set -e; cd '$ROOT'; $build" ) >"$dir/build.log" 2>&1 || rc=$?
-    fi
-    if [ "$rc" = 0 ]; then
-      ( exec_slot bash -c "set -e; cd '$ROOT'; $cmd" ) >"$dir/leg.log" 2>&1
-      rc=$?
-    else
-      cp "$dir/build.log" "$dir/leg.log"
-    fi
-    # One JUnit case per cargo leg, so the summary and the matrix agree.
-    if [ "$rc" = 0 ]; then
-      python3 "$ROOT/scripts/compute/junit.py" add "$dir/$name.junit.xml" "nightly-$name" "$name" pass ""
-    else
-      python3 "$ROOT/scripts/compute/junit.py" add "$dir/$name.junit.xml" "nightly-$name" "$name" fail "$(tail -n 20 "$dir/leg.log")"
-    fi
+  rc=0
+  if [ -n "$build" ]; then
+    ( slot bash -c "set -e; cd '$ROOT'; $build" ) >"$dir/build.log" 2>&1 || rc=$?
   fi
+  if [ "$rc" = 0 ]; then
+    ( exec_slot bash -c "set -e; cd '$ROOT'; $cmd" ) >"$dir/leg.log" 2>&1
+    rc=$?
+  else
+    cp "$dir/build.log" "$dir/leg.log"
+  fi
+  # One JUnit case per leg.
+  python3 - "$dir/$name.junit.xml" "nightly-$name" "$name" "$rc" "$dir/leg.log" <<'PY'
+import sys
+from xml.sax.saxutils import escape, quoteattr
+out, suite, case, rc, log = sys.argv[1:6]
+failed = rc != "0"
+body = ""
+if failed:
+    tail = "".join(open(log, encoding="utf-8", errors="replace").readlines()[-20:])
+    body = f'<failure message="exit {rc}">{escape(tail)}</failure>'
+with open(out, "w", encoding="utf-8") as f:
+    f.write('<?xml version="1.0" encoding="UTF-8"?>\n')
+    f.write(f'<testsuite name={quoteattr(suite)} tests="1" failures="{int(failed)}">'
+            f'<testcase name={quoteattr(case)}>{body}</testcase></testsuite>\n')
+PY
   t1=$(date +%s)
   echo "$rc" >"$dir/leg.exit"
   python3 - "$SUMMARY" "$name" "$kind" "$cmd" "$rc" "$((t1 - t0))" "$dir" <<'PY'
@@ -198,15 +149,4 @@ print(f"summary: {len(legs)} legs, {len(out['failed'])} failed: {', '.join(out['
 PY
 rm -f "$SUMMARY"
 
-if [ "$MATRIX" = 1 ]; then
-  # Only the durable section is rendered from these results; the Temporal
-  # gateway's section keeps its own committed run (DX1 Task 11).
-  python3 "$ROOT/scripts/compute/matrix.py" durable --junit-dir "$RESULTS" --run-label "$LABEL" \
-    --splice "$ROOT/docs/guides/compute/compatibility.md" &&
-    log "matrix: docs/guides/compute/compatibility.md regenerated ($LABEL)"
-  python3 "$ROOT/scripts/compute/matrix.py" durable --junit-dir "$RESULTS" --run-label "$LABEL" \
-    --out "$RESULTS/compatibility-durable.md" >/dev/null
-fi
-
-if [ "$KEEP" = 0 ]; then clean_volumes; fi
 exit "$failed"

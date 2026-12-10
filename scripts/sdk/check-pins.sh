@@ -15,7 +15,7 @@
 #      on the day it runs;
 #   3. a buf template references a plugin the lock file does not list, so a new
 #      tool cannot arrive unpinned;
-#   4. a library pin the lock file records (npm, PyPI, go.mod, Cargo.toml) has
+#   4. a library pin the lock file records (npm, PyPI, Cargo.toml) has
 #      moved away from the locked version, or has been loosened to a range;
 #   5. a lock row has no integrity, because "pinned" without one is a version
 #      and not a pin.
@@ -201,19 +201,6 @@ check_pypi() {
   done
 }
 
-check_go() {
-  [ -f sdks/go/go.mod ] || return 0
-  local id version
-  while read -r id version; do
-    awk -v id="$id" -v version="$version" '
-      $1 == "require" { inblock = 1 }
-      inblock && $1 == id && $2 == version { found = 1 }
-      /^\)/ { inblock = 0 }
-      END { exit found ? 0 : 1 }
-    ' sdks/go/go.mod || fail "sdks/go/go.mod does not require $id at exactly $version"
-  done < <(locked_rows go)
-}
-
 # Cargo.toml carries a caret requirement, which is a range; Cargo.lock carries
 # the resolved version and its checksum. The lockfile is therefore both the pin
 # and the integrity, and that is what is compared.
@@ -259,7 +246,6 @@ check_all() {
   fi
   check_npm
   check_pypi
-  check_go
   check_crates
   check_buf_cli
 }

@@ -6,11 +6,11 @@
 
 Status: **Approved** (owner defaults, 2026-10-02: "do suggested for all") · 2026-10-02. Source: three owner rulings. On 2026-10-01 the owner wrote "loams multitenant also fully opensource using knative and for gitops clever cloud, for auth Authentik so no paid plan" and "all run on cloudflare using byoc". On 2026-10-02 the owner narrowed them: keep the hosted Loams Cloud private, allow Knative in OSS without metering, and move the Cloudflare and OpenRTB designs and other commercial components to private repositories. This document applies the 2026-10-02 ruling. It does **not** reopen the open-core boundary (D220), which stays as approved on 2026-09-29.
 
-It turns the ruling into decisions **D440–D459** and open questions **Q440–Q453** (Q454–Q459 are reserved and unused). The owner approved them on 2026-10-02 ("do suggested for all"). Plans: [MT1](../plans/2026-10-02-mt1-authentik-identity.md) (Authentik identity), [MT2](../plans/2026-10-02-mt2-knative.md) (Knative Serving and Eventing) and [MT3](../plans/2026-10-02-mt3-gitops-clever.md) (GitOps).
+It turns the ruling into decisions **D440–D459** and open questions **Q440–Q453** (Q454–Q459 are reserved and unused). The owner approved them on 2026-10-02 ("do suggested for all"). Plans: [MT1](../plans/2026-10-02-mt1-authentik-identity.md) (Authentik identity), MT2 (Knative Serving and Eventing) and [MT3](../plans/2026-10-02-mt3-gitops-clever.md) (GitOps).
 
 **Amends** [§19](19-console-identity-and-agents.md) (the IdP in front of Loams), [§22](22-showcase-suite.md) (D-SC-3: the suite's IdP), [§24](24-cpu-time-runtime.md) (a Knative runner for the `http-port` contract), [§25](25-clever-cloud-stack.md) (what "GitOps from Clever Cloud" means; new sync waves) and [§27](27-usage-hooks.md) (Knative pods under the hooks contract, with no meter). **Narrows** D111 (the unified auth plan) and D221 (SAML is brokered through Authentik, not Keycloak). The private side of the same ruling (the hosted Loams Cloud on Cloudflare, the protocol gateway, the Cloudflare target, the metering ledger) is designed in `loams-platform`. This repository does not depend on it.
 
-> **Amended 2026-10-02 (later the same day) by [§41](41-multitenant-byoc-control-plane.md) (D540, D541, D548, owner open-core ruling).** The owner ruled that the **Loams Multitenant BYOC Control Plane with GitOps** (multi-tenancy, Knative, Argo CD GitOps with Clever Cloud's operator fork, Authentik, BYOC) is **open source**, and that metering and the commercial APIs are private because **integrity** is the security principle. This document's non-goals that left "multi-org control planes and BYOC management" to `loams-platform` (§2.2, D440's first sentence, §3.3's last clause, MT3's last table, §7) are **superseded**: those are goals of §41. "No metering in this repository" (D444) **stands**, with integrity as the reason. §27's references to a CloudEvents form and a usage reporter are superseded by D548.
+> **Amended 2026-10-02 (later the same day) by §41 (D540, D541, D548, owner open-core ruling).** The owner ruled that the **Loams Multitenant BYOC Control Plane with GitOps** (multi-tenancy, Knative, Argo CD GitOps with Clever Cloud's operator fork, Authentik, BYOC) is **open source**, and that metering and the commercial APIs are private because **integrity** is the security principle. This document's non-goals that left "multi-org control planes and BYOC management" to `loams-platform` (§2.2, D440's first sentence, §3.3's last clause, MT3's last table, §7) are **superseded**: those are goals of §41. "No metering in this repository" (D444) **stands**, with integrity as the reason. §27's references to a CloudEvents form and a usage reporter are superseded by D548.
 
 Markers: **(verify)** means not checked against a primary source; the task that depends on it checks it first. **(estimate)** means computed, not measured. Every version, licence and status claim with a date was read on 2026-10-02 from the source named in §13.
 
@@ -54,7 +54,7 @@ Markers: **(verify)** means not checked against a primary source; the task that 
 
 ### 2.2 Non-goals
 
-- **Metering and billing.** These stay in `loams-platform` (D190, D440, D548). *Superseded 2026-10-02 (D540): multi-org control planes and BYOC management, listed here as non-goals, are now goals of [§41](41-multitenant-byoc-control-plane.md) and open source.*
+- **Metering and billing.** These stay in `loams-platform` (D190, D440, D548). *Superseded 2026-10-02 (D540): multi-org control planes and BYOC management, listed here as non-goals, are now goals of §41 and open source.*
 - **Running Loams on Cloudflare.** The Cloudflare target is a commercial component in `loams-platform` (D440). The `Fs` trait's portable part stays here, in §36.
 - **Replacing the node supervisor** with Knative for T0 and T1 (D441).
 - **Replacing Loams streams with Knative Eventing** (D445).
@@ -305,7 +305,7 @@ Knative graduated in the CNCF on 2025-10-08 (CNCF announcement).
 | Plan | Scope | Depends on |
 |---|---|---|
 | [MT1](../plans/2026-10-02-mt1-authentik-identity.md) | Authentik blueprints and the CI guard; the gateway's OIDC sign-in against Authentik; the RFC 8693 exchange for Loams tokens; groups → teams → OpenFGA tuples; `loams login` with device code; the showcase moves from Keycloak | §19's M2 identity work (the token endpoint, sessions); D66's outbox |
-| [MT2](../plans/2026-10-02-mt2-knative.md) | `loams-runner-knative`; per-namespace tenancy in `loams-operator`; Kourier routing from the gateway; `loams-knative-source`; the Knative sink docs; usage-hook conformance with no meter | RN1 Tasks 1–3 (the trait); `loams-operator` (D185) |
+| MT2 | `loams-runner-knative`; per-namespace tenancy in `loams-operator`; Kourier routing from the gateway; `loams-knative-source`; the Knative sink docs; usage-hook conformance with no meter | RN1 Tasks 1–3 (the trait); `loams-operator` (D185) |
 | [MT3](../plans/2026-10-02-mt3-gitops-clever.md) | New waves and health checks; the Authentik and Knative `Application`s; the Flux layout; the k3s small profile; CKE variant | MT1 Task 1, MT2 Task 1; §25's layout |
 
 MT, like tracks R, D, J and GT, interleaves on the one-build machine: one cargo build at a time. MT1 and MT3 are mostly YAML and e2e scripts; MT2 adds two crates outside `loams`'s default features.

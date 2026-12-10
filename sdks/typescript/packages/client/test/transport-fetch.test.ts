@@ -68,9 +68,9 @@ describe('Loams over a custom fetch', () => {
       transportOptions: { fetch: refuse(seen) },
       maxRetries: 0,
     });
-    await expect(loams.live.admin.deploy({})).rejects.toThrow();
+    await expect(loams.admin.projects.create({})).rejects.toThrow();
     expect(seen).toHaveLength(1);
-    expect(seen[0]!.url).toBe('http://loams.test/loams.live.v1.LiveAdminService/Deploy');
+    expect(seen[0]!.url).toBe('http://loams.test/loams.admin.v1.ProjectService/CreateProject');
   });
 
   it('sends redirect manual end to end when running in workerd', async () => {
@@ -78,7 +78,7 @@ describe('Loams over a custom fetch', () => {
     const seen: { url: string; redirect?: RequestRedirect }[] = [];
     vi.stubGlobal('fetch', refuse(seen));
     const loams = new Loams({ endpoint: 'http://loams.test', maxRetries: 0 });
-    await expect(loams.live.admin.deploy({})).rejects.toThrow();
+    await expect(loams.admin.projects.create({})).rejects.toThrow();
     expect(seen[0]!.redirect).toBe('manual');
   });
 });

@@ -61,12 +61,3 @@ cargo_package(
         "-Wclippy::unwrap_used",
     ],
 )
-
-export_file(
-    name = "file=src+keys.rs",
-    src = "src/keys.rs",
-    mode = "reference",
-    visibility = [
-        "PUBLIC",
-    ],
-)

@@ -8,18 +8,9 @@
 # Pages that still run on fixtures come in with demo.yml, under the console's
 # "Demo data" toggle.
 
-- id: deployments
-  disabled: true
 - insert:
-    - id: live
-      name: '@loams/plugin-live'
-      # No desktop bridge in a browser: the Live page then explains the stack in words.
-      # Its Deployments page talks to the engine's LiveAdminService (main port, LV1 Task 12).
-      inject: [platform, router, slots, transport]
     - id: graph
       name: '@loams/plugin-graph'
-    - id: house
-      name: '@loams/plugin-house'
     # The data pages (B3): collections over loams.collection.v1 (Connect) plus the
     # REST SQL route, and streams and links over the native REST routes, both on the
     # engine's main port. Neither uses the desktop bridge, so the rows leave it out.
@@ -29,15 +20,3 @@
     - id: streams
       name: '@loams/plugin-streams'
       inject: [router, slots, platform]
-    # Durable execution over the engine's main port: `POST /durable/` is the embedded
-    # Resonate server's protocol endpoint behind the engine's auth (B12). No desktop
-    # bridge here, so the row leaves `desktop` out of `inject`.
-    - id: durable
-      name: '@loams/plugin-durable'
-      inject: [router, slots, platform]
-    # The software factory (SF1 amendment F1-F5): its panels read through Studio's
-    # bridge to the selected agentd host (`studio.factory`), so it starts once Studio
-    # has; an app opens in a new tab, and credentials are configured on the desktop.
-    - id: factory
-      name: '@loams/plugin-factory'
-      inject: [studio.factory, platform, router, slots, transport]

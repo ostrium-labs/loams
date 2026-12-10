@@ -7,13 +7,11 @@ on .github/workflows/ci.yml, both of which this script runs:
 - every_sdk_dir_has_a_job: each language directory `sdks/<lang>` (all but
   conformance, fixtures and templates) has a job named `sdk-<lang>`, and
   each such job has a directory.
-- only_wave1_is_required: every wave 1 job (D614: TypeScript, Python, Go,
-  Rust) is in `required.needs`, and no wave 2 or 3 job is, except C++, C# and
-  Swift. Those three were made required before API2 and API2-Q2 says they
-  should not be; the plan's "Rulings made during execution" leaves that to
-  the owner, and GRANDFATHERED goes when the owner rules.
+- only_wave1_is_required: every wave 1 job is in `required.needs`, and no
+  other SDK job is. Since the enterprise search cut (2026-12-09) the
+  supported SDKs are TypeScript and Python, and both are wave 1.
 
-It also checks that every wave 2 and 3 job reports a nightly failure as an
+It also checks that any job outside wave 1 reports a nightly failure as an
 issue (Task 19: "A nightly failure opens or updates one issue per language").
 
 The workflow is read line by line rather than with a YAML library so that the
@@ -30,9 +28,9 @@ import sys
 import tempfile
 
 NOT_LANGUAGES = {"conformance", "fixtures", "templates"}
-WAVE1 = {"typescript", "python", "go", "rust"}
-# Required before API2-Q2; see the module docstring.
-GRANDFATHERED = {"cpp", "csharp", "swift"}
+WAVE1 = {"typescript", "python"}
+# SDK jobs outside wave 1 that are required anyway (none since the 2026-12-09 cut).
+GRANDFATHERED: set[str] = set()
 NIGHTLY_ISSUE_SCRIPT = "scripts/ci/sdk-nightly-issue.sh"
 SELF_TEST_NOTE = "check-sdk-jobs: self-test passed"
 
@@ -164,9 +162,10 @@ def self_test():
             if needle not in text:
                 raise AssertionError(f"{name}: expected {needle!r} in {failures}")
 
-    global WAVE1
-    saved = WAVE1
+    global WAVE1, GRANDFATHERED
+    saved = WAVE1, GRANDFATHERED
     WAVE1 = {"go"}
+    GRANDFATHERED = {"swift"}
     try:
         base = ["go", "ruby", "conformance", "fixtures", "templates"]
         expect("clean", check(tree(base, FIXTURE_WORKFLOW)))
@@ -192,7 +191,7 @@ def self_test():
                check(tree(base, FIXTURE_WORKFLOW.replace("      issues: write\n", ""))),
                "without `issues: write`")
     finally:
-        WAVE1 = saved
+        WAVE1, GRANDFATHERED = saved
     print(SELF_TEST_NOTE)
 
 
@@ -209,7 +208,7 @@ def main():
         print(f"check-sdk-jobs: {failure}", file=sys.stderr)
     if failures:
         return 1
-    print("check-sdk-jobs: every SDK has a job; required.needs holds wave 1 (and C++, C#, Swift)")
+    print("check-sdk-jobs: every SDK has a job; required.needs holds wave 1")
     return 0
 
 

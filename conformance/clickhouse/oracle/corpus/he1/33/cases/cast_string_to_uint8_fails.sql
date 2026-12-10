@@ -1,1 +1,0 @@
-SELECT CAST('abc' AS UInt8)

@@ -9,7 +9,7 @@ import {
 	PREVIEW_CH,
 	type PreviewViewState,
 } from "../../shared/contracts";
-import { clampBounds, isFocusConsoleKey } from "../factory/embed-model";
+import { clampBounds, isFocusConsoleKey } from "./bounds";
 import {
 	isPreviewUrl,
 	previewDownload,
@@ -27,7 +27,7 @@ const bad = (message: string): IpcResult<never> => ({
 /**
  * Studio's Preview tab on the desktop (design §53 §5.8; SD1 Task 26): one
  * WebContentsView inside the console's window, placed over the rect the tab reports,
- * as D678 places the factory apps. It runs in `persist:studio-preview` with no preload,
+ * running in `persist:studio-preview` with no preload,
  * sandboxed, and the policy in ./policy: the console's origin, bridge and token are
  * never in reach of a dev server's page.
  */

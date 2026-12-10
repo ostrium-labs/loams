@@ -50,7 +50,7 @@ function manifest(name: string, requires: Record<string, unknown>) {
   };
 }
 
-/** A plugin with a page and a nav item, like @loams/plugin-house. */
+/** A plugin with a page and a nav item, like @loams/plugin-graph. */
 function pageWithNav(id: string): PluginModule {
   return {
     inject: ['slots'],
@@ -73,17 +73,17 @@ function pageWithNav(id: string): PluginModule {
 }
 
 const modules: ModuleTable = {
-  '@loams/plugin-analytics': async () => pageWithNav('analytics'),
+  '@loams/plugin-graph': async () => pageWithNav('graph'),
   '@loams/plugin-newer': async () => pageWithNav('newer'),
   '@loams/plugin-plain': async () => pageWithNav('plain'),
 };
 const manifests = [
-  manifest('@loams/plugin-analytics', { api: ['loams.house.v1'] }),
+  manifest('@loams/plugin-graph', { api: ['loams.graph.v1'] }),
   manifest('@loams/plugin-newer', { engine: MOCK_SERVER_VERSION }),
   manifest('@loams/plugin-plain', {}),
 ];
 const catalog = [
-  { id: 'analytics', name: '@loams/plugin-analytics' },
+  { id: 'graph', name: '@loams/plugin-graph' },
   { id: 'newer', name: '@loams/plugin-newer' },
   { id: 'plain', name: '@loams/plugin-plain' },
 ];
@@ -91,7 +91,7 @@ const settle = () => new Promise((r) => setTimeout(r, 20));
 
 /** The engine N (the newest release) and N−1. */
 const ENGINES = {
-  n: { serverVersion: MOCK_SERVER_VERSION, apiVersions: ['loams.instance.v1', 'loams.house.v1'] },
+  n: { serverVersion: MOCK_SERVER_VERSION, apiVersions: ['loams.instance.v1', 'loams.graph.v1'] },
   previous: { serverVersion: MIN_ENGINE, apiVersions: ['loams.instance.v1'] },
 };
 
@@ -132,13 +132,13 @@ describe('capabilities', () => {
 
   it('console_supports_previous_engine', async () => {
     const n = await bootOn(ENGINES.n);
-    expect(n.pages).toEqual(['analytics', 'newer', 'plain']);
+    expect(n.pages).toEqual(['graph', 'newer', 'plain']);
     await n.handle.dispose();
     // N−1: no route of a service it lacks, and nothing that needs N.
     const previous = await bootOn(ENGINES.previous);
     expect(previous.pages).toEqual(['plain']);
     const reasons = Object.fromEntries(previous.handle.plugins().map((p) => [p.id, p.reason]));
-    expect(reasons.analytics).toBe('the engine does not serve loams.house.v1');
+    expect(reasons.graph).toBe('the engine does not serve loams.graph.v1');
     expect(reasons.newer).toBe(
       `needs engine ${MOCK_SERVER_VERSION} or later (the engine is ${MIN_ENGINE})`,
     );
@@ -151,7 +151,7 @@ describe('capabilities', () => {
     expect(previous.nav).toEqual(['plain']);
     await previous.handle.dispose();
     const n = await bootOn(ENGINES.n);
-    expect(n.nav).toContain('analytics');
+    expect(n.nav).toContain('graph');
     await n.handle.dispose();
   });
 
@@ -161,21 +161,21 @@ describe('capabilities', () => {
       instanceName: 'x',
       serverVersion,
       features: {},
-      apiVersions: ['loams.house.v1'],
-      has: (api) => api === 'loams.house.v1',
+      apiVersions: ['loams.graph.v1'],
+      has: (api) => api === 'loams.graph.v1',
       ...extra,
     });
     expect(capabilities(flags(MIN_ENGINE)).supported).toBe(true);
     const old = capabilities(flags('0.1.0-preview.1'));
     expect(old).toMatchObject({ supported: false, reason: 'too-old' });
-    expect(old.has('loams.house.v1')).toBe(false);
+    expect(old.has('loams.graph.v1')).toBe(false);
     expect(capabilities(flags('', { instanceError: 'unimplemented' })).reason).toBe('no-instance');
     expect(capabilities(undefined).reason).toBe('no-instance');
     // An engine that cannot be reached is not called old.
     expect(capabilities(flags('', { instanceError: 'unreachable' })).supported).toBe(true);
     // A local build's version is not refused.
     expect(capabilities(flags('dev')).supported).toBe(true);
-    expect(capabilities(flags(MIN_ENGINE)).has('loams.house.v1', MOCK_SERVER_VERSION)).toBe(false);
+    expect(capabilities(flags(MIN_ENGINE)).has('loams.graph.v1', MOCK_SERVER_VERSION)).toBe(false);
   });
 
   it('an engine without GetInstance is flagged unimplemented', async () => {

@@ -31,10 +31,10 @@ describe('review fixes', () => {
     const root = new Root();
     const errors: unknown[] = [];
     await root.plugin({
-      name: 'jobs',
+      name: 'collections',
       apply(c: Context) {
-        const g = guard(c, [], 'jobs');
-        g.provide('jobs.queues', { ok: true });
+        const g = guard(c, [], 'collections');
+        g.provide('collections.names', { ok: true });
         try {
           g.provide('session', {});
         } catch (e) {
@@ -42,7 +42,7 @@ describe('review fixes', () => {
         }
       },
     });
-    expect(root.get('jobs.queues')).toEqual({ ok: true });
+    expect(root.get('collections.names')).toEqual({ ok: true });
     expect(errors[0]).toBeInstanceOf(GuardError);
   });
 
@@ -97,7 +97,7 @@ describe('review fixes', () => {
       { server: 'x' },
       { server: { kind: 'eval', ref: 'x' } },
       { server: { kind: 'function', ref: 'x', extra: 1 } },
-      { requires: { console: '^1', api: ['jobs'] } },
+      { requires: { console: '^1', api: ['collections'] } },
       { requires: { other: true } },
     ]) {
       expect(() => validateManifest(pkg('@loams/plugin-x', bad))).toThrow(ManifestError);

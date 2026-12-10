@@ -14,8 +14,6 @@ pub const ENV_PREFIX: &str = "LOAMS_DESKTOP_";
 pub const UNIX_DATA_DIR: &str = ".loams-desktop";
 /// The chat that drives the platform agents (owner ruling, 2026-10-02).
 pub const BOT_NAME: &str = "Loams Bot";
-/// The loop Loams Bot drives (owner ruling, 2026-10-02).
-pub const FACTORY_NAME: &str = "Loams Software Factory";
 /// Reverse-DNS application id (Linux app id, macOS bundle id, Windows AUMID).
 pub const APP_ID: &str = "dev.loams.desktop";
 /// The public OAuth client id of the desktop application at the identity

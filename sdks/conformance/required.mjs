@@ -13,7 +13,7 @@
 // `manifest.json` with `required: true`. There is exactly one permitted skip:
 //
 //   a fixture marked `transport: grpc-only`, on the Connect-unary fallback
-//   transport (D613 — Ruby and PHP hosts without a native gRPC extension).
+//   transport (D613, for a host without a native gRPC extension).
 //
 // Everything else fails. In particular:
 //
@@ -86,78 +86,6 @@ export const LANGUAGES = {
     runOne: ['python', ['-m', 'pytest', '-k']],
     runAll: ['python', ['-m', 'pytest']],
   },
-  go: {
-    dir: 'sdks/go',
-    verified: true,
-    runOne: ['go', ['test', '-run']],
-    runAll: ['go', ['test', './...']],
-  },
-  rust: {
-    dir: 'sdks/rust',
-    verified: true,
-    runOne: ['cargo', ['test', '--', '--exact']],
-    runAll: ['cargo', ['test']],
-  },
-  swift: {
-    dir: 'sdks/swift',
-    verified: true,
-    runOne: ['swift', ['test', '--filter']],
-    runAll: ['swift', ['test']],
-  },
-  kotlin: {
-    dir: 'sdks/kotlin',
-    verified: true,
-    runOne: ['bash', ['./build.sh', 'test', '-t']],
-    runAll: ['bash', ['./build.sh', 'test']],
-  },
-  java: {
-    dir: 'sdks/java',
-    verified: true,
-    // Not Gradle: neither mvn nor gradle is installed on the machines this SDK
-    // is developed on, so sdks/java/build.sh is plain javac/java plus curl and
-    // a JDK is the only requirement. `./gradlew test` named a command that does
-    // not exist in this SDK, so the entry could only ever have failed if a CI
-    // job ever started running it.
-    runOne: ['./build.sh', ['test', '-t']],
-    runAll: ['./build.sh', ['test']],
-  },
-  csharp: {
-    dir: 'sdks/csharp',
-    verified: true,
-    runOne: ['dotnet', ['test', '-c', 'Release', '--filter']],
-    runAll: ['dotnet', ['test', '-c', 'Release']],
-  },
-  dart: {
-    dir: 'sdks/dart',
-    verified: true,
-    runOne: ['dart', ['test', '--name']],
-    runAll: ['dart', ['test']],
-  },
-  ruby: {
-    dir: 'sdks/ruby',
-    verified: true,
-    runOne: ['bundle', ['exec', 'rake', 'test:run', 'TESTOPTS=--name']],
-    runAll: ['bundle', ['exec', 'rake', 'test']],
-  },
-  php: {
-    dir: 'sdks/php',
-    verified: true,
-    runOne: ['php', ['vendor/bin/phpunit', '--filter']],
-    runAll: ['php', ['vendor/bin/phpunit']],
-  },
-  cpp: {
-    dir: 'sdks/cpp',
-    sources: 'sdks/cpp',
-    verified: true,
-    runOne: ['ctest', ['--test-dir', 'build', '-R']],
-    runAll: ['ctest', ['--test-dir', 'build', '--output-on-failure']],
-  },
-  objc: {
-    dir: 'sdks/objc',
-    verified: true,
-    runOne: ['swift', ['test', '--disable-swift-testing', '--filter']],
-    runAll: ['swift', ['test', '--disable-swift-testing']],
-  },
 };
 
 /**
@@ -205,18 +133,9 @@ export const APP_FIXTURE_TESTS = {
 };
 
 /** The languages whose facade is written by hand (or read from the descriptor
- * set) and so must also check it against `facade-index.json`. */
-export const INDEX_CHECKED = new Set([
-  'csharp',
-  'cpp',
-  'swift',
-  'java',
-  'kotlin',
-  'ruby',
-  'php',
-  'dart',
-  'objc',
-]);
+ * set) and so must also check it against `facade-index.json`. TypeScript and
+ * Python both generate theirs, so the set is empty. */
+export const INDEX_CHECKED = new Set([]);
 
 /**
  * Checks a language against the app suite (`check-languages --suite app`):

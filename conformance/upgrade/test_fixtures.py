@@ -8,13 +8,12 @@ import pytest
 
 import fixtures
 import run
-from fixtures import collections, graph, house, live
+from fixtures import collections, graph
 from lib import Stack
 
 
 def stack_on(engine, closed_port):
-    return Stack(engine=engine.url, qdrant=closed_port, es=closed_port, durable=closed_port,
-                 tidb="127.0.0.1:1", pg=None, key=None)
+    return Stack(engine=engine.url, qdrant=closed_port, es=closed_port, key=None)
 
 
 # Everything but the stream and link API, which the fake does not have.
@@ -36,8 +35,7 @@ def test_write_then_check_on_same_release_passes(engine, closed_port):
 
 @pytest.mark.skipif(not os.environ.get("LOAMS_UPGRADE_ENGINE"), reason="needs LOAMS_UPGRADE_ENGINE (a running stack)")
 def test_write_then_check_on_a_real_stack():
-    stack = Stack(engine=os.environ["LOAMS_UPGRADE_ENGINE"], key=os.environ.get("LOAMS_API_KEY"),
-                  tidb=os.environ.get("LOAMS_UPGRADE_TIDB", "tidb:4000"))
+    stack = Stack(engine=os.environ["LOAMS_UPGRADE_ENGINE"], key=os.environ.get("LOAMS_API_KEY"))
     state = run.write(stack)
     assert run.check(stack, state) == []
 
@@ -55,24 +53,13 @@ def test_skips_products_the_previous_release_lacks(engine, closed_port):
     stack = stack_on(engine, closed_port)
     state = run.write(stack, PRODUCTS)
     products = state["products"]
-    for name in ("graph", "live", "house"):
+    for name in ("graph",):
         assert products[name]["status"] == "skipped", products[name]
         assert "does not serve" in products[name]["reason"]
-    for name in ("qdrant", "es", "durable", "postgres", "keys", "sql"):
+    for name in ("qdrant", "es", "keys"):
         assert products[name]["status"] == "skipped", products[name]
     # Skipped products are not checked.
     assert run.check(stack, state, products=PRODUCTS) == []
     # Served, the same release writes them.
     engine.api_versions.append("loams.graph.v1")
     assert graph.NAME in [m.NAME for m in fixtures.ALL]
-
-
-def test_house_fixture_uses_ddl_until_insert_ships():
-    ddl = house.statements(insert=False)
-    assert ddl and all(not s.upper().startswith("INSERT") for s in ddl)
-    assert any(s.startswith("CREATE TABLE") for s in ddl)
-    assert any(s.upper().startswith("INSERT") for s in house.statements(insert=True))
-    # The release says when its House takes INSERT.
-    assert Stack(instance={"features": {"house.insert": True}}).feature("house.insert")
-    assert not Stack(instance={"features": {}}).feature("house.insert")
-    assert live.NAME == "live"

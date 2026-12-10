@@ -14,6 +14,4 @@
 
 - [[Ecosystem and partners]]
 - [[Building a product on Loams]]
-- [[Deploy buttons]]
-- [[Marketplace developer guide]]
 - [[Release and signing]]

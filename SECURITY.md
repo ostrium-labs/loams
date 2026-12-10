@@ -17,7 +17,7 @@ If you cannot use GitHub, email **security@ostriumlabs.org**. Please don't put v
 
 Please include:
 
-- the affected component (for example a gateway, the log, the metastore, the query engine, Loams Live or Loams Durable) and the version or commit;
+- the affected component (for example a gateway, the log, the metastore, or the query engine) and the version or commit;
 - steps to reproduce, or a proof of concept;
 - your assessment of the impact, for example data exposure across namespaces, an authentication bypass, or loss of acknowledged writes.
 
@@ -32,9 +32,9 @@ Please include:
 Of particular interest:
 
 - isolation between tenants and namespaces;
-- authentication and authorization in any protocol gateway (native, Flight SQL, Qdrant, Elasticsearch, Postgres, Resonate);
+- authentication and authorization in any protocol gateway (native, Flight SQL, Qdrant, Elasticsearch);
 - handling of object-storage and TiKV credentials;
-- server-side request forgery, for example through durable task delivery targets;
+- server-side request forgery, for example through connector or webhook targets;
 - any path that could lose or corrupt acknowledged data.
 
 Out of scope: findings that need a compromised host or bucket, denial of service through unbounded requests on a loopback-bound, unauthenticated development server (the default for `loams dev`), and issues in third-party dependencies that are already public (please report those upstream; we track advisories with `cargo-deny`).

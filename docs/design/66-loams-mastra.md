@@ -4,13 +4,13 @@ Status: **Approved** · 2026-10-20 (the owner approved every decision and questi
 
 Builds on:
 - [§06](06-search-and-vector.md) §8 and the M1.4 plan: the Qdrant gateway and its divergence list (D112, D132–D137); the Elasticsearch gateway (D48, D57, D86, D87).
-- [§21](21-durable-execution.md) and [§14](14-durable-execution.md): Loams Durable, the embedded Resonate server (D138–D147, D262), plan [D1](../plans/2026-09-27-d1-durable-execution.md).
+- §21 and §14: Loams Durable, the embedded Resonate server (D138–D147, D262), plan D1.
 - [§44](44-unified-api-and-sdks.md) and plan [SDKP](../plans/2026-10-19-sdk-parity.md): the typed app modules of `@loams/client` (open PR #884), SQL and streams on Connect (P0b, P0c), durable out of the SDKs (SDKP-1, SDKP-8).
-- [§46](46-loams-postgres-production.md), [§51](51-loams-postgres-fork.md), [§57](57-loams-gateway.md): Loams Postgres (the Neon hard fork, D820), PgDog behind the gateway's `pg` module (D708, D1011).
+- §46, §51, §57: Loams Postgres (the Neon hard fork, D820), PgDog behind the gateway's `pg` module (D708, D1011).
 - [§52](52-loams-memory.md) and plan [MM1](../plans/2026-10-13-mm1-loams-memory.md): Loams Memory (D870–D891), MM1 Task 50 (`@loams/memory-mastra`, D886).
-- [§02](02-stream-engine.md) §7, [§49](49-loams-house-production.md): Streams (D72), OTLP logs only (D73), House pipes (D769).
+- [§02](02-stream-engine.md) §7, §49: Streams (D72), OTLP logs only (D73), House pipes (D769).
 - [§43](43-private-networking.md) and §65 §11.4: the engine is never on the public internet.
-- [§63](63-loams-meter.md), [§64](64-loams-infra-stack.md): the open-source and services model (D1119), usage events from services only (D1133).
+- §63, [§64](64-loams-infra-stack.md): the open-source and services model (D1119), usage events from services only (D1133).
 
 Research inputs (2026-10-20; the sources are listed in §16):
 - **R-SURF**, Mastra's interfaces, licence and adapters, read at `mastra-ai/mastra@5758ba045b01c407a7414b32dbbdf5480596b31d`.

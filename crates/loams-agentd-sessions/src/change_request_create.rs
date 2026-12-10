@@ -2,7 +2,7 @@
 //! pull request for a pushed branch.
 //!
 //! - **Forgejo** through its REST API, `POST /api/v1/repos/{owner}/{repo}/pulls`,
-//!   with the factory credential the daemon holds (§50 §12, D794, D795). The
+//!   with the Forgejo credential in the daemon's keyring (§50 §12, D794). The
 //!   token goes only to the host it was given for: the credential's base URL
 //!   must name the repository remote's host, over `https` (plain `http` only
 //!   on loopback). A Forgejo pull request has no draft flag; a draft is
@@ -33,7 +33,8 @@ use crate::source_control::{GitRemote, parse_git_remote};
 
 /// The keyring service of the daemon's secrets (§50 §12).
 pub const KEYRING_SERVICE: &str = "dev.loams.agentd";
-/// The Forgejo factory credential's token (`factory:<app>:<field>`).
+/// The Forgejo credential's token. The account keeps the name the retired
+/// software factory stored it under, so a stored credential still reads.
 pub const FORGEJO_TOKEN_ACCOUNT: &str = "factory:forgejo:token";
 /// Its base URL, kept beside the token until DD1 Task 22's store holds the
 /// non-secret part.

@@ -364,7 +364,6 @@ mod files;
 mod git;
 mod groups;
 mod harness;
-pub mod marketplace;
 mod notify;
 mod projects;
 mod queue;

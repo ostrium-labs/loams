@@ -15,7 +15,6 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-loams-iggy-smoke}"
-export LOAMS_POSTGRES_COMPOSE=./postgres-off.yaml
 unset COMPOSE_PROFILES IGGY_PASSWORD
 
 compose() { docker compose --env-file .env.example "$@"; }

@@ -33,16 +33,16 @@ const theme = new ThemeController({ read: () => 'dark', write: () => {} });
 const PAGES: [id: string, label: string, href: string, group: string][] = [
   ['overview', 'Overview', '/', 'Data'],
   ['data', 'Data explorer', '/data', 'Data'],
-  ['sql', 'SQL', '/sql', 'Data'],
-  ['deployments', 'Deployments', '/deployments', 'Compute'],
-  ['jobs', 'Jobs', '/jobs', 'Compute'],
+  ['namespaces', 'Namespaces', '/namespaces', 'Data'],
+  ['streams', 'Streams', '/streams', 'Data'],
+  ['pipelines', 'Pipelines', '/pipelines', 'Compute'],
   ['connectors', 'Connectors', '/connectors', 'Integrate'],
   ['git', 'Git', '/git', 'Integrate'],
   ['agents', 'Agents', '/projects/:project/agents', 'Project'],
   ['access', 'Access', '/projects/:project/access', 'Organisation'],
   ['teams', 'Teams', '/teams', 'Organisation'],
   ['audit', 'Audit log', '/audit', 'Organisation'],
-  ['metrics', 'Metrics', '/metrics', 'Operate'],
+  ['status', 'Status', '/status', 'Operate'],
 ];
 
 function setup(start = '/') {
@@ -72,8 +72,8 @@ afterEach(cleanup);
 
 describe('sidebar navigation (UI2)', () => {
   it('marks the current page with the one sliding chip', () => {
-    setup('/deployments');
-    const current = sidebar().getByRole('link', { name: 'Deployments' });
+    setup('/streams');
+    const current = sidebar().getByRole('link', { name: 'Streams' });
     expect(current.getAttribute('aria-current')).toBe('page');
     const chips = document.querySelectorAll('.lc-pages [data-slot="selection-indicator"]');
     expect(chips).toHaveLength(1);
@@ -81,25 +81,25 @@ describe('sidebar navigation (UI2)', () => {
   });
 
   it('opens and shuts the Pages group from its heading, and remembers it', async () => {
-    setup('/deployments');
+    setup('/streams');
     const heading = sidebar().getByRole('button', { name: 'Pages' });
     expect(heading.getAttribute('aria-expanded')).toBe('true');
     expect(document.getElementById(heading.getAttribute('aria-controls') ?? '')).not.toBeNull();
     fireEvent.click(heading);
     expect(heading.getAttribute('aria-expanded')).toBe('false');
-    await waitFor(() => expect(sidebar().queryByRole('link', { name: 'Deployments' })).toBeNull());
+    await waitFor(() => expect(sidebar().queryByRole('link', { name: 'Streams' })).toBeNull());
     expect(JSON.parse(localStorage.getItem('loams.shell.nav.collapsed') ?? '[]')).toEqual([
       'lc-pages',
     ]);
     cleanup();
-    setup('/deployments');
+    setup('/streams');
     expect(sidebar().getByRole('button', { name: 'Pages' }).getAttribute('aria-expanded')).toBe(
       'false',
     );
   });
 
   it('moves between rows with the arrow keys, Home and End, and shuts a group with Left', () => {
-    setup('/deployments');
+    setup('/streams');
     const rows = [...document.querySelectorAll<HTMLElement>('.lc-pages [data-nav-row]')];
     expect(rows[0]?.textContent).toBe('Pages');
     expect(rows.at(-1)?.textContent).toBe('All pages');
@@ -120,13 +120,13 @@ describe('sidebar navigation (UI2)', () => {
 
   it('says where pins come from when nothing is pinned', () => {
     writePinned(undefined, []);
-    setup('/deployments');
+    setup('/streams');
     expect(sidebar().getByText('No pinned pages')).toBeTruthy();
     expect(sidebar().getByRole('link', { name: 'All pages' })).toBeTruthy();
   });
 
   it("names the sidebar toggle's shortcut and controls the sidebar column", () => {
-    setup('/deployments');
+    setup('/streams');
     const toggle = screen.getByRole('button', { name: 'Hide sidebar' });
     expect(toggle.getAttribute('aria-keyshortcuts')).toBe('Control+B Meta+B');
     expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')?.className).toBe(

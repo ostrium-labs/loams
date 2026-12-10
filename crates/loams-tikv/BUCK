@@ -92,12 +92,3 @@ cargo_package(
         "-Wclippy::unwrap_used",
     ],
 )
-
-export_file(
-    name = "file=src+token.rs",
-    src = "src/token.rs",
-    mode = "reference",
-    visibility = [
-        "PUBLIC",
-    ],
-)

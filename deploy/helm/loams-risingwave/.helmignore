@@ -1,5 +1,0 @@
-# Not part of the packaged chart.
-ci/
-*.orig
-*.rej
-.DS_Store

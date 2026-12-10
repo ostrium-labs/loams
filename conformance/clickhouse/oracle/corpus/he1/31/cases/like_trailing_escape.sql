@@ -1,1 +1,0 @@
-SELECT 'ab' LIKE 'ab\\'

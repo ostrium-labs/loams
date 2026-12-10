@@ -14,15 +14,8 @@
 //! §8's `Query` — and `page_token` on `ScrollDocumentsRequest`. Tasks 5–8
 //! append `loams.sql.v1`, `loams.link.v1`, `loams.admin.v1`, `loams.auth.v1`
 //! and `loams.internal.v1`. GR1 Task 1 adds `loams.graph.v1` (design §48),
-//! PG2 Task 1 `loams.postgres.v1` (design §46 §4), GT1 Task 12
-//! `loams.repos.v1` (design §36 §19.10), and MM1 Task 1 `loams.memory.v1`
+//! GT1 Task 12 `loams.repos.v1` (design §36 §19.10), and MM1 Task 1 `loams.memory.v1`
 //! (design §52 §9.1).
-//!
-//! `loams.live.v1` is **not** here: R1's `loams-live-proto` already
-//! generates it, and a proto package's Rust types are generated exactly
-//! once in this workspace. The server reaches the `LiveService` trait through
-//! that crate; `loams-proto` is the crate the SDKs of Task 2 onwards build
-//! on.
 
 /// The proto files, as paths under the workspace's `proto/` directory.
 const FILES: &[&str] = &[
@@ -40,10 +33,6 @@ const FILES: &[&str] = &[
     // GR1 Task 1 and reworked by Task 2. Its Rust types used to come from
     // `fabric/`'s `loams-graph-proto`.
     "loams/graph/v1/graph.proto",
-    // Loams Postgres (design §46 §4, PG2 Task 1). The types only: the
-    // service is served by `pg-control` behind the `loams` feature
-    // `postgres` (PG2 Task 9), so the default server does not register it.
-    "loams/postgres/v1/postgres.proto",
     // Loams Git (design §36 §19.10, GT1 Task 12, ruling T0-10): the types are
     // always generated; `RepoService` is served by the `loams` feature `git`.
     // `workspaces`, `objects` and `env` are empty stubs that GT1 Tasks 25, 18
@@ -68,18 +57,6 @@ const FILES: &[&str] = &[
     "loams/auth/v1/auth.proto",
     "loams/sql/v1/sql.proto",
     "loams/stream/v1/stream.proto",
-    // Loams Meter (design §63 §17.1, ME1 Tasks 10 and 11): the customer,
-    // entitlement and plan services, served by the `meter` role (`loams-meter`).
-    "loams/meter/v1/customer.proto",
-    "loams/meter/v1/entitlement.proto",
-    "loams/meter/v1/plan.proto",
-    // ME1 Task 8: MeterService.QueryMeter over the House windows.
-    "loams/meter/v1/meter.proto",
-    // ME1 Task 14: webhooks, rules and deliveries.
-    "loams/meter/v1/notification.proto",
-    // ME1 Task 17: internal (`loams.meter.internal.v1`, D2202), between gates
-    // and counter owners; no SDK speaks it.
-    "loams/meter/internal/v1/lease.proto",
     // CT1 Task 3 (design §83 §6.3, D2310): the deployment CA's
     // `CertificateService` on `meta` nodes; internal, no SDK speaks it.
     "loams/ca/internal/v1/ca.proto",

@@ -235,9 +235,10 @@ export const CONSISTENCY_TOKEN_HEADER = 'loams-consistency-token';
 /**
  * The packages whose `namespace` field is a Loams namespace (R11) and whose
  * `consistency` field reads at a consistency token (R4). Other packages have
- * fields of the same name that mean something else: `loams.live.v1`'s
- * `CreateAppRequest.namespace` is free text naming an app's environment, and
- * must never be filled from, or refused for lack of, the client's default.
+ * fields of the same name that mean something else: `loams.operations.v1`'s
+ * `ListOperationsRequest.namespace` is left empty on purpose to mean every
+ * namespace the caller can see, and must never be filled from, or refused for
+ * lack of, the client's default.
  */
 export const APP_PACKAGES: ReadonlySet<string> = new Set([
   'loams.collection.v1',
@@ -331,9 +332,9 @@ export class CallInvoker {
     for (const method of Object.values(descriptor.method)) {
       // Whether this RPC takes an idempotency key is a property of its request
       // message, so it is read from the generated schema rather than inferred
-      // from the object a caller happened to build. A caller who omits an
-      // `optional` field still gets a key, and `MutateRequest` (which has one)
-      // is never confused with `DeployRequest` (which does not).
+      // from the object a caller happened to build. A caller who omits the
+      // field still gets a key, and `CreateKeyRequest` (which has one) is never
+      // confused with `RevokeKeyRequest` (which does not).
       const namespace = method.input.field.namespace;
       const pkg = descriptor.file.proto.package ?? '';
       const app = APP_PACKAGES.has(pkg);
@@ -566,7 +567,7 @@ export class CallInvoker {
     const asHeader = this.shape(binding).atLeast === undefined;
     const self = this;
     const refresh = this.tokenSource?.refresh?.bind(this.tokenSource);
-    // Synchronous, because `loams.live.watch(...)` has to hand back an
+    // Synchronous, because `loams.admin.audit.watch(...)` has to hand back an
     // `AsyncIterable` rather than a promise of one (design §44 §7.1). The
     // bearer is fetched when the caller first steps the stream rather than when
     // the call is made: a stream that never authenticates is not a stream.

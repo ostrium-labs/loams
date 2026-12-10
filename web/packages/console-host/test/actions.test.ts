@@ -22,9 +22,12 @@ import {
 } from '../src/index.js';
 
 const ADMISSIONS: Record<string, Admission> = {
-  jobs: {
-    actions: ['jobs.list', 'jobs.cancel'],
-    policy: { services: ['rpc.jobs'], permissions: ['jobs:read', 'operations:cancel'] },
+  collections: {
+    actions: ['collections.list', 'collections.cancel'],
+    policy: {
+      services: ['rpc.collections'],
+      permissions: ['collections:read', 'operations:cancel'],
+    },
   },
   ops: {
     actions: ['ops.drop'],
@@ -34,11 +37,11 @@ const ADMISSIONS: Record<string, Admission> = {
 
 function spec(over: Partial<ActionSpec> = {}): ActionSpec {
   return {
-    name: 'jobs.list',
-    plugin: 'jobs',
-    description: 'List the job queues.',
+    name: 'collections.list',
+    plugin: 'collections',
+    description: 'List the collections.',
     risk: 'read',
-    permission: 'jobs:read',
+    permission: 'collections:read',
     execute: async () => ['default', 'retry'],
     ...over,
   };
@@ -59,7 +62,7 @@ describe('the action registry', () => {
   it('registers_an_action_and_returns_its_disposer', () => {
     const registry = new ActionRegistry(ADMISSIONS);
     const dispose = registry.register(spec());
-    expect(registry.actions().map((a) => a.name)).toEqual(['jobs.list']);
+    expect(registry.actions().map((a) => a.name)).toEqual(['collections.list']);
 
     dispose();
     expect(registry.actions()).toEqual([]);
@@ -70,14 +73,16 @@ describe('the action registry', () => {
   it('is_non_transactional_so_a_refused_registration_keeps_the_earlier_ones', () => {
     const registry = new ActionRegistry(ADMISSIONS);
     registry.register(spec());
-    expect(() => registry.register(spec({ name: 'jobs.cancel', description: '' }))).toThrow();
-    expect(registry.actions().map((a) => a.name)).toEqual(['jobs.list']);
+    expect(() =>
+      registry.register(spec({ name: 'collections.cancel', description: '' })),
+    ).toThrow();
+    expect(registry.actions().map((a) => a.name)).toEqual(['collections.list']);
   });
 
   it('refuses_a_duplicate_name', () => {
     const registry = registryWith(spec());
     expect(() => registry.register(spec({ description: 'A second one.' }))).toThrow(
-      /"jobs.list" is already registered/,
+      /"collections.list" is already registered/,
     );
     expect(registry.actions()).toHaveLength(1);
   });
@@ -95,7 +100,13 @@ describe('the action registry', () => {
 
   it('refuses_an_empty_malformed_or_overlong_name', () => {
     const registry = new ActionRegistry(ADMISSIONS);
-    for (const name of ['', 'jobs list', 'jobs/list', 'jobs:list', 'x'.repeat(129)]) {
+    for (const name of [
+      '',
+      'collections list',
+      'collections/list',
+      'collections:list',
+      'x'.repeat(129),
+    ]) {
       expect(() => registry.register(spec({ name })), name).toThrow(/name/);
     }
     expect(registry.actions()).toEqual([]);
@@ -119,7 +130,9 @@ describe('the action registry', () => {
   it('refuses_an_unknown_permission', () => {
     const registry = new ActionRegistry(ADMISSIONS);
     expect(() =>
-      registry.register(spec({ permission: 'jobs:teleport' as unknown as 'jobs:read' })),
+      registry.register(
+        spec({ permission: 'collections:teleport' as unknown as 'collections:read' }),
+      ),
     ).toThrow(/unknown permission/);
   });
 
@@ -127,8 +140,8 @@ describe('the action registry', () => {
     // `slots` already fails this way (§37 §5.3); the manifest's `actions` list
     // is the same gate for the callable surface.
     const registry = new ActionRegistry(ADMISSIONS);
-    expect(() => registry.register(spec({ name: 'jobs.purge' }))).toThrow(
-      /jobs declares no action "jobs.purge"/,
+    expect(() => registry.register(spec({ name: 'collections.purge' }))).toThrow(
+      /collections declares no action "collections.purge"/,
     );
   });
 
@@ -156,13 +169,13 @@ describe('the action registry', () => {
     // No `permission` restated: the answer comes from METHOD_PERMISSIONS.
     const dispose = registry.register(
       spec({
-        name: 'jobs.cancel',
+        name: 'collections.cancel',
         method: { service: 'rpc.operations', method: 'cancelOperation' },
         permission: undefined,
         risk: 'write',
       }),
     );
-    const action = registry.get('jobs.cancel');
+    const action = registry.get('collections.cancel');
     expect(action?.permission).toBe('operations:cancel');
     expect(() => dispose()).not.toThrow();
 
@@ -170,9 +183,9 @@ describe('the action registry', () => {
     expect(() =>
       registry.register(
         spec({
-          name: 'jobs.cancel',
+          name: 'collections.cancel',
           method: { service: 'rpc.operations', method: 'cancelOperation' },
-          permission: 'jobs:read',
+          permission: 'collections:read',
           risk: 'write',
         }),
       ),
@@ -183,12 +196,15 @@ describe('the action registry', () => {
     const registry = new ActionRegistry(ADMISSIONS);
     expect(() =>
       registry.register(
-        spec({ name: 'jobs.cancel', method: { service: 'rpc.jobs', method: 'nuke' } }),
+        spec({
+          name: 'collections.cancel',
+          method: { service: 'rpc.collections', method: 'nuke' },
+        }),
       ),
-    ).toThrow(/rpc.jobs.nuke cannot be bridged/);
+    ).toThrow(/rpc.collections.nuke cannot be bridged/);
     expect(() =>
       registry.register(
-        spec({ name: 'jobs.cancel', method: { service: 'session', method: 'principal' } }),
+        spec({ name: 'collections.cancel', method: { service: 'session', method: 'principal' } }),
       ),
     ).toThrow(/never available to sandboxed plugins/);
   });
@@ -203,7 +219,7 @@ describe('the action registry', () => {
         risk: 'destructive',
       }),
     );
-    expect(registry.actions().map((a) => a.name)).toEqual(['jobs.list', 'ops.drop']);
+    expect(registry.actions().map((a) => a.name)).toEqual(['collections.list', 'ops.drop']);
     expect(registry.byPlugin('ops').map((a) => a.name)).toEqual(['ops.drop']);
     expect(registry.get('nope')).toBeUndefined();
   });
@@ -222,7 +238,7 @@ describe('the action registry', () => {
 describe('invoking an action', () => {
   it('runs_a_permitted_read_action', async () => {
     const registry = registryWith(spec());
-    const result = await registry.invoke('jobs.list', undefined, call());
+    const result = await registry.invoke('collections.list', undefined, call());
     expect(result).toEqual({ ok: true, value: ['default', 'retry'] });
   });
 
@@ -267,30 +283,36 @@ describe('invoking an action', () => {
         },
       }),
     );
-    const result = await registry.invoke('jobs.list', hostile, call());
+    const result = await registry.invoke('collections.list', hostile, call());
     expect(result.ok).toBe(false);
     expect(result.ok === false && result.error.code).toBe('invalid_input');
   });
 
   it('refuses_an_unknown_action', async () => {
     const registry = registryWith(spec());
-    const result = await registry.invoke('jobs.purge', undefined, call());
+    const result = await registry.invoke('collections.purge', undefined, call());
     expect(result).toEqual({
       ok: false,
-      error: { code: 'unknown_action', message: 'jobs.purge is not a registered action' },
+      error: { code: 'unknown_action', message: 'collections.purge is not a registered action' },
     });
   });
 
   it('refuses_when_the_policy_does_not_carry_the_permission', async () => {
     // The registry's own admission decides, exactly as the bridge does.
     const registry = new ActionRegistry({
-      jobs: { actions: ['jobs.list'], policy: { services: ['rpc.jobs'], permissions: [] } },
+      collections: {
+        actions: ['collections.list'],
+        policy: { services: ['rpc.collections'], permissions: [] },
+      },
     });
     registry.register(spec());
-    const result = await registry.invoke('jobs.list', undefined, call());
+    const result = await registry.invoke('collections.list', undefined, call());
     expect(result).toEqual({
       ok: false,
-      error: { code: 'permission_denied', message: 'jobs.jobs.list needs jobs:read' },
+      error: {
+        code: 'permission_denied',
+        message: 'collections.collections.list needs collections:read',
+      },
     });
   });
 
@@ -299,15 +321,15 @@ describe('invoking an action', () => {
     // the call is the one the bridge would refuse: `decideCall` decides both,
     // and the registry asks it rather than checking only half.
     const registry = new ActionRegistry({
-      jobs: {
-        actions: ['jobs.cancel'],
+      collections: {
+        actions: ['collections.cancel'],
         policy: { services: [], permissions: ['operations:cancel'] },
       },
     });
     let ran = 0;
     registry.register(
       spec({
-        name: 'jobs.cancel',
+        name: 'collections.cancel',
         method: { service: 'rpc.operations', method: 'cancelOperation' },
         // Derived from METHOD_PERMISSIONS; restating it would be drift.
         permission: undefined,
@@ -318,7 +340,7 @@ describe('invoking an action', () => {
         },
       }),
     );
-    const result = await registry.invoke('jobs.cancel', undefined, call());
+    const result = await registry.invoke('collections.cancel', undefined, call());
     expect(result).toEqual({
       ok: false,
       error: {
@@ -388,7 +410,7 @@ describe('invoking an action', () => {
         action: 'ops.drop',
         plugin: 'ops',
         risk: 'destructive',
-        summary: 'List the job queues.',
+        summary: 'List the collections.',
         requester: 'agent:webmcp',
         input: { reason: 'stale queue' },
       },
@@ -537,7 +559,7 @@ describe('invoking an action', () => {
         },
       }),
     );
-    await registry.invoke('jobs.list', undefined, call());
+    await registry.invoke('collections.list', undefined, call());
     expect(seen?.approvalId).toBeUndefined();
     expect(seen?.decidedBy).toBeUndefined();
   });
@@ -567,10 +589,10 @@ describe('invoking an action', () => {
   it('gates_a_write_in_a_protected_environment_but_not_in_an_open_one', async () => {
     // §39 §8 rule 1: write is allow outside protected environments.
     const registry = registryWith(
-      spec({ name: 'jobs.cancel', risk: 'write', permission: 'operations:cancel' }),
+      spec({ name: 'collections.cancel', risk: 'write', permission: 'operations:cancel' }),
     );
     const open = await registry.invoke(
-      'jobs.cancel',
+      'collections.cancel',
       undefined,
       call({ environment: { id: 'env_dev', protected: false } }),
     );
@@ -578,7 +600,7 @@ describe('invoking an action', () => {
 
     const asked: string[] = [];
     const protectedRun = await registry.invoke(
-      'jobs.cancel',
+      'collections.cancel',
       undefined,
       call({
         environment: { protected: true },
@@ -588,7 +610,7 @@ describe('invoking an action', () => {
         },
       }),
     );
-    expect(asked).toEqual(['jobs.cancel']);
+    expect(asked).toEqual(['collections.cancel']);
     expect(protectedRun.ok).toBe(true);
   });
 
@@ -600,13 +622,13 @@ describe('invoking an action', () => {
     // non-protected environments", and an unnamed environment is not known to be
     // one. The conservative reading is the honest one for a surface an agent
     // drives: gate it.
-    const registry = registryWith(spec({ name: 'jobs.cancel', risk: 'write' }));
-    const unnamed = await registry.invoke('jobs.cancel', undefined, call());
+    const registry = registryWith(spec({ name: 'collections.cancel', risk: 'write' }));
+    const unnamed = await registry.invoke('collections.cancel', undefined, call());
     expect(unnamed.ok === false && unnamed.error.code).toBe('approval_required');
 
     // Explicitly unprotected is the claim §39 §8 rule 1 accepts, so it runs.
     const open = await registry.invoke(
-      'jobs.cancel',
+      'collections.cancel',
       undefined,
       call({ environment: { id: 'env_dev', protected: false } }),
     );
@@ -615,10 +637,10 @@ describe('invoking an action', () => {
 
   it('refuses_a_write_in_a_protected_environment_with_no_gate', async () => {
     const registry = registryWith(
-      spec({ name: 'jobs.cancel', risk: 'write', permission: 'operations:cancel' }),
+      spec({ name: 'collections.cancel', risk: 'write', permission: 'operations:cancel' }),
     );
     const result = await registry.invoke(
-      'jobs.cancel',
+      'collections.cancel',
       undefined,
       call({ environment: { protected: true } }),
     );
@@ -637,24 +659,24 @@ describe('invoking an action', () => {
         },
       }),
     );
-    const missing = await registry.invoke('jobs.list', { limit: 2 }, call());
+    const missing = await registry.invoke('collections.list', { limit: 2 }, call());
     expect(missing.ok === false && missing.error.code).toBe('invalid_input');
     expect(missing.ok === false && missing.error.message).toMatch(/name/);
 
-    const extra = await registry.invoke('jobs.list', { name: 'a', other: 1 }, call());
+    const extra = await registry.invoke('collections.list', { name: 'a', other: 1 }, call());
     expect(extra.ok === false && extra.error.message).toMatch(/other/);
 
-    const wrongType = await registry.invoke('jobs.list', { name: 'a', limit: 1.5 }, call());
+    const wrongType = await registry.invoke('collections.list', { name: 'a', limit: 1.5 }, call());
     expect(wrongType.ok === false && wrongType.error.message).toMatch(/limit/);
 
-    const ok = await registry.invoke('jobs.list', { name: 'a', limit: 2 }, call());
+    const ok = await registry.invoke('collections.list', { name: 'a', limit: 2 }, call());
     expect(ok.ok).toBe(true);
   });
 
   it('refuses_input_that_is_not_a_plain_object', async () => {
     const registry = registryWith(spec());
     for (const input of [null, 7, 'x', ['a'], new Date(0)]) {
-      const result = await registry.invoke('jobs.list', input, call());
+      const result = await registry.invoke('collections.list', input, call());
       expect(result.ok === false && result.error.code, String(input)).toBe('invalid_input');
     }
   });
@@ -665,14 +687,14 @@ describe('invoking an action', () => {
     const registry = registryWith(
       spec({
         execute: () => {
-          throw new Error('the queue is gone');
+          throw new Error('the collection is gone');
         },
       }),
     );
-    const result = await registry.invoke('jobs.list', undefined, call());
+    const result = await registry.invoke('collections.list', undefined, call());
     expect(result).toEqual({
       ok: false,
-      error: { code: 'failed', message: 'jobs.list: the queue is gone' },
+      error: { code: 'failed', message: 'collections.list: the collection is gone' },
     });
   });
 
@@ -687,7 +709,7 @@ describe('invoking an action', () => {
       }),
     );
     const result = await registry.invoke(
-      'jobs.list',
+      'collections.list',
       undefined,
       call({ signal: AbortSignal.abort() }),
     );
@@ -707,7 +729,7 @@ describe('invoking an action', () => {
     );
     const signal = new AbortController().signal;
     await registry.invoke(
-      'jobs.list',
+      'collections.list',
       undefined,
       call({ signal, environment: { id: 'env_1', protected: false } }),
     );
@@ -719,7 +741,7 @@ describe('invoking an action', () => {
 
 describe('the manifest actions list', () => {
   const pkg = (plugin: Record<string, unknown>) => ({
-    name: '@loams/plugin-jobs',
+    name: '@loams/plugin-collections',
     version: '0.1.0',
     loams: {
       plugin: { kind: 'console', entry: '.', tier: 'first-party', inject: [], ...plugin },
@@ -727,13 +749,13 @@ describe('the manifest actions list', () => {
   });
 
   it('accepts_a_list_of_action_names', () => {
-    const manifest = validateManifest(pkg({ actions: ['jobs.list', 'jobs.cancel'] }));
-    expect(manifest.actions).toEqual(['jobs.list', 'jobs.cancel']);
+    const manifest = validateManifest(pkg({ actions: ['collections.list', 'collections.cancel'] }));
+    expect(manifest.actions).toEqual(['collections.list', 'collections.cancel']);
   });
 
   it('defaults_to_none_and_refuses_a_malformed_list', () => {
     expect(validateManifest(pkg({})).actions).toEqual([]);
-    expect(() => validateManifest(pkg({ actions: 'jobs.list' }))).toThrow(ManifestError);
-    expect(() => validateManifest(pkg({ actions: ['jobs list'] }))).toThrow(/actions/);
+    expect(() => validateManifest(pkg({ actions: 'collections.list' }))).toThrow(ManifestError);
+    expect(() => validateManifest(pkg({ actions: ['collections list'] }))).toThrow(/actions/);
   });
 });

@@ -5,8 +5,8 @@
 Status: **Approved direction** (owner, 2026-10-15) · details **Proposed** · 2026-10-15. Source: the owner's direction of 2026-10-15 (§1.1), which is binding. The owner's decision of the same day: the design is written now, and the implementation plan runs **after v0.1.0-preview.3**. Decisions **D990–D1009** and open questions **Q880–Q894** are declared in the [decision log](13-decision-log.md). Rows that restate the owner's direction are *Approved*. Rows that add detail to it are *Proposed* until the owner confirms them. Plan: [SB1](../plans/2026-10-15-sb1-loams-sandbox.md). **No code is written by this document.**
 
 This document builds on five earlier designs:
-- [§49](49-loams-house-production.md) §13 and the [HS1](../plans/2026-10-08-hs1-house-production.md) rulings R1.10, R1.11, R6.1 and R6.6. This is the House worker's L3 sandbox, the one sandbox Loams has built and tested against escapes.
-- [§45](45-loams-live-production.md) §3.1 (D681). This is Live's isolated worker.
+- §49 §13 and the HS1 rulings R1.10, R1.11, R6.1 and R6.6. This is the House worker's L3 sandbox, the one sandbox Loams has built and tested against escapes.
+- §45 §3.1 (D681). This is Live's isolated worker.
 - [§24](24-cpu-time-runtime.md) (the function tiers T0–T3, D171–D190).
 - [§15](15-agent-workspaces.md) §8 (agent workspaces and §15's `loams-sandbox` runtimes, D24).
 - [§50](50-loams-desktop-daemon.md) and [§53](53-studio-ade.md) §8.2 (the desktop daemon, and Studio's sandbox levels with Q815).
@@ -135,7 +135,7 @@ The code facts were checked on `dev` at `c6551a69` (2026-10-15). The research wa
 - **The product layers above the OS.** House's L1 (deny list) and L2 (chDB grants), Live's frozen globals and interrupt handler, and agentd's approvals (D911) and role checks (`roles.rs`) all stay where they are. This crate is the layer under them. It is never the reason to remove them.
 - **The workspace state plane.** §15's layers, environment images, package caches, registry proxy, checkpoints and credential vending are what a workspace *holds*. This document is about what contains the process.
 - **Metering** (D995).
-- **Kubernetes pod security.** `RuntimeClass`, `securityContext` and NetworkPolicy belong to [§41](41-multitenant-byoc-control-plane.md) and [§38](38-knative-authentik-gitops.md). Where a pod is the boundary, the spec's `HostPorts` mode is what runs inside it (§13.1).
+- **Kubernetes pod security.** `RuntimeClass`, `securityContext` and NetworkPolicy belong to §41 and [§38](38-knative-authentik-gitops.md). Where a pod is the boundary, the spec's `HostPorts` mode is what runs inside it (§13.1).
 - **Browser frames and plugin trust tiers** (§37 §5.6, §53 §8.3).
 - **Studio terminals.** They are the person's own shell. They are not agent code, so they are not sandboxed (Q893).
 

@@ -18,8 +18,9 @@ retired (design 78); to try Loams without running anything, see
                                     (loams netns: engine + sidecar only)│
           loams engine: API + console at /ui/, tailscale listener :7781 ◄┘
     ─────────────── compose network ───────────────
-      house · agentd · Postgres stack (pageserver, safekeeper, compute1)
-      with profiles: pd · tikv · tidb (`tikv`) · rustfs (`rustfs`)
+      agentd
+      with profiles: pd · tikv (`tikv`) · iggy (`iggy`) ·
+      connect (`connectors`) · browser (`browser`) · openfga (`authz`)
 ```
 
 The engine is never on the public internet: the only way in is the Tailscale
@@ -35,16 +36,13 @@ Built by [`build.sh`](build.sh) from `Containerfile.<name>` and published to
 `ghcr.io/ostrium-labs` as `:<version>`, `:<major>.<minor>` and `:latest` (a
 prerelease gets `:preview` instead), for linux/amd64 and
 linux/arm64. Each runs as uid 10001 on debian-slim, with tini as PID 1 and a
-healthcheck, except `loams-gateway` and `loams-temporal`, which have no client mode yet.
+healthcheck.
 
 | Image | Contains |
 |---|---|
-| `loams` | the engine, features `live,live-tikv,durable,durable-tikv,graph,git,tikv,pgwire,mysql-wire,stream-grpc` |
-| `loams-fabric` | `loams-fabric house` and `loams-house-worker`, with the digest-pinned libchdb; workers sealed with `--sandbox pods` by default |
+| `loams` | the engine, features `graph,git,tikv,pgwire,mysql-wire,stream-grpc` (plus the defaults) |
+| `loams-fabric` | `loams-fabric connect`, the native connector runtime (`--profile connectors`) |
 | `loams-agentd` | the agent daemon |
-| `loams-pg-control` | `loams` with features `postgres,tikv` and the standalone `docker-compose` CLI: `pg-control` and `pg-runner` (`--profile postgres-control`; from 0.1.0) |
-| `loams-gateway` | `loams-gateway` with features `spark,temporal` (preview): the Postgres front door, managed RisingWave behind Loams auth, Spark Connect and Temporal modules; compose's `engine-gateway`. It has no healthcheck; use the admin port's `/healthz` |
-| `loams-temporal` | the Temporal gateway (preview, design 74): the standalone `loams-temporal` binary, run by `compose.compute.yaml`'s profile `temporal-gateway` (below; from 0.1.3) |
 
 ```sh
 deploy/release/build.sh loams                        # both platforms, local manifest list
@@ -64,14 +62,9 @@ docker compose logs tailscale   # the node name, or a login URL
 The default stack is light enough for a laptop or one small VM: about 8 GB of
 images and 1 GB of RAM at idle (measured on 0.1.0 images). It runs
 
-- the engine (`loams`, with `migrate` first) on its embedded stores: the
-  metastore on openraft + redb, Loams Live on redb, Durable on SQLite, Git and
-  Graph, all in the `loams-data` volume, with the bucket a local folder
-  (`LOAMS_BUCKET=file:///var/lib/loams/bucket`);
-- Loams House (`house`), linked to the engine;
-- Loams Postgres: `storage_broker`, `pageserver`, `safekeeper1`, the one-shot
-  `pg-bootstrap` and `compute1`, with the pageserver's and the safekeeper's
-  remote storage in local folders in their volumes;
+- the engine (`loams`, with `migrate` first) on its embedded metastore
+  (openraft + redb), with Git and Graph, all in the `loams-data` volume, and
+  the bucket a local folder (`LOAMS_BUCKET=file:///var/lib/loams/bucket`);
 - `agentd`, and the `tailscale` sidecar.
 
 It is one node on one disk: nothing is replicated, so back up the volumes (see
@@ -83,108 +76,24 @@ engine, `migrate` and `loams upgrade` all see the same set:
 
 | Profile | Adds |
 |---|---|
-| `tikv` | PD, TiKV and TiDB: Loams SQL (MySQL compatible), and the engine's metastore and Live on TiKV (keyspaces `loams_meta`, `loams_live_dev`) for scale. About 2.8 GB more of images and 2 GB more of RAM at idle (TiKV alone idles near 1.8 GB). Durable stays on SQLite unless `LOAMS_DURABLE_STORE=tikv://pd:2379/loams_durable` |
-| `rustfs` | RustFS, an S3 bucket (`neon`) for Loams Postgres's pageserver, safekeeper and endpoint storage instead of local folders |
-| `house-tailnet` | the House's own tailnet node (below) |
-| `postgres-control` | Loams Postgres's control plane (below) |
+| `tikv` | PD and TiKV: the engine's metastore on TiKV (keyspace `loams_meta`) for scale. TiKV alone idles near 1.8 GB of RAM |
+| `iggy` | preview: the official Apache Iggy server on the Compose network, with no published port |
+| `connectors` | preview: `loams-fabric connect`, native connectors between Loams streams and outside systems (instance files in `connect/instances`) |
+| `browser` | preview: Obscura, the agents' headless browser service ([deploy/browser](../browser)) |
 | `console` | optional: a console on an origin of its own (the engine already serves one at `/ui/`), from `LOAMS_CONSOLE_DIR`, with `/config.json` built from `LOAMS_ENGINE_URL`, `LOAMS_AUTH_ISSUER` and `LOAMS_AUTH_CLIENT_ID`; its origin must be in `LOAMS_CORS_ORIGINS` |
 | `authz` | preview: OpenFGA (SQLite, one user's install) for `LOAMS_AUTHZ=openfga`, below |
 | `headscale` | coming soon, unsupported |
 
-Choose `tikv` and `rustfs` before the first start: a stack's data stays on the
-stores it started on. The engine records its store in the `loams-data` volume
-and refuses to start on the other one (it would see an empty catalog beside
-the data), and the Postgres timelines stay in the remote storage they were
-created in. Moving a stack between them is a dump and restore, not a setting.
+Choose `tikv` before the first start: a stack's data stays on the store it
+started on. The engine records its store in the `loams-data` volume and
+refuses to start on the other one (it would see an empty catalog beside the
+data). Moving a stack between them is a dump and restore, not a setting.
 
 Open the console at `https://loams.<tailnet>.ts.net/ui/` from a device on the
 tailnet, or add that URL as a server in Loams Desktop. With `--profile console`,
 set that console's `LOAMS_ENGINE_URL` to `https://loams.<tailnet>.ts.net`.
 Stop with `docker compose --profile '*' down`; add `--volumes` to delete the
 data.
-
-### House
-
-The House runs by default, linked to the engine (`LOAMS_HOUSE_ENDPOINT`,
-`https://house:8443`). Its own tailnet node is the `house-tailnet` profile:
-
-```sh
-echo 'HOUSE_PRINCIPALS=tailscale:you@example.com=read+write+ddl' >> .env   # who may use it
-# .env: COMPOSE_PROFILES=house-tailnet (with any others, comma-separated)
-docker compose up -d
-docker compose exec house cat /var/lib/loams-house/house.key   # user `default`'s password
-curl -u "default:$PASSWORD" https://loams-house.<tailnet>.ts.net/ --data-binary 'SELECT 1'
-```
-
-The House's plaintext listener is on its loopback only; `house-tailscale`, in its
-network namespace, serves it on the tailnet as `HOUSE_TS_HOSTNAME`
-(`loams-house`), with `HOUSE_TS_AUTHKEY` (or a reusable `TS_AUTHKEY`). Its TLS
-listener (8443, HS1 Task 20) is the engine's link: on `house-link`, a network
-only the engine and the House join, with a certificate the House makes on first
-start. The engine trusts that certificate alone and signs in with the link key,
-both in the `house-link` volume, after its own auth has let the caller in, and
-names that caller's Loams principal. The House gives each principal the scopes
-(`read`, `write`, `ddl`, `admin`) `HOUSE_PRINCIPALS` lists; a principal not
-listed has no House access, and every statement is recorded with its principal
-in `/var/lib/loams-house/audit.log`. With `LOAMS_HOUSE_ENDPOINT` set (the
-default), `loams.house.v1` and the console's House page reach the House; the
-engine starts once the House is healthy, since it reads the link certificate
-at start. An empty `LOAMS_HOUSE_ENDPOINT=` leaves the link off. The link needs `loams` and `loams-fabric` 0.1.0 images or later. The House is also on the `house` network, which nothing else
-joins. Workers run sealed: `HOUSE_SANDBOX=pods` (default;
-Landlock with TCP rules on Linux 6.7 or later, and seccomp) or `netns` (adds a
-user and network namespace per worker; needs unprivileged user namespaces in the
-container, as Podman allows). chDB's access control (R-ACL.1) and the statement
-checks are always on.
-
-### Postgres control plane
-
-The `postgres-control` profile adds Loams Postgres's control plane: `pg-control`
-serves `loams.postgres.v1` on `127.0.0.1:7680` and provisions projects,
-branches, endpoints and their computes on the Postgres stack (which must be
-included), suspending computes that sit idle.
-
-```sh
-# .env: CONTAINER_SOCKET and CONTAINER_SOCKET_GID (below)
-echo '{"keys": []}' > secrets/pg-api-keys.json
-out=$(docker compose run --rm --no-deps pg-control pg-api-key \
-        --subject you@example.com --grant admin:namespace:default)
-jq '{keys: [.entry]}' <<<"$out" > secrets/pg-api-keys.json
-jq -r .api_key <<<"$out"        # shown only this once
-# .env: COMPOSE_PROFILES=postgres-control (with any others, comma-separated)
-docker compose up -d pg-control pg-runner
-curl -sS -H "authorization: Bearer $KEY" -H 'content-type: application/json' \
-  -d '{"namespace": "default", "name": "app", "idempotency_key": "1"}' \
-  http://127.0.0.1:7680/loams.postgres.v1.PostgresService/CreateProject
-```
-
-**The container runtime's socket goes to `pg-runner` alone.** Whatever holds a
-Docker or Podman socket can do anything its owner can, so neither the engine
-nor `pg-control` gets it. `pg-runner`, the compute runner, holds it and serves
-`pg-control` only:
-
-- its network, `pg-runner`, is internal (no route out) and only `pg-control`
-  joins it; every call needs the token it writes into the `pg-runner-token`
-  volume, which `pg-control` mounts read-only;
-- it starts only the compute images pinned in
-  [`deploy/pins/loams-postgres-images.toml`](../pins/loams-postgres-images.toml),
-  never a `neon-archive` copy, from compose files it renders itself: no mounts,
-  no privileges, no host network, the compose project `loams-pg-<namespace>`,
-  on `PG_COMPUTE_NETWORK` (`loams_default`), each endpoint's port (55500 to
-  55999) published on `PG_ENDPOINT_BIND` (`127.0.0.1`);
-- it runs as uid 10001 with every capability dropped, and the socket's group
-  (`CONTAINER_SOCKET_GID`).
-
-Prefer **rootless Podman's** socket: then the runner can do at most what your
-user can. `systemctl --user enable --now podman.socket`, then in `.env`
-`CONTAINER_SOCKET=$XDG_RUNTIME_DIR/podman/podman.sock` (written out) and
-`CONTAINER_SOCKET_GID=0`. With rootful Docker, `CONTAINER_SOCKET` is
-`/var/run/docker.sock` (root on this machine) and `CONTAINER_SOCKET_GID` is the
-docker group's id (`stat -c %g /var/run/docker.sock`). Under SELinux, add
-`security_opt: [label=disable]` to `pg-runner` (a socket cannot be relabelled).
-
-The computes belong to their own compose projects: before `docker compose down`
-of the stack, suspend or delete the endpoints (or `docker compose -p
-loams-pg-<namespace> down`), or the stack's network stays in use.
 
 ### Auth
 
@@ -239,8 +148,6 @@ An engine that cannot read the file says so in its log, with the uid and gid
 it runs as and the file's owner and mode as it sees them, and refuses to start;
 in `oidc` mode, when it cannot see the file at all (missing, or `secrets/` not
 searchable), it starts with API keys off instead.
-`byoc/install.sh` creates an empty `secrets/api-keys` with group 10001 and
-mode 0640.
 
 #### Authorization (`LOAMS_AUTHZ`)
 
@@ -274,34 +181,6 @@ Leave `LOAMS_AUTHZ` on `builtin` for now: OpenFGA's tuples come from the
 identity sync (plan IA1, IA3), and until it runs an engine on OpenFGA grants
 nothing to anyone but the operator's own credentials.
 
-### Managed RisingWave (preview, not yet run end to end)
-
-RisingWave, the companion stream processor (design 81, plan RW1), runs as
-four services (meta, compactor, compute, frontend) in the override file
-`compose.risingwave.yaml`. The shared engine services are in
-`compose.lake.yaml`: Lakekeeper (the Iceberg REST catalog, warehouse
-`loams`) and the one-shot `engines-init` (buckets, databases, roles). The
-engine profiles need `rustfs`, because engine state lives in the bucket
-`loams-engines` under `engines/<ns>/<instance>/`.
-
-```sh
-docker compose -f compose.yaml -f compose.lake.yaml -f compose.risingwave.yaml \
-  --profile rustfs --profile risingwave up -d
-psql "host=127.0.0.1 port=4566 dbname=dev user=me sslmode=require"   # password: ENGINE_GATEWAY_KEY
-```
-
-The meta store is the database `rw_default` on Loams Postgres (`compute1`).
-Hummock writes to `loams-engines/engines/default/risingwave/`. The only
-published port is `engine-gateway`'s 127.0.0.1:4566 (image `loams-gateway`).
-It terminates TLS with a self-signed certificate and checks the password
-against `ENGINE_GATEWAY_KEY`, then logs in to RisingWave as `loams_gateway`.
-On a stack with no published image yet, `docker compose build engine-gateway`
-builds it from source. Set `ENGINE_GATEWAY_KEY`, `RISINGWAVE_ROOT_PASSWORD`,
-`RISINGWAVE_GATEWAY_PASSWORD` and `RISINGWAVE_META_PASSWORD` (letters and
-digits only) and the RustFS keys in `.env` for anything but a test stack.
-Kubernetes uses the chart `deploy/helm/loams-risingwave`, one release per
-engine instance.
-
 ### Headscale (coming soon, unsupported)
 
 The supported setup is your own Tailscale tailnet, with the console your engine
@@ -327,38 +206,6 @@ engine serves at `http://loams.<tailnet>/ui/` is same-origin with it, so it
 works there; a console served over HTTPS from another origin cannot call it
 (mixed content).
 
-## The Temporal gateway (preview)
-
-`loams-temporal` speaks the Temporal API for the official Temporal SDKs
-(design 74; the methods it serves are in the matrix of
-[the gateway guide](../../docs/guides/durable/temporal-gateway.md)). It keeps
-history in its own Loams Postgres database and runs timers, leases and task
-delivery on the engine's Resonate. It is a preview: the Go and TypeScript
-SDK legs run on pull requests that touch it, and it has not yet run end to
-end on a deployed stack. The image ships from 0.1.3.
-
-```sh
-cd deploy/release
-cp temporal-gateway.toml.example temporal-gateway.toml
-# put the SHA-256 of each lk_ API key, its Loams namespace and role in [[keys]],
-# and a random task-token key of 32 bytes or more in .env:
-#   LOAMS_TEMPORAL_TOKEN_KEY_1=$(openssl rand -hex 32)
-docker compose --env-file .env --env-file ../../conformance/compute/pins.env \
-  -f compose.yaml -f compose.compute.yaml --profile temporal-gateway up -d
-```
-
-- The profile adds `compute-init`, which creates the role and database
-  `loams_temporal` on `compute1`'s direct endpoint (set
-  `LOAMS_TEMPORAL_DB_PASSWORD` in `.env`), and `temporal-gateway`, which
-  runs in the engine's network namespace. SDKs on the compose network dial
-  `loams:7233` with an API key as a bearer token; no host port is
-  published. To reach it from outside the stack, put a TLS proxy in front.
-- `LOAMS_TEMPORAL_CONFIG` names another config file. The gateway refuses to
-  start without one, and refuses an empty or short task-token key.
-- `compose.compute.yaml` takes its other images from
-  `conformance/compute/pins.env`; the gateway's image follows
-  `LOAMS_VERSION` like the engine's (`LOAMS_TEMPORAL_IMAGE` overrides it).
-
 ## Upgrading
 
 From 0.1.0-preview.2, `loams upgrade` upgrades this stack in place, one release at a
@@ -375,12 +222,11 @@ on this host. Do not upgrade by editing `LOAMS_VERSION` and running `docker comp
 up`. The [upgrade guide](../../docs/release/upgrades.md) has the steps, rollback and
 every error code.
 
-An upgrade keeps a stack on the stores it runs on. A stack from 0.1.0 or
-earlier runs PD, TiKV and RustFS, which the light default leaves out: before
-upgrading it, add `COMPOSE_PROFILES=tikv,rustfs` to its `.env`. Without them
-the new compose file starts the embedded stores, with an empty catalog, beside
-its data (which stays in its volumes, unread), and Loams Postgres finds no
-timelines. `loams upgrade`
+An upgrade keeps a stack on the store it runs on. A stack from 0.1.0 or
+earlier runs PD and TiKV, which the light default leaves out: before
+upgrading it, add `COMPOSE_PROFILES=tikv` to its `.env`. Without it the new
+compose file starts the embedded store, with an empty catalog, beside its
+data (which stays in its volumes, unread). `loams upgrade`
 upgrades a stack with the `tikv` profile; one on the embedded stores is
 refused for now (`stack_unrecognised`), because `loams migrate` cannot open
 the embedded metastore while the engine runs. Upgrade such a stack by hand:
@@ -388,117 +234,19 @@ back up the volumes, `docker compose stop`, set `LOAMS_VERSION`, and
 `docker compose up -d` (`migrate` runs before the engine, and the engine's
 startup gate refuses data with a migration still pending).
 
-### Durable execution's store
-
-The engine keeps Loams Durable (the embedded Resonate server) in the SQLite
-file `durable/default.db` in the `loams-data` volume, with or without the
-`tikv` profile (D1342). For several engines on one TiKV, set
-`LOAMS_DURABLE_STORE=tikv://pd:2379/loams_durable` (with the `tikv` profile):
-a fresh keyspace that the engine creates on first start when PD has none.
-**Nothing copies the SQLite state into TiKV** (`loams durable migrate` brings a
-store's schema up to date; it does not move data between stores), so set it
-before the first start, or drain first: let pending promises finish
-(`promise.search` with `"state": "pending"`), note your schedules
-(`schedule.search`) and create them again afterwards. The SQLite file stays in
-`loams-data`, unread. BR snapshots cover the keyspace with the rest of TiKV.
-
-## On your own VM (BYOC)
-
-```sh
-deploy/release/byoc/install.sh ubuntu@203.0.113.10            # asks for TS_AUTHKEY
-deploy/release/byoc/uninstall.sh ubuntu@203.0.113.10          # --purge deletes the data
-```
-
-`install.sh` installs Docker if it is missing (get.docker.com), copies this
-directory and `deploy/loams-postgres-dev` to `~/loams`, writes `.env` with mode
-0600 and starts the light default stack. `--tikv` adds PD, TiKV and TiDB,
-`--rustfs` RustFS, `--all` both, `--profiles` any others, and `--no-postgres`
-leaves Loams Postgres out; they go into the new `.env` as `COMPOSE_PROFILES`,
-so pick them on the first install. `--services` starts only the services
-named. The VM needs SSH and outbound internet only.
-
-```sh
-deploy/release/byoc/upgrade.sh ubuntu@203.0.113.10 --to 0.1.4 --check  # loams upgrade check
-deploy/release/byoc/upgrade.sh ubuntu@203.0.113.10 --to 0.1.4          # loams upgrade, on the VM
-deploy/release/byoc/upgrade.sh ubuntu@203.0.113.10 --to 0.1.4 --rollback
-```
-
-`upgrade.sh` fetches the target release's `loams` CLI on the VM (its Linux
-package, checked against the release's `SHA256SUMS`) and runs `loams upgrade` in
-`~/loams/release`, streaming its output; its exit code is the CLI's.
-
-### On a cloud VM
-
-On an AWS, Google Cloud or Azure VM that has an identity (an instance role, a
-service account or a managed identity), `install.sh --cloud` takes the tailnet
-key and the setup token from the cloud's secret store and points the engine at
-a bucket in the same account, with no static key on the host:
-
-```sh
-deploy/release/byoc/install.sh --cloud aws --bucket s3://my-bucket/loams --region us-east-1 ubuntu@203.0.113.10
-deploy/release/byoc/install.sh --cloud gcp --bucket gs://my-bucket/loams ubuntu@203.0.113.10
-deploy/release/byoc/install.sh --cloud azure --bucket az://loams/loams --storage-account myacct --vault my-vault ubuntu@203.0.113.10
-deploy/release/byoc/install.sh --cloud aws ... --render-env-only       # print what it would write; connects to nothing
-```
-
-It installs `loams-byoc-secrets` and `loams-byoc.service` (which fetches the
-secrets and runs `docker compose up -d` at boot) from `deploy/byoc/lib/`, and
-fetches the secrets once before the first start. To create the VM with its
-identity, bucket and secrets in one go, use `deploy/byoc/<cloud>/` (cloud-init)
-or `deploy/tofu/` (OpenTofu modules). Status: tested against local mocks of the
-secret stores; not yet run on a real cloud account.
-
 ## Known gaps in 0.1.4
 
-- With `LOAMS_HOUSE_ENDPOINT` empty the engine does not reach the House, so
-  `loams.house.v1` answers `house_not_configured`; use the House's own tailnet
-  URL (the `house-tailnet` profile).
-- The default stack is one node on one disk: the embedded metastore, Live,
-  Durable, the bucket and Loams Postgres's remote storage are local folders in
-  volumes, with no replica. Back up the volumes; use the `tikv` and `rustfs`
-  profiles, or an `s3://` bucket, for more.
-- `HOUSE_SANDBOX=netns` fails under Docker's default seccomp profile (no
-  unprivileged user namespaces) and the House does not start; keep `pods` there.
-- On a kernel without Landlock TCP rules (before 6.7) the House's workers refuse
-  to boot.
-- Live's own listener (7710), durable (8001), and the MySQL and Postgres wire
-  listeners of the engine are loopback only and are not forwarded over the
-  tailnet. Live itself (`loams.live.v1`, with `LiveAdminService`) is served on
-  the engine's main port too, so it is reachable over the tailnet behind the
-  engine's auth like every other service.
-- TiDB starts with a passwordless root and the Postgres stack with default
-  credentials; neither is forwarded over the tailnet by default.
-- `compute1`'s tenant and timeline are created on the first `up` by the one-shot
-  `pg-bootstrap` service, which keeps their ids in the `pg-bootstrap` volume and
-  exits 0 (so `docker compose ps` does not list it). Set both `TENANT_ID` and
-  `TIMELINE_ID` in `.env` to bring your own; see
-  [`../loams-postgres-dev/README.md`](../loams-postgres-dev/README.md). The
-  `v0.1.0` tag predates `pg-bootstrap`: a checkout of the tag needs those two ids
-  by hand (the 0.1.0 compose bundle, `v0.1.1` and later do not).
-- `pg-control` (`--profile postgres-control`) keeps its records in a local file
-  (one node) and reaches the Postgres stack, its computes and `pg-runner` in
-  plain text on the compose networks; no PgDog fronts the computes yet (PG2c),
-  so clients connect to an endpoint's published port. Its image,
-  `loams-pg-control`, ships from 0.1.0.
-- The preview profiles of 0.1.3 and 0.1.4 (`risingwave`, `flink`, `spark`,
-  `temporal-gateway`, `connectors`, `authz`, `browser`, and Loams Meter) are off
+- The default stack is one node on one disk: the embedded metastore and the
+  bucket are local folders in volumes, with no replica. Back up the volumes;
+  use the `tikv` profile, or an `s3://` bucket, for more.
+- The MySQL and Postgres wire listeners of the engine are loopback only and
+  are not forwarded over the tailnet.
+- The preview profiles (`connectors`, `authz`, `browser`, `iggy`) are off
   by default and have not been through the upgrade gate; turn them on in a
-  stack you can rebuild. The release publishes six images (`loams`,
-  `loams-fabric`, `loams-agentd`, `loams-pg-control`, `loams-gateway`,
-  `loams-temporal`); the Spark profile's `loams-spark-proxy`, `loams-sail` and
-  `loams-spark` images are not published, so build them with
-  `deploy/release/build.sh` first.
-- Loams Meter, and the meter's cost domain, need a source build: the release
-  images and packages do not enable the `loams` features `meter` and
-  `meter-export-*`. `loams cost` (offline, from files) is in every build.
+  stack you can rebuild. The release publishes three images (`loams`,
+  `loams-fabric`, `loams-agentd`).
 - `loams-transfer.exe`, the transfer sidecar in Loams Desktop for Windows, is not
   signed by SignPath yet (D2449). Abandoned transfers are not garbage-collected
   yet (Q1513).
 - The cluster CA and `loams ca` are behind the off-by-default `transport`
   feature, in no release image, and no cluster traffic uses them yet.
-- Kafka-compatible access through Iggy is gone (D2450): the `iggy` profile runs
-  the official Apache Iggy server, which has no Kafka wire gateway. The profile
-  and variables were renamed from `kafka`, `KAFKA_IGGY_*` and `IGGY_KAFKA_IMAGE`.
-- Loams Meter seals webhook secrets with `LOAMS_METER_SECRETS_KEY_FILE` (default
-  `<data_dir>/meter/secrets.key`, made on first use). On a cluster of several
-  gateway nodes, every node must mount the same file.

@@ -8,7 +8,7 @@
         async with AsyncLoams(os.environ["LOAMS_ENDPOINT"],
                               api_key=os.environ["LOAMS_API_KEY"]) as loams:
             info = await loams.instance.get_instance(GetInstanceRequest())
-            async for transition in loams.live.watch(request):
+            async for event in loams.modules["admin.audit"].watch(request):
                 ...
 
 Everything the two clients decide — the retry class from the generated bindings,
@@ -31,12 +31,10 @@ from google.protobuf.message import Message
 from loams._gen.facade import (
     CallBinding   ,
     InstanceModule,
-    LiveModule    ,
     MODULES       ,
     ModuleBinding ,
     PROTO_PACKAGES,
     PROTO_REV     ,
-    TablesModule  ,
 )
 from loams._gen.facade import GraphModule, VectorModule
 from loams.app import attach_async_app_calls
@@ -108,8 +106,6 @@ class AsyncLoams:
     """One SDK, over one instance, awaited."""
 
     instance: InstanceModule
-    live: LiveModule
-    tables: TablesModule
     system: AsyncSystemApi
 
     def __init__(
@@ -172,8 +168,6 @@ class AsyncLoams:
         attach_async_app_calls(modules, MODULES)
         self.modules: Mapping[str, Any] = modules
         self.instance = cast(InstanceModule, modules["instance"])
-        self.live = cast(LiveModule, modules["live"])
-        self.tables = cast(TablesModule, modules["tables"])
         #: The app modules (SDKP), as `Loams` has them; see `loams.loams.Loams`.
         self.namespaces = cast(AsyncNamespacesNamespace, modules["namespaces"])
         self.collections = cast(AsyncCollectionsNamespace, modules["collections"])

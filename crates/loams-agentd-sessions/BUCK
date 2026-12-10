@@ -79,21 +79,6 @@ cargo_package(
             "root": "tests/e2e.rs",
         },
         {
-            "name": "factory_checks",
-            "crate": "factory_checks",
-            "root": "tests/factory_checks.rs",
-        },
-        {
-            "name": "factory_deploy",
-            "crate": "factory_deploy",
-            "root": "tests/factory_deploy.rs",
-        },
-        {
-            "name": "factory_loop",
-            "crate": "factory_loop",
-            "root": "tests/factory_loop.rs",
-        },
-        {
             "name": "git_write",
             "crate": "git_write",
             "root": "tests/git_write.rs",
@@ -127,11 +112,6 @@ cargo_package(
             "name": "m5c_accounts_uploads_titles",
             "crate": "m5c_accounts_uploads_titles",
             "root": "tests/m5c_accounts_uploads_titles.rs",
-        },
-        {
-            "name": "marketplace",
-            "crate": "marketplace",
-            "root": "tests/marketplace.rs",
         },
         {
             "name": "message_queue",
@@ -268,16 +248,14 @@ cargo_package(
     ],
     deps = [
         "//crates/loams-agentd-doc:loams-agentd-doc",
-        "//crates/loams-agentd-factory:loams-agentd-factory",
         "//crates/loams-agentd-harness:loams-agentd-harness",
-        "//crates/loams-agentd-marketplace:loams-agentd-marketplace",
         "//crates/loams-agentd-preview:loams-agentd-preview",
         "//crates/loams-agentd-proto:loams-agentd-proto",
         "//crates/loams-agentd-rpc:loams-agentd-rpc",
         "//crates/loams-agentd-store:loams-agentd-store",
         "//third-party/rust:anyhow",
         "//third-party/rust:async-trait",
-        "//third-party/rust:base64-0_23",
+        "//third-party/rust:base64",
         "//third-party/rust:chrono",
         "//third-party/rust:futures",
         "//third-party/rust:gethostname",

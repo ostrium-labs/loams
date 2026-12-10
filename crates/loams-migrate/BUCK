@@ -49,11 +49,6 @@ cargo_package(
             "root": "tests/m0001.rs",
         },
         {
-            "name": "postgres",
-            "crate": "postgres",
-            "root": "tests/postgres.rs",
-        },
-        {
             "name": "runner",
             "crate": "runner",
             "root": "tests/runner.rs",
@@ -69,11 +64,6 @@ cargo_package(
             "root": "tests/startup.rs",
         },
         {
-            "name": "system",
-            "crate": "system",
-            "root": "tests/system.rs",
-        },
-        {
             "name": "verify",
             "crate": "verify",
             "root": "tests/verify.rs",
@@ -81,16 +71,12 @@ cargo_package(
     ],
     deps = [
         "//crates/loams-common:loams-common",
-        "//crates/loams-kv:loams-kv",
-        "//crates/loams-postgres:loams-postgres",
         "//crates/loams-store:loams-store",
         "//third-party/rust:async-trait",
-        "//third-party/rust:base64-0_23",
+        "//third-party/rust:base64",
         "//third-party/rust:bytes",
         "//third-party/rust:crc32c",
         "//third-party/rust:postcard",
-        "//third-party/rust:rusqlite",
-        "//third-party/rust:rustix",
         "//third-party/rust:serde",
         "//third-party/rust:serde_json",
         "//third-party/rust:sha2",
@@ -105,7 +91,6 @@ cargo_package(
         "//crates/loams-meta-tikv:loams-meta-tikv",
         "//crates/loams-meta:loams-meta",
         "//crates/loams-tikv:loams-tikv",
-        "//third-party/rust:axum",
         "//third-party/rust:tempfile",
     ],
     extra_srcs = {

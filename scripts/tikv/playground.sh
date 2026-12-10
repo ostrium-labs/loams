@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Loams's TiKV dev playground (R1 plan Task 1): PD, TiKV on API v2 with Loams's
-# keyspaces, and optionally a keyspace-mode TiDB, from `tiup playground v8.5.8`.
+# Loams's TiKV dev playground (R1 plan Task 1): PD and TiKV on API v2 with
+# Loams's keyspaces, from `tiup playground v8.5.8`.
 #
-#   scripts/tikv/playground.sh start [--with-tidb] [--stores N] [--tag T]
-#                                    [--tidb-config FILE] [--kv-config FILE]
+#   scripts/tikv/playground.sh start [--stores N] [--tag T]
+#                                    [--kv-config FILE]
 #                                    [--timeout S] [--force]
 #   scripts/tikv/playground.sh stop  [--tag T]
 #   scripts/tikv/playground.sh status [--tag T]
 #
-# Ports: every Loams playground uses --port-offset 17000 (PD 127.0.0.1:19379,
-# TiDB 127.0.0.1:21000), so only one runs at a time on a host. The tag
+# Ports: every Loams playground uses --port-offset 17000 (PD 127.0.0.1:19379),
+# so only one runs at a time on a host. The tag
 # defaults to loams-dev; data lives in ~/.tiup/data/<tag> and is deleted on stop.
 #
 # Install tiup once (user-local, under ~/.tiup):
@@ -41,18 +41,14 @@ cmd=${1:-}
 shift
 
 tag=loams-dev
-with_tidb=0
 stores=1
-tidb_config=$ROOT/deploy/tikv/tidb.toml
 kv_config=$ROOT/deploy/tikv/tikv.toml
 timeout=60
 force=0
 while [ $# -gt 0 ]; do
   case $1 in
     --tag) tag=${2:?--tag needs a value}; shift 2 ;;
-    --with-tidb) with_tidb=1; shift ;;
     --stores) stores=${2:?--stores needs a value}; shift 2 ;;
-    --tidb-config) tidb_config=${2:?--tidb-config needs a value}; shift 2 ;;
     --kv-config) kv_config=${2:?--kv-config needs a value}; shift 2 ;;
     --timeout) timeout=${2:?--timeout needs a value}; shift 2 ;;
     --force) force=1; shift ;;
@@ -94,25 +90,17 @@ start() {
   fi
   [ ! -e "$data_dir" ] || die "$data_dir exists from an earlier run; delete it first"
 
-  local db=0 db_args=()
-  if [ "$with_tidb" = 1 ]; then
-    [ -f "$tidb_config" ] || die "no TiDB config at $tidb_config"
-    db=1
-    db_args=(--db.config "$tidb_config")
-  fi
-
   mkdir -p "$RUN_DIR"
-  echo "playground: starting '$tag' (PD $PD_ADDR, $stores store(s), TiDB: $db); log $log_file"
+  echo "playground: starting '$tag' (PD $PD_ADDR, $stores store(s)); log $log_file"
   # setsid detaches the playground from this shell, so it outlives the script
   # (and a CI step); stop sends SIGINT to the pid recorded here.
   setsid nohup tiup playground "$VERSION" --tag "$tag" --port-offset "$PORT_OFFSET" \
-    --pd 1 --kv "$stores" --db "$db" --tiflash 0 --without-monitor \
+    --pd 1 --kv "$stores" --db 0 --tiflash 0 --without-monitor \
     --kv.config "$kv_config" --pd.config "$ROOT/deploy/tikv/pd.toml" \
-    "${db_args[@]}" >"$log_file" 2>&1 </dev/null &
+    >"$log_file" 2>&1 </dev/null &
   echo $! >"$pid_file"
 
   local ready_args=(--pd "$PD_ADDR" --timeout "$timeout")
-  [ "$with_tidb" = 1 ] && ready_args+=(--with-tidb)
   if ! "$ROOT/scripts/tikv/wait-ready.sh" "${ready_args[@]}"; then
     echo "playground: not ready; last lines of $log_file:" >&2
     tail -n 20 "$log_file" >&2 || true

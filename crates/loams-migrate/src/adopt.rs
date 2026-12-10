@@ -17,19 +17,13 @@
 //! - `_system`, if present, holds only the auth directory's
 //!   `principal-directory` pointer and `upgrade/*` pointers;
 //! - every collection manifest a pointer names opens as an `OPCM` envelope at
-//!   a version this release reads; every graph catalog document parses;
-//! - the Durable SQLite store, if present, lists exactly Resonate's
-//!   `1 initial` migration;
-//! - the House data directory, if present, has `catalog.sqlite` with the
-//!   `namespaces` and `tables` tables and no `FORMAT` file.
-
-use std::path::Path;
+//!   a version this release reads; every graph catalog document parses.
 
 use loams_common::meta::{
     COLLECTION_POINTER_PREFIX, Consistency, GRAPH_STREAM_PREFIX, SYSTEM_NAMESPACE, SYSTEM_STREAMS,
 };
 
-use crate::formats::{self, STAMP_FILE};
+use crate::formats;
 use crate::migration::Cx;
 
 /// The release adoption records.
@@ -52,8 +46,6 @@ pub struct Preview2 {
     /// Conditional data markers found (`_graph.<gr>` streams, the auth
     /// directory): they strengthen the declared release, never replace it.
     pub data_markers: Vec<String>,
-    pub durable_checked: bool,
-    pub house_checked: bool,
 }
 
 /// Why a store is not a recognised preview.2 stack (`stack_unrecognised`).
@@ -90,12 +82,6 @@ impl Fingerprint {
         }
         let mut found = Preview2::default();
         check_meta(cx, &mut found).await?;
-        if let Some(dir) = &cx.data_dir {
-            found.durable_checked = check_durable(&dir.join("durable").join("default.db"))?;
-        }
-        if let Some(dir) = &cx.house_dir {
-            found.house_checked = check_house(dir)?;
-        }
         Ok(found)
     }
 }
@@ -139,8 +125,9 @@ async fn check_meta(cx: &Cx, found: &mut Preview2) -> Result<(), Mismatch> {
             .await
             .map_err(|e| failed("pointers", &e))?;
         if ns.name == SYSTEM_NAMESPACE {
-            // The reserved system streams (`_system/_meter`, made by every
-            // `migrate run` since 0.1.3) are Loams' own, not foreign data.
+            // The reserved system streams (such as `_system/_meter`, which
+            // `migrate run` made from 0.1.3 to 0.1.4) are Loams' own, not
+            // foreign data.
             let owns_objects = streams.iter().any(|s| {
                 s.namespace == ns.id && !SYSTEM_STREAMS.iter().any(|(name, _)| *name == s.name)
             }) || links.iter().any(|k| k.namespace == ns.id)
@@ -210,65 +197,4 @@ pub(crate) async fn open_manifest(bucket: &loams_store::Store, path: &str) -> Re
     }
     let version = u16::from_le_bytes([framed[4], framed[5]]);
     formats::check(formats::COLLECTION_MANIFEST, version).map_err(|e| bad(e.to_string()))
-}
-
-/// The Durable store, when it exists, has exactly Resonate's `1 initial`.
-fn check_durable(path: &Path) -> Result<bool, Mismatch> {
-    if !path.exists() {
-        return Ok(false);
-    }
-    let bad = |detail: String| mismatch("durable", format!("{}: {detail}", path.display()));
-    let conn =
-        rusqlite::Connection::open_with_flags(path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-            .map_err(|e| bad(e.to_string()))?;
-    let mut stmt = conn
-        .prepare("SELECT version, description, success FROM _sqlx_migrations ORDER BY version")
-        .map_err(|e| bad(e.to_string()))?;
-    let rows = stmt
-        .query_map([], |row| {
-            Ok((
-                row.get::<_, i64>(0)?,
-                row.get::<_, String>(1)?,
-                row.get::<_, bool>(2)?,
-            ))
-        })
-        .map_err(|e| bad(e.to_string()))?
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| bad(e.to_string()))?;
-    if rows != [(1, "initial".to_string(), true)] {
-        return Err(bad(format!(
-            "Resonate's migrations are {rows:?}, not preview.2's [1 initial]"
-        )));
-    }
-    Ok(true)
-}
-
-/// The House directory, when it has a catalog: preview.2's layout.
-fn check_house(dir: &Path) -> Result<bool, Mismatch> {
-    let catalog = dir.join("catalog.sqlite");
-    if !catalog.exists() {
-        return Ok(false);
-    }
-    let bad = |detail: String| mismatch("house", format!("{}: {detail}", dir.display()));
-    if dir.join(STAMP_FILE).exists() {
-        return Err(bad(format!(
-            "has a {STAMP_FILE} file, which preview.2 never writes"
-        )));
-    }
-    let conn =
-        rusqlite::Connection::open_with_flags(&catalog, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
-            .map_err(|e| bad(e.to_string()))?;
-    for table in ["namespaces", "tables"] {
-        let found: i64 = conn
-            .query_row(
-                "SELECT count(*) FROM sqlite_master WHERE type = 'table' AND name = ?1",
-                [table],
-                |row| row.get(0),
-            )
-            .map_err(|e| bad(e.to_string()))?;
-        if found != 1 {
-            return Err(bad(format!("catalog.sqlite has no {table} table")));
-        }
-    }
-    Ok(true)
 }

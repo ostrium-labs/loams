@@ -44,8 +44,7 @@ pub const GOOSE_DIR_ENV: &str = "LOAMS_GOOSE_DIR";
 /// agentd once its model proxy serves requests (§73 §3.4).
 pub const MODEL_PROXY_ENV: &str = "LOAMS_MODEL_PROXY_URL";
 
-/// The dummy key the model proxy replaces; keep in step with
-/// `loams_agentd_marketplace::contract::PROXY_DUMMY_KEY`.
+/// The dummy key the model proxy replaces.
 const PROXY_DUMMY_KEY: &str = "loams-model-proxy";
 /// The model Goose starts on when the run names none; the session's `model`
 /// config option then switches to the picked one.

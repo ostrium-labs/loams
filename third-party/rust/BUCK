@@ -20,13 +20,6 @@ git_fetch(
     visibility = [],
 )
 
-git_fetch(
-    name = "resonate-f7df9828d887fb16.git",
-    repo = "https://github.com/ostrium-labs/resonate",
-    rev = "53d38ab33631258d52a74497414e37c3270c4fe7",
-    visibility = [],
-)
-
 http_archive(
     name = "addr2line-0.25.1.crate",
     sha256 = "1b5d307320b3181d6d7954e663bd7c774a838b8220fe0593c86d9fb09f498b4b",
@@ -3889,18 +3882,6 @@ cargo.rust_library(
         "CARGO_PKG_VERSION_PATCH": "9",
         "CARGO_PKG_VERSION_PRE": "",
     },
-    features = [
-        "default",
-        "form",
-        "http1",
-        "json",
-        "matched-path",
-        "original-uri",
-        "query",
-        "tokio",
-        "tower-log",
-        "tracing",
-    ],
     visibility = [],
     deps = [
         ":async-trait-0.1",
@@ -3910,8 +3891,6 @@ cargo.rust_library(
         ":http-1",
         ":http-body-1",
         ":http-body-util-0.1",
-        ":hyper-1",
-        ":hyper-util-0.1",
         ":itoa-1",
         ":matchit-0.7",
         ":memchr-2",
@@ -3920,15 +3899,10 @@ cargo.rust_library(
         ":pin-project-lite-0.2",
         ":rustversion-1",
         ":serde-1",
-        ":serde_json-1",
-        ":serde_path_to_error-0.1",
-        ":serde_urlencoded-0.7",
         ":sync_wrapper-1",
-        ":tokio-1",
         ":tower-0.5",
         ":tower-layer-0.3",
         ":tower-service-0.3",
-        ":tracing-0.1",
     ],
 )
 
@@ -4049,7 +4023,6 @@ cargo.rust_library(
         "CARGO_PKG_VERSION_PATCH": "5",
         "CARGO_PKG_VERSION_PRE": "",
     },
-    features = ["tracing"],
     visibility = [],
     deps = [
         ":async-trait-0.1",
@@ -4064,7 +4037,6 @@ cargo.rust_library(
         ":sync_wrapper-1",
         ":tower-layer-0.3",
         ":tower-service-0.3",
-        ":tracing-0.1",
     ],
 )
 
@@ -4315,18 +4287,6 @@ cargo.rust_library(
     visibility = [],
 )
 
-cargo_alias(
-    name = "base64-0_22",
-    actual = ":base64-0.22",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
 http_archive(
     name = "base64-0.22.1.crate",
     sha256 = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6",
@@ -4367,7 +4327,7 @@ cargo.rust_library(
 )
 
 cargo_alias(
-    name = "base64-0_23",
+    name = "base64",
     actual = ":base64-0.23",
     platforms = [
         "linux-arm64",
@@ -5067,13 +5027,8 @@ cargo.rust_library(
         "CARGO_PKG_VERSION_PATCH": "2",
         "CARGO_PKG_VERSION_PRE": "",
     },
-    features = [
-        "serde",
-        "serde_core",
-        "std",
-    ],
+    features = ["std"],
     visibility = [],
-    deps = [":serde_core-1"],
 )
 
 http_archive(
@@ -6425,70 +6380,6 @@ cargo.rust_library(
     visibility = [],
 )
 
-cargo_alias(
-    name = "cassandra-protocol",
-    actual = ":cassandra-protocol-4",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-http_archive(
-    name = "cassandra-protocol-4.0.1.crate",
-    sha256 = "f2b9432628147943eb265642273714eb5a5451bb61f652c1f06001c0ef3e099b",
-    strip_prefix = "cassandra-protocol-4.0.1",
-    urls = ["https://static.crates.io/crates/cassandra-protocol/4.0.1/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "cassandra-protocol-4",
-    srcs = [":cassandra-protocol-4.0.1.crate"],
-    crate = "cassandra_protocol",
-    crate_root = "cassandra-protocol-4.0.1.crate/src/lib.rs",
-    edition = "2018",
-    env = {
-        "CARGO_BIN_NAME": "cassandra_protocol",
-        "CARGO_CRATE_NAME": "cassandra_protocol",
-        "CARGO_MANIFEST_DIR": "cassandra-protocol-4.0.1.crate",
-        "CARGO_PKG_AUTHORS": "Alex Pikalov <alex.pikalov.khar@gmail.com>:Kamil Rojewski <kamil.rojewski@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "Cassandra protocol implementation",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/krojew/cdrs-tokio",
-        "CARGO_PKG_NAME": "cassandra-protocol",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/krojew/cdrs-tokio",
-        "CARGO_PKG_RUST_VERSION": "1.74",
-        "CARGO_PKG_VERSION": "4.0.1",
-        "CARGO_PKG_VERSION_MAJOR": "4",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":arc-swap-1",
-        ":bitflags-2",
-        ":bytes-1",
-        ":chrono-0.4",
-        ":crc32fast-1",
-        ":derivative-2",
-        ":derive_more-2",
-        ":float_eq-1",
-        ":integer-encoding-4",
-        ":itertools-0.14",
-        ":lz4_flex-0.13",
-        ":num-bigint-0.4",
-        ":snap-1",
-        ":thiserror-2",
-        ":time-0.3",
-        ":uuid-1",
-    ],
-)
-
 http_archive(
     name = "cbc-0.2.1.crate",
     sha256 = "ce2dc9ee5f88d11e0beb842c88b33c8a5cf0d1329c4b19494af42b07dbfe8896",
@@ -7144,18 +7035,6 @@ buildscript_run(
     version = "0.8.6",
 )
 
-cargo_alias(
-    name = "chrono-tz",
-    actual = ":chrono-tz-0.10",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
 http_archive(
     name = "chrono-tz-0.10.4.crate",
     sha256 = "a6139a8597ed92cf816dfb33f5dd6cf0bb93a6adc938f11039f371bc5bcd26c3",
@@ -7440,7 +7319,6 @@ cargo.rust_library(
         "color",
         "default",
         "derive",
-        "env",
         "error-context",
         "help",
         "std",
@@ -7488,7 +7366,6 @@ cargo.rust_library(
     },
     features = [
         "color",
-        "env",
         "error-context",
         "help",
         "std",
@@ -7649,46 +7526,6 @@ cargo.rust_library(
         "CARGO_PKG_VERSION_PRE": "",
     },
     visibility = [],
-)
-
-http_archive(
-    name = "cms-0.2.3.crate",
-    sha256 = "7b77c319abfd5219629c45c34c89ba945ed3c5e49fcde9d16b6c3885f118a730",
-    strip_prefix = "cms-0.2.3",
-    urls = ["https://static.crates.io/crates/cms/0.2.3/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "cms-0.2",
-    srcs = [":cms-0.2.3.crate"],
-    crate = "cms",
-    crate_root = "cms-0.2.3.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "cms",
-        "CARGO_CRATE_NAME": "cms",
-        "CARGO_MANIFEST_DIR": "cms-0.2.3.crate",
-        "CARGO_PKG_AUTHORS": "RustCrypto Developers",
-        "CARGO_PKG_DESCRIPTION": "Pure Rust implementation of the Cryptographic Message Syntax (CMS) as described in RFC 5652 and RFC 3274.\n",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "cms",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/RustCrypto/formats/tree/master/cms",
-        "CARGO_PKG_RUST_VERSION": "1.65",
-        "CARGO_PKG_VERSION": "0.2.3",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "2",
-        "CARGO_PKG_VERSION_PATCH": "3",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":const-oid-0.9",
-        ":der-0.7",
-        ":spki-0.7",
-        ":x509-cert-0.2",
-    ],
 )
 
 http_archive(
@@ -8236,7 +8073,6 @@ cargo.rust_library(
         "CARGO_PKG_VERSION_PATCH": "0",
         "CARGO_PKG_VERSION_PRE": "",
     },
-    features = ["client"],
     visibility = [],
     deps = [
         ":buffa-0.9",
@@ -8248,44 +8084,6 @@ cargo.rust_library(
         ":serde_json-1",
         ":thiserror-2",
     ],
-)
-
-http_archive(
-    name = "const-oid-0.9.6.crate",
-    sha256 = "c2459377285ad874054d797f3ccebf984978aa39129f6eafde5cdc8315b612f8",
-    strip_prefix = "const-oid-0.9.6",
-    urls = ["https://static.crates.io/crates/const-oid/0.9.6/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "const-oid-0.9",
-    srcs = [":const-oid-0.9.6.crate"],
-    crate = "const_oid",
-    crate_root = "const-oid-0.9.6.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "const_oid",
-        "CARGO_CRATE_NAME": "const_oid",
-        "CARGO_MANIFEST_DIR": "const-oid-0.9.6.crate",
-        "CARGO_PKG_AUTHORS": "RustCrypto Developers",
-        "CARGO_PKG_DESCRIPTION": "Const-friendly implementation of the ISO/IEC Object Identifier (OID) standard\nas defined in ITU X.660, with support for BER/DER encoding/decoding as well as\nheapless no_std (i.e. embedded) support\n",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "const-oid",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/RustCrypto/formats/tree/master/const-oid",
-        "CARGO_PKG_RUST_VERSION": "1.57",
-        "CARGO_PKG_VERSION": "0.9.6",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "9",
-        "CARGO_PKG_VERSION_PATCH": "6",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "db",
-        "std",
-    ],
-    visibility = [],
 )
 
 http_archive(
@@ -8388,40 +8186,6 @@ cargo.rust_library(
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = ["std"],
-    visibility = [],
-)
-
-http_archive(
-    name = "convert_case-0.4.0.crate",
-    sha256 = "6245d59a3e82a7fc217c5828a6692dbc6dfb63a0c8c90495621f7b9d79704a0e",
-    strip_prefix = "convert_case-0.4.0",
-    urls = ["https://static.crates.io/crates/convert_case/0.4.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "convert_case-0.4",
-    srcs = [":convert_case-0.4.0.crate"],
-    crate = "convert_case",
-    crate_root = "convert_case-0.4.0.crate/src/lib.rs",
-    edition = "2018",
-    env = {
-        "CARGO_BIN_NAME": "convert_case",
-        "CARGO_CRATE_NAME": "convert_case",
-        "CARGO_MANIFEST_DIR": "convert_case-0.4.0.crate",
-        "CARGO_PKG_AUTHORS": "David Purdum <purdum41@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "Convert strings into any case",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "convert_case",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/rutrum/convert-case",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.4.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "4",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
     visibility = [],
 )
 
@@ -8810,18 +8574,6 @@ cargo.rust_library(
     visibility = [],
 )
 
-cargo_alias(
-    name = "crc",
-    actual = ":crc-3",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
 http_archive(
     name = "crc-3.4.0.crate",
     sha256 = "5eb8a2a1cd12ab0d987a5d5e825195d372001a4094a0376319d5a0ad71c1ba0d",
@@ -9128,45 +8880,6 @@ buildscript_run(
     rustc_link_lib = True,
     rustc_link_search = True,
     version = "1.5.2",
-)
-
-http_archive(
-    name = "cron-0.12.1.crate",
-    sha256 = "6f8c3e73077b4b4a6ab1ea5047c37c57aee77657bc8ecd6f29b0af082d0b0c07",
-    strip_prefix = "cron-0.12.1",
-    urls = ["https://static.crates.io/crates/cron/0.12.1/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "cron-0.12",
-    srcs = [":cron-0.12.1.crate"],
-    crate = "cron",
-    crate_root = "cron-0.12.1.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "cron",
-        "CARGO_CRATE_NAME": "cron",
-        "CARGO_MANIFEST_DIR": "cron-0.12.1.crate",
-        "CARGO_PKG_AUTHORS": "Zack Slayton <zack.slayton@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "A cron expression parser and schedule explorer.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "cron",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/zslayton/cron",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.12.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "12",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":chrono-0.4",
-        ":nom-7",
-        ":once_cell-1",
-    ],
 )
 
 http_archive(
@@ -9809,18 +9522,6 @@ cargo.rust_library(
         ":hybrid-array-0.4",
         ":rand_core-0.10",
     ],
-)
-
-cargo_alias(
-    name = "csv",
-    actual = ":csv-1",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
 )
 
 http_archive(
@@ -10740,18 +10441,6 @@ cargo.rust_library(
         ":once_cell-1",
         ":parking_lot_core-0.9",
     ],
-)
-
-cargo_alias(
-    name = "data-encoding",
-    actual = ":data-encoding-2",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
 )
 
 http_archive(
@@ -12370,135 +12059,6 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "deadpool-0.12.3.crate",
-    sha256 = "0be2b1d1d6ec8d846f05e137292d0b89133caf95ef33695424c09568bdd39b1b",
-    strip_prefix = "deadpool-0.12.3",
-    urls = ["https://static.crates.io/crates/deadpool/0.12.3/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "deadpool-0.12",
-    srcs = [":deadpool-0.12.3.crate"],
-    crate = "deadpool",
-    crate_root = "deadpool-0.12.3.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "deadpool",
-        "CARGO_CRATE_NAME": "deadpool",
-        "CARGO_MANIFEST_DIR": "deadpool-0.12.3.crate",
-        "CARGO_PKG_AUTHORS": "Michael P. Jung <michael.jung@terreon.de>",
-        "CARGO_PKG_DESCRIPTION": "Dead simple async pool",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "deadpool",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/bikeshedder/deadpool",
-        "CARGO_PKG_RUST_VERSION": "1.75",
-        "CARGO_PKG_VERSION": "0.12.3",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "12",
-        "CARGO_PKG_VERSION_PATCH": "3",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "default",
-        "managed",
-        "unmanaged",
-    ],
-    visibility = [],
-    deps = [
-        ":deadpool-runtime-0.1",
-        ":lazy_static-1",
-        ":num_cpus-1",
-        ":tokio-1",
-    ],
-)
-
-http_archive(
-    name = "deadpool-runtime-0.1.4.crate",
-    sha256 = "092966b41edc516079bdf31ec78a2e0588d1d0c08f78b91d8307215928642b2b",
-    strip_prefix = "deadpool-runtime-0.1.4",
-    urls = ["https://static.crates.io/crates/deadpool-runtime/0.1.4/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "deadpool-runtime-0.1",
-    srcs = [":deadpool-runtime-0.1.4.crate"],
-    crate = "deadpool_runtime",
-    crate_root = "deadpool-runtime-0.1.4.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "deadpool_runtime",
-        "CARGO_CRATE_NAME": "deadpool_runtime",
-        "CARGO_MANIFEST_DIR": "deadpool-runtime-0.1.4.crate",
-        "CARGO_PKG_AUTHORS": "Michael P. Jung <michael.jung@terreon.de>",
-        "CARGO_PKG_DESCRIPTION": "Dead simple async pool utitities for sync managers",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "deadpool-runtime",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/bikeshedder/deadpool",
-        "CARGO_PKG_RUST_VERSION": "1.75",
-        "CARGO_PKG_VERSION": "0.1.4",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "1",
-        "CARGO_PKG_VERSION_PATCH": "4",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-)
-
-http_archive(
-    name = "der-0.7.10.crate",
-    sha256 = "e7c1832837b905bbfb5101e07cc24c8deddf52f93225eee6ead5f4d63d53ddcb",
-    strip_prefix = "der-0.7.10",
-    urls = ["https://static.crates.io/crates/der/0.7.10/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "der-0.7",
-    srcs = [":der-0.7.10.crate"],
-    crate = "der",
-    crate_root = "der-0.7.10.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "der",
-        "CARGO_CRATE_NAME": "der",
-        "CARGO_MANIFEST_DIR": "der-0.7.10.crate",
-        "CARGO_PKG_AUTHORS": "RustCrypto Developers",
-        "CARGO_PKG_DESCRIPTION": "Pure Rust embedded-friendly implementation of the Distinguished Encoding Rules\n(DER) for Abstract Syntax Notation One (ASN.1) as described in ITU X.690 with\nfull support for heapless no_std targets\n",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "der",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/RustCrypto/formats/tree/master/der",
-        "CARGO_PKG_RUST_VERSION": "1.65",
-        "CARGO_PKG_VERSION": "0.7.10",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "7",
-        "CARGO_PKG_VERSION_PATCH": "10",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "alloc",
-        "derive",
-        "flagset",
-        "oid",
-        "pem",
-        "std",
-        "zeroize",
-    ],
-    visibility = [],
-    deps = [
-        ":const-oid-0.9",
-        ":der_derive-0.7",
-        ":flagset-0.4",
-        ":pem-rfc7468-0.7",
-        ":zeroize-1",
-    ],
-)
-
-http_archive(
     name = "der-parser-10.0.0.crate",
     sha256 = "07da5016415d5a3c4dd39b11ed26f915f52fc4e0dc197d87908bc916e51bc1a6",
     strip_prefix = "der-parser-10.0.0",
@@ -12547,46 +12107,6 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "der_derive-0.7.3.crate",
-    sha256 = "8034092389675178f570469e6c3b0465d3d30b4505c294a6550db47f3c17ad18",
-    strip_prefix = "der_derive-0.7.3",
-    urls = ["https://static.crates.io/crates/der_derive/0.7.3/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "der_derive-0.7",
-    srcs = [":der_derive-0.7.3.crate"],
-    crate = "der_derive",
-    crate_root = "der_derive-0.7.3.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "der_derive",
-        "CARGO_CRATE_NAME": "der_derive",
-        "CARGO_MANIFEST_DIR": "der_derive-0.7.3.crate",
-        "CARGO_PKG_AUTHORS": "RustCrypto Developers",
-        "CARGO_PKG_DESCRIPTION": "Custom derive support for the `der` crate's `Choice` and `Sequence` traits",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "der_derive",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/RustCrypto/formats/tree/master/der/derive",
-        "CARGO_PKG_RUST_VERSION": "1.65",
-        "CARGO_PKG_VERSION": "0.7.3",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "7",
-        "CARGO_PKG_VERSION_PATCH": "3",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    proc_macro = True,
-    visibility = [],
-    deps = [
-        ":proc-macro2-1",
-        ":quote-1",
-        ":syn-2",
-    ],
-)
-
-http_archive(
     name = "deranged-0.5.8.crate",
     sha256 = "7cd812cc2bc1d69d4764bd80df88b4317eaef9e773c75226407d9bc0876b211c",
     strip_prefix = "deranged-0.5.8",
@@ -12623,46 +12143,6 @@ cargo.rust_library(
     ],
     visibility = [],
     deps = [":serde_core-1"],
-)
-
-http_archive(
-    name = "derivative-2.2.0.crate",
-    sha256 = "fcc3dd5e9e9c0b295d6e1e4d811fb6f157d5ffd784b8d202fc62eac8035a770b",
-    strip_prefix = "derivative-2.2.0",
-    urls = ["https://static.crates.io/crates/derivative/2.2.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "derivative-2",
-    srcs = [":derivative-2.2.0.crate"],
-    crate = "derivative",
-    crate_root = "derivative-2.2.0.crate/src/lib.rs",
-    edition = "2015",
-    env = {
-        "CARGO_BIN_NAME": "derivative",
-        "CARGO_CRATE_NAME": "derivative",
-        "CARGO_MANIFEST_DIR": "derivative-2.2.0.crate",
-        "CARGO_PKG_AUTHORS": "mcarton <cartonmartin+git@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "A set of alternative `derive` attributes for Rust",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "derivative",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/mcarton/rust-derivative",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "2.2.0",
-        "CARGO_PKG_VERSION_MAJOR": "2",
-        "CARGO_PKG_VERSION_MINOR": "2",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    proc_macro = True,
-    visibility = [],
-    deps = [
-        ":proc-macro2-1",
-        ":quote-1",
-        ":syn-1",
-    ],
 )
 
 http_archive(
@@ -12882,53 +12362,6 @@ cargo.rust_library(
         ":syn-2",
         ":unicode-xid-0.2",
     ],
-)
-
-cargo_alias(
-    name = "des",
-    actual = ":des-0.9",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-http_archive(
-    name = "des-0.9.0.crate",
-    sha256 = "916a94e407b54f9034d71dd748234cd1e516ced6284009906ae246f177eafe5a",
-    strip_prefix = "des-0.9.0",
-    urls = ["https://static.crates.io/crates/des/0.9.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "des-0.9",
-    srcs = [":des-0.9.0.crate"],
-    crate = "des",
-    crate_root = "des-0.9.0.crate/src/lib.rs",
-    edition = "2024",
-    env = {
-        "CARGO_BIN_NAME": "des",
-        "CARGO_CRATE_NAME": "des",
-        "CARGO_MANIFEST_DIR": "des-0.9.0.crate",
-        "CARGO_PKG_AUTHORS": "RustCrypto Developers",
-        "CARGO_PKG_DESCRIPTION": "DES and Triple DES (3DES, TDES) block ciphers implementation",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "des",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/RustCrypto/block-ciphers",
-        "CARGO_PKG_RUST_VERSION": "1.85",
-        "CARGO_PKG_VERSION": "0.9.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "9",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [":cipher-0.5"],
 )
 
 cargo_alias(
@@ -13715,12 +13148,10 @@ cargo.rust_library(
     },
     features = [
         "default",
-        "serde",
         "std",
         "use_std",
     ],
     visibility = [],
-    deps = [":serde-1"],
 )
 
 http_archive(
@@ -15617,40 +15048,6 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "flagset-0.4.7.crate",
-    sha256 = "b7ac824320a75a52197e8f2d787f6a38b6718bb6897a35142d749af3c0e8f4fe",
-    strip_prefix = "flagset-0.4.7",
-    urls = ["https://static.crates.io/crates/flagset/0.4.7/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "flagset-0.4",
-    srcs = [":flagset-0.4.7.crate"],
-    crate = "flagset",
-    crate_root = "flagset-0.4.7.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "flagset",
-        "CARGO_CRATE_NAME": "flagset",
-        "CARGO_MANIFEST_DIR": "flagset-0.4.7.crate",
-        "CARGO_PKG_AUTHORS": "Nathaniel McCallum <nathaniel@profian.com>",
-        "CARGO_PKG_DESCRIPTION": "Data types and a macro for generating enumeration-based bit flags",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/enarx/flagset",
-        "CARGO_PKG_NAME": "flagset",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/enarx/flagset",
-        "CARGO_PKG_RUST_VERSION": "1.65",
-        "CARGO_PKG_VERSION": "0.4.7",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "4",
-        "CARGO_PKG_VERSION_PATCH": "7",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-)
-
-http_archive(
     name = "flatbuffers-25.12.19.crate",
     sha256 = "35f6839d7b3b98adde531effaf34f0c2badc6f4735d26fe74709d8e513a96ef3",
     strip_prefix = "flatbuffers-25.12.19",
@@ -15805,44 +15202,6 @@ cargo.rust_library(
         ":miniz_oxide-0.9",
         ":zlib-rs-0.6",
     ],
-)
-
-http_archive(
-    name = "float_eq-1.0.1.crate",
-    sha256 = "28a80e3145d8ad11ba0995949bbcf48b9df2be62772b3d351ef017dff6ecb853",
-    strip_prefix = "float_eq-1.0.1",
-    urls = ["https://static.crates.io/crates/float_eq/1.0.1/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "float_eq-1",
-    srcs = [":float_eq-1.0.1.crate"],
-    crate = "float_eq",
-    crate_root = "float_eq-1.0.1.crate/src/lib.rs",
-    edition = "2018",
-    env = {
-        "CARGO_BIN_NAME": "float_eq",
-        "CARGO_CRATE_NAME": "float_eq",
-        "CARGO_MANIFEST_DIR": "float_eq-1.0.1.crate",
-        "CARGO_PKG_AUTHORS": "jtempest",
-        "CARGO_PKG_DESCRIPTION": "Compare IEEE floating point primitives, structs and collections for equality.",
-        "CARGO_PKG_HOMEPAGE": "https://jtempest.github.io/float_eq-rs/",
-        "CARGO_PKG_NAME": "float_eq",
-        "CARGO_PKG_README": "crates-io.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/jtempest/float_eq-rs",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "1.0.1",
-        "CARGO_PKG_VERSION_MAJOR": "1",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "default",
-        "std",
-    ],
-    visibility = [],
 )
 
 http_archive(
@@ -17389,60 +16748,12 @@ cargo.rust_library(
         "CARGO_PKG_VERSION_PATCH": "34",
         "CARGO_PKG_VERSION_PRE": "",
     },
-    features = [
-        "default",
-        "std",
-    ],
+    features = ["std"],
     visibility = [],
     deps = [
         ":futures-core-0.3",
         ":futures-task-0.3",
         ":futures-util-0.3",
-    ],
-)
-
-http_archive(
-    name = "futures-intrusive-0.5.0.crate",
-    sha256 = "1d930c203dd0b6ff06e0201a4a2fe9149b43c684fd4420555b26d21b1a02956f",
-    strip_prefix = "futures-intrusive-0.5.0",
-    urls = ["https://static.crates.io/crates/futures-intrusive/0.5.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "futures-intrusive-0.5",
-    srcs = [":futures-intrusive-0.5.0.crate"],
-    crate = "futures_intrusive",
-    crate_root = "futures-intrusive-0.5.0.crate/src/lib.rs",
-    edition = "2018",
-    env = {
-        "CARGO_BIN_NAME": "futures_intrusive",
-        "CARGO_CRATE_NAME": "futures_intrusive",
-        "CARGO_MANIFEST_DIR": "futures-intrusive-0.5.0.crate",
-        "CARGO_PKG_AUTHORS": "Matthias Einwag <matthias.einwag@live.com>",
-        "CARGO_PKG_DESCRIPTION": "Futures based on intrusive data structures - for std and no-std environments.\n",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/Matthias247/futures-intrusive",
-        "CARGO_PKG_NAME": "futures-intrusive",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "https://github.com/Matthias247/futures-intrusive",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.5.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "5",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "alloc",
-        "default",
-        "parking_lot",
-        "std",
-    ],
-    visibility = [],
-    deps = [
-        ":futures-core-0.3",
-        ":lock_api-0.4",
-        ":parking_lot-0.12",
     ],
 )
 
@@ -21313,76 +20624,6 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "hashlink-0.10.0.crate",
-    sha256 = "7382cf6263419f2d8df38c55d7da83da5c18aef87fc7a7fc1fb1e344edfe14c1",
-    strip_prefix = "hashlink-0.10.0",
-    urls = ["https://static.crates.io/crates/hashlink/0.10.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "hashlink-0.10",
-    srcs = [":hashlink-0.10.0.crate"],
-    crate = "hashlink",
-    crate_root = "hashlink-0.10.0.crate/src/lib.rs",
-    edition = "2018",
-    env = {
-        "CARGO_BIN_NAME": "hashlink",
-        "CARGO_CRATE_NAME": "hashlink",
-        "CARGO_MANIFEST_DIR": "hashlink-0.10.0.crate",
-        "CARGO_PKG_AUTHORS": "kyren <kerriganw@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "HashMap-like containers that hold their key-value pairs in a user controllable order",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "hashlink",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/kyren/hashlink",
-        "CARGO_PKG_RUST_VERSION": "1.65",
-        "CARGO_PKG_VERSION": "0.10.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "10",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [":hashbrown-0.15"],
-)
-
-http_archive(
-    name = "hashlink-0.11.1.crate",
-    sha256 = "824e001ac4f3012dd16a264bec811403a67ca9deb6c102fc5049b32c4574b35f",
-    strip_prefix = "hashlink-0.11.1",
-    urls = ["https://static.crates.io/crates/hashlink/0.11.1/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "hashlink-0.11",
-    srcs = [":hashlink-0.11.1.crate"],
-    crate = "hashlink",
-    crate_root = "hashlink-0.11.1.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "hashlink",
-        "CARGO_CRATE_NAME": "hashlink",
-        "CARGO_MANIFEST_DIR": "hashlink-0.11.1.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "HashMap-like containers that hold their key-value pairs in a user controllable order",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "hashlink",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/djc/hashlink",
-        "CARGO_PKG_RUST_VERSION": "1.65",
-        "CARGO_PKG_VERSION": "0.11.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "11",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [":hashbrown-0.16"],
-)
-
-http_archive(
     name = "heapless-0.7.17.crate",
     sha256 = "cdc6457c0eb62c71aac4bc17216026d8410337c4126773b9c5daba343f17964f",
     strip_prefix = "heapless-0.7.17",
@@ -22508,7 +21749,6 @@ cargo.rust_library(
     features = [
         "client",
         "default",
-        "full",
         "http1",
         "http2",
         "server",
@@ -22567,8 +21807,6 @@ cargo.rust_library(
         "aws-lc-rs",
         "http1",
         "http2",
-        "log",
-        "logging",
         "native-tokio",
         "ring",
         "rustls-native-certs",
@@ -22581,7 +21819,6 @@ cargo.rust_library(
         ":http-1",
         ":hyper-1",
         ":hyper-util-0.1",
-        ":log-0.4",
         ":rustls-0.23",
         ":rustls-native-certs-0.8",
         ":tokio-1",
@@ -22688,7 +21925,6 @@ cargo.rust_library(
         "server-graceful",
         "service",
         "tokio",
-        "tracing",
     ],
     platform = {
         "macos-arm64": dict(
@@ -25583,7 +24819,6 @@ cargo.rust_library(
         "alloc",
         "default",
         "perf-inline",
-        "serde",
         "std",
         "tz-fat",
         "tz-system",
@@ -25595,7 +24830,6 @@ cargo.rust_library(
         "jcore": ":jiff-core-0.1",
     },
     visibility = [],
-    deps = [":serde_core-1"],
 )
 
 http_archive(
@@ -25718,47 +24952,6 @@ cargo.rust_library(
         ":serde-1",
         ":serde_json-1",
         ":zmij-1",
-    ],
-)
-
-http_archive(
-    name = "jsonpath-rust-1.0.11.crate",
-    sha256 = "d23892d4caa103325a558250e9f4e406d81cf64f7c01679ae7a64e0413321e51",
-    strip_prefix = "jsonpath-rust-1.0.11",
-    urls = ["https://static.crates.io/crates/jsonpath-rust/1.0.11/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "jsonpath-rust-1",
-    srcs = [":jsonpath-rust-1.0.11.crate"],
-    crate = "jsonpath_rust",
-    crate_root = "jsonpath-rust-1.0.11.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "jsonpath_rust",
-        "CARGO_CRATE_NAME": "jsonpath_rust",
-        "CARGO_MANIFEST_DIR": "jsonpath-rust-1.0.11.crate",
-        "CARGO_PKG_AUTHORS": "BorisZhguchev <zhguchev@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "The library provides the basic functionality to find the set of the data according to the filtering query.",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/besok/jsonpath-rust",
-        "CARGO_PKG_NAME": "jsonpath-rust",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/besok/jsonpath-rust",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "1.0.11",
-        "CARGO_PKG_VERSION_MAJOR": "1",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "11",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":pest-2",
-        ":pest_derive-2",
-        ":regex-1",
-        ":serde_json-1",
-        ":thiserror-2",
     ],
 )
 
@@ -26014,7 +25207,6 @@ cargo.rust_library(
     features = [
         "aws-lc-rs",
         "aws_lc_rs",
-        "default",
         "pem",
         "simple_asn1",
         "use_pem",
@@ -26030,126 +25222,6 @@ cargo.rust_library(
         ":simple_asn1-0.6",
         ":zeroize-1",
     ],
-)
-
-cargo_alias(
-    name = "k8s-openapi",
-    actual = ":k8s-openapi-0.27",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-http_archive(
-    name = "k8s-openapi-0.27.1.crate",
-    sha256 = "51b326f5219dd55872a72c1b6ddd1b830b8334996c667449c29391d657d78d5e",
-    strip_prefix = "k8s-openapi-0.27.1",
-    urls = ["https://static.crates.io/crates/k8s-openapi/0.27.1/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "k8s-openapi-0.27",
-    srcs = [":k8s-openapi-0.27.1.crate"],
-    crate = "k8s_openapi",
-    crate_root = "k8s-openapi-0.27.1.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "k8s_openapi",
-        "CARGO_CRATE_NAME": "k8s_openapi",
-        "CARGO_MANIFEST_DIR": "k8s-openapi-0.27.1.crate",
-        "CARGO_PKG_AUTHORS": "Arnav Singh <me@arnavion.dev>",
-        "CARGO_PKG_DESCRIPTION": "Bindings for the Kubernetes client API",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "k8s-openapi",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/Arnavion/k8s-openapi",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.27.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "27",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-        "OUT_DIR": "$(location :k8s-openapi-0.27-build-script-run[out_dir])",
-    },
-    features = [
-        "default",
-        "latest",
-        "std",
-        "v1_35",
-    ],
-    rustc_flags = ["@$(location :k8s-openapi-0.27-build-script-run[rustc_flags])"],
-    visibility = [],
-    deps = [
-        ":base64-0.22",
-        ":jiff-0.2",
-        ":serde-1",
-        ":serde_json-1",
-    ],
-)
-
-cargo.rust_binary(
-    name = "k8s-openapi-0.27-build-script-build",
-    srcs = [":k8s-openapi-0.27.1.crate"],
-    crate = "build_script_build",
-    crate_root = "k8s-openapi-0.27.1.crate/build.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "build-script-build",
-        "CARGO_CRATE_NAME": "build_script_build",
-        "CARGO_MANIFEST_DIR": "k8s-openapi-0.27.1.crate",
-        "CARGO_PKG_AUTHORS": "Arnav Singh <me@arnavion.dev>",
-        "CARGO_PKG_DESCRIPTION": "Bindings for the Kubernetes client API",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "k8s-openapi",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/Arnavion/k8s-openapi",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.27.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "27",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "default",
-        "latest",
-        "std",
-        "v1_35",
-    ],
-    visibility = [],
-)
-
-buildscript_run(
-    name = "k8s-openapi-0.27-build-script-run",
-    package_name = "k8s-openapi",
-    buildscript_rule = ":k8s-openapi-0.27-build-script-build",
-    env = {
-        "CARGO_MANIFEST_LINKS": "k8s-openapi-0.27.1",
-        "CARGO_PKG_AUTHORS": "Arnav Singh <me@arnavion.dev>",
-        "CARGO_PKG_DESCRIPTION": "Bindings for the Kubernetes client API",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/Arnavion/k8s-openapi",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "27",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "default",
-        "latest",
-        "std",
-        "v1_35",
-    ],
-    rustc_link_lib = True,
-    rustc_link_search = True,
-    version = "0.27.1",
 )
 
 cargo_alias(
@@ -26342,199 +25414,6 @@ cargo.rust_library(
     },
     visibility = [],
     deps = [":log-0.4"],
-)
-
-cargo_alias(
-    name = "kube",
-    actual = ":kube-3",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-http_archive(
-    name = "kube-3.1.0.crate",
-    sha256 = "acc5a6a69da2975ed9925d56b5dcfc9cc739b66f37add06785b7c9f6d1e88741",
-    strip_prefix = "kube-3.1.0",
-    urls = ["https://static.crates.io/crates/kube/3.1.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "kube-3",
-    srcs = [":kube-3.1.0.crate"],
-    crate = "kube",
-    crate_root = "kube-3.1.0.crate/src/lib.rs",
-    edition = "2024",
-    env = {
-        "CARGO_BIN_NAME": "kube",
-        "CARGO_CRATE_NAME": "kube",
-        "CARGO_MANIFEST_DIR": "kube-3.1.0.crate",
-        "CARGO_PKG_AUTHORS": "clux <sszynrae@gmail.com>:Natalie Klestrup Röijezon <nat@nullable.se>:kazk <kazk.dev@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "Kubernetes client and async controller runtime",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "kube",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/kube-rs/kube",
-        "CARGO_PKG_RUST_VERSION": "1.88.0",
-        "CARGO_PKG_VERSION": "3.1.0",
-        "CARGO_PKG_VERSION_MAJOR": "3",
-        "CARGO_PKG_VERSION_MINOR": "1",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "client",
-        "config",
-        "kube-client",
-        "ring",
-        "rustls-tls",
-    ],
-    visibility = [],
-    deps = [
-        ":k8s-openapi-0.27",
-        ":kube-client-3",
-        ":kube-core-3",
-    ],
-)
-
-http_archive(
-    name = "kube-client-3.1.0.crate",
-    sha256 = "0fcaf2d1f1a91e1805d4cd82e8333c022767ae8ffd65909bbef6802733a7dd40",
-    strip_prefix = "kube-client-3.1.0",
-    urls = ["https://static.crates.io/crates/kube-client/3.1.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "kube-client-3",
-    srcs = [":kube-client-3.1.0.crate"],
-    crate = "kube_client",
-    crate_root = "kube-client-3.1.0.crate/src/lib.rs",
-    edition = "2024",
-    env = {
-        "CARGO_BIN_NAME": "kube_client",
-        "CARGO_CRATE_NAME": "kube_client",
-        "CARGO_MANIFEST_DIR": "kube-client-3.1.0.crate",
-        "CARGO_PKG_AUTHORS": "clux <sszynrae@gmail.com>:Natalie Klestrup Röijezon <nat@nullable.se>:kazk <kazk.dev@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "Kubernetes client",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "kube-client",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/kube-rs/kube",
-        "CARGO_PKG_RUST_VERSION": "1.88.0",
-        "CARGO_PKG_VERSION": "3.1.0",
-        "CARGO_PKG_VERSION_MAJOR": "3",
-        "CARGO_PKG_VERSION_MINOR": "1",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "__non_core",
-        "base64",
-        "bytes",
-        "client",
-        "config",
-        "either",
-        "futures",
-        "http-body",
-        "http-body-util",
-        "hyper",
-        "hyper-rustls",
-        "hyper-timeout",
-        "hyper-util",
-        "jiff",
-        "jsonpath-rust",
-        "pem",
-        "ring",
-        "rustls",
-        "rustls-tls",
-        "serde_yaml",
-        "tokio",
-        "tokio-util",
-        "tower",
-        "tower-http",
-        "tracing",
-    ],
-    visibility = [],
-    deps = [
-        ":base64-0.22",
-        ":bytes-1",
-        ":either-1",
-        ":futures-0.3",
-        ":http-1",
-        ":http-body-1",
-        ":http-body-util-0.1",
-        ":hyper-1",
-        ":hyper-rustls-0.27",
-        ":hyper-timeout-0.5",
-        ":hyper-util-0.1",
-        ":jiff-0.2",
-        ":jsonpath-rust-1",
-        ":k8s-openapi-0.27",
-        ":kube-core-3",
-        ":pem-3",
-        ":rustls-0.23",
-        ":secrecy-0.10",
-        ":serde-1",
-        ":serde_json-1",
-        ":serde_yaml-0.9",
-        ":thiserror-2",
-        ":tokio-1",
-        ":tokio-util-0.7",
-        ":tower-0.5",
-        ":tower-http-0.6",
-        ":tracing-0.1",
-    ],
-)
-
-http_archive(
-    name = "kube-core-3.1.0.crate",
-    sha256 = "f126d2db7a8b532ec1d839ece2a71e2485dc3bbca6cc3c3f929becaa810e719e",
-    strip_prefix = "kube-core-3.1.0",
-    urls = ["https://static.crates.io/crates/kube-core/3.1.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "kube-core-3",
-    srcs = [":kube-core-3.1.0.crate"],
-    crate = "kube_core",
-    crate_root = "kube-core-3.1.0.crate/src/lib.rs",
-    edition = "2024",
-    env = {
-        "CARGO_BIN_NAME": "kube_core",
-        "CARGO_CRATE_NAME": "kube_core",
-        "CARGO_MANIFEST_DIR": "kube-core-3.1.0.crate",
-        "CARGO_PKG_AUTHORS": "clux <sszynrae@gmail.com>:Natalie Klestrup Röijezon <nat@nullable.se>:kazk <kazk.dev@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "Kube shared types, traits and client-less behavior",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "kube-core",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/kube-rs/kube",
-        "CARGO_PKG_RUST_VERSION": "1.88.0",
-        "CARGO_PKG_VERSION": "3.1.0",
-        "CARGO_PKG_VERSION_MAJOR": "3",
-        "CARGO_PKG_VERSION_MINOR": "1",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":derive_more-2",
-        ":form_urlencoded-1",
-        ":http-1",
-        ":jiff-0.2",
-        ":k8s-openapi-0.27",
-        ":serde-1",
-        ":serde-value-0.7",
-        ":serde_json-1",
-        ":thiserror-2",
-    ],
 )
 
 cargo_alias(
@@ -28031,55 +26910,6 @@ cargo.rust_library(
         ":serde-1",
         ":stop-words-0.10",
         ":unicode-normalization-0.1",
-    ],
-)
-
-cargo_alias(
-    name = "landlock",
-    actual = ":landlock-0.4",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-http_archive(
-    name = "landlock-0.4.7.crate",
-    sha256 = "4cca98e95f35b29d469dade6724c6f96cec9236640f745a0e99b0334ec320ab1",
-    strip_prefix = "landlock-0.4.7",
-    urls = ["https://static.crates.io/crates/landlock/0.4.7/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "landlock-0.4",
-    srcs = [":landlock-0.4.7.crate"],
-    crate = "landlock",
-    crate_root = "landlock-0.4.7.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "landlock",
-        "CARGO_CRATE_NAME": "landlock",
-        "CARGO_MANIFEST_DIR": "landlock-0.4.7.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Landlock LSM helpers",
-        "CARGO_PKG_HOMEPAGE": "https://landlock.io",
-        "CARGO_PKG_NAME": "landlock",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/landlock-lsm/rust-landlock",
-        "CARGO_PKG_RUST_VERSION": "1.71",
-        "CARGO_PKG_VERSION": "0.4.7",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "4",
-        "CARGO_PKG_VERSION_PATCH": "7",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":enumflags2-0.7",
-        ":libc-0.2",
-        ":thiserror-2",
     ],
 )
 
@@ -30198,11 +29028,7 @@ cargo.rust_library(
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
-        "checked-decode",
-        "default",
         "frame",
-        "safe-decode",
-        "safe-encode",
         "std",
     ],
     visibility = [],
@@ -30569,18 +29395,6 @@ buildscript_run(
     rustc_link_lib = True,
     rustc_link_search = True,
     version = "0.3.11",
-)
-
-cargo_alias(
-    name = "md-5",
-    actual = ":md-5-0.11",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
 )
 
 http_archive(
@@ -31631,15 +30445,7 @@ cargo.rust_library(
         "CARGO_PKG_VERSION_PATCH": "1",
         "CARGO_PKG_VERSION_PRE": "",
     },
-    features = [
-        "minimal-rust",
-        "ring",
-        "rustls",
-        "rustls-tls",
-        "tls12",
-        "tokio-rustls",
-        "webpki-roots",
-    ],
+    features = ["minimal-rust"],
     visibility = [],
     deps = [
         ":arc-swap-1",
@@ -31655,16 +30461,13 @@ cargo.rust_library(
         ":mysql_common-0.37",
         ":percent-encoding-2",
         ":rand-0.10",
-        ":rustls-0.23",
         ":serde-1",
         ":socket2-0.6",
         ":thiserror-2",
         ":tokio-1",
-        ":tokio-rustls-0.26",
         ":tokio-util-0.7",
         ":twox-hash-2",
         ":url-2",
-        ":webpki-roots-1",
     ],
 )
 
@@ -34245,262 +33048,6 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "opentelemetry-0.31.0.crate",
-    sha256 = "b84bcd6ae87133e903af7ef497404dda70c60d0ea14895fc8a5e6722754fc2a0",
-    strip_prefix = "opentelemetry-0.31.0",
-    urls = ["https://static.crates.io/crates/opentelemetry/0.31.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "opentelemetry-0.31",
-    srcs = [":opentelemetry-0.31.0.crate"],
-    crate = "opentelemetry",
-    crate_root = "opentelemetry-0.31.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "opentelemetry",
-        "CARGO_CRATE_NAME": "opentelemetry",
-        "CARGO_MANIFEST_DIR": "opentelemetry-0.31.0.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "OpenTelemetry API for Rust",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry",
-        "CARGO_PKG_NAME": "opentelemetry",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry",
-        "CARGO_PKG_RUST_VERSION": "1.75.0",
-        "CARGO_PKG_VERSION": "0.31.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "31",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "futures",
-        "futures-core",
-        "futures-sink",
-        "metrics",
-        "pin-project-lite",
-        "thiserror",
-        "trace",
-    ],
-    visibility = [],
-    deps = [
-        ":futures-core-0.3",
-        ":futures-sink-0.3",
-        ":pin-project-lite-0.2",
-        ":thiserror-2",
-    ],
-)
-
-http_archive(
-    name = "opentelemetry-http-0.31.0.crate",
-    sha256 = "d7a6d09a73194e6b66df7c8f1b680f156d916a1a942abf2de06823dd02b7855d",
-    strip_prefix = "opentelemetry-http-0.31.0",
-    urls = ["https://static.crates.io/crates/opentelemetry-http/0.31.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "opentelemetry-http-0.31",
-    srcs = [":opentelemetry-http-0.31.0.crate"],
-    crate = "opentelemetry_http",
-    crate_root = "opentelemetry-http-0.31.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "opentelemetry_http",
-        "CARGO_CRATE_NAME": "opentelemetry_http",
-        "CARGO_MANIFEST_DIR": "opentelemetry-http-0.31.0.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Helper implementations for sending HTTP requests. Uses include propagating and extracting context over http, exporting telemetry, requesting sampling strategies.",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry-http",
-        "CARGO_PKG_NAME": "opentelemetry-http",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry-http",
-        "CARGO_PKG_RUST_VERSION": "1.75.0",
-        "CARGO_PKG_VERSION": "0.31.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "31",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "reqwest",
-        "reqwest-blocking",
-        "reqwest-rustls",
-    ],
-    visibility = [],
-    deps = [
-        ":async-trait-0.1",
-        ":bytes-1",
-        ":http-1",
-        ":opentelemetry-0.31",
-        ":reqwest-0.12",
-    ],
-)
-
-http_archive(
-    name = "opentelemetry-otlp-0.31.1.crate",
-    sha256 = "1f69cd6acbb9af919df949cd1ec9e5e7fdc2ef15d234b6b795aaa525cc02f71f",
-    strip_prefix = "opentelemetry-otlp-0.31.1",
-    urls = ["https://static.crates.io/crates/opentelemetry-otlp/0.31.1/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "opentelemetry-otlp-0.31",
-    srcs = [":opentelemetry-otlp-0.31.1.crate"],
-    crate = "opentelemetry_otlp",
-    crate_root = "opentelemetry-otlp-0.31.1.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "opentelemetry_otlp",
-        "CARGO_CRATE_NAME": "opentelemetry_otlp",
-        "CARGO_MANIFEST_DIR": "opentelemetry-otlp-0.31.1.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Exporter for the OpenTelemetry Collector",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry-otlp",
-        "CARGO_PKG_NAME": "opentelemetry-otlp",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry-otlp",
-        "CARGO_PKG_RUST_VERSION": "1.75.0",
-        "CARGO_PKG_VERSION": "0.31.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "31",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "grpc-tonic",
-        "http",
-        "http-proto",
-        "metrics",
-        "opentelemetry-http",
-        "prost",
-        "reqwest",
-        "reqwest-blocking-client",
-        "reqwest-rustls",
-        "tls",
-        "tls-roots",
-        "tokio",
-        "tonic",
-        "trace",
-    ],
-    visibility = [],
-    deps = [
-        ":http-1",
-        ":opentelemetry-0.31",
-        ":opentelemetry-http-0.31",
-        ":opentelemetry-proto-0.31",
-        ":opentelemetry_sdk-0.31",
-        ":prost-0.14",
-        ":reqwest-0.12",
-        ":thiserror-2",
-        ":tokio-1",
-        ":tonic-0.14",
-    ],
-)
-
-http_archive(
-    name = "opentelemetry-proto-0.31.0.crate",
-    sha256 = "a7175df06de5eaee9909d4805a3d07e28bb752c34cab57fa9cff549da596b30f",
-    strip_prefix = "opentelemetry-proto-0.31.0",
-    urls = ["https://static.crates.io/crates/opentelemetry-proto/0.31.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "opentelemetry-proto-0.31",
-    srcs = [":opentelemetry-proto-0.31.0.crate"],
-    crate = "opentelemetry_proto",
-    crate_root = "opentelemetry-proto-0.31.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "opentelemetry_proto",
-        "CARGO_CRATE_NAME": "opentelemetry_proto",
-        "CARGO_MANIFEST_DIR": "opentelemetry-proto-0.31.0.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Protobuf generated files and transformations.",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry-proto",
-        "CARGO_PKG_NAME": "opentelemetry-proto",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry-proto",
-        "CARGO_PKG_RUST_VERSION": "1.75.0",
-        "CARGO_PKG_VERSION": "0.31.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "31",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "gen-tonic",
-        "gen-tonic-messages",
-        "metrics",
-        "prost",
-        "tonic",
-        "tonic-prost",
-        "trace",
-    ],
-    visibility = [],
-    deps = [
-        ":opentelemetry-0.31",
-        ":opentelemetry_sdk-0.31",
-        ":prost-0.14",
-        ":tonic-0.14",
-        ":tonic-prost-0.14",
-    ],
-)
-
-http_archive(
-    name = "opentelemetry_sdk-0.31.0.crate",
-    sha256 = "e14ae4f5991976fd48df6d843de219ca6d31b01daaab2dad5af2badeded372bd",
-    strip_prefix = "opentelemetry_sdk-0.31.0",
-    urls = ["https://static.crates.io/crates/opentelemetry_sdk/0.31.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "opentelemetry_sdk-0.31",
-    srcs = [":opentelemetry_sdk-0.31.0.crate"],
-    crate = "opentelemetry_sdk",
-    crate_root = "opentelemetry_sdk-0.31.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "opentelemetry_sdk",
-        "CARGO_CRATE_NAME": "opentelemetry_sdk",
-        "CARGO_MANIFEST_DIR": "opentelemetry_sdk-0.31.0.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "The SDK for the OpenTelemetry metrics collection and distributed tracing framework",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry-sdk",
-        "CARGO_PKG_NAME": "opentelemetry_sdk",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/open-telemetry/opentelemetry-rust/tree/main/opentelemetry-sdk",
-        "CARGO_PKG_RUST_VERSION": "1.75.0",
-        "CARGO_PKG_VERSION": "0.31.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "31",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "metrics",
-        "percent-encoding",
-        "rand",
-        "trace",
-    ],
-    visibility = [],
-    deps = [
-        ":futures-channel-0.3",
-        ":futures-executor-0.3",
-        ":futures-util-0.3",
-        ":opentelemetry-0.31",
-        ":percent-encoding-2",
-        ":rand-0.9",
-        ":thiserror-2",
-    ],
-)
-
-http_archive(
     name = "option-ext-0.2.0.crate",
     sha256 = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d",
     strip_prefix = "option-ext-0.2.0",
@@ -35684,42 +34231,6 @@ cargo.rust_library(
     ],
     visibility = [],
     deps = [":base64-0.23"],
-)
-
-http_archive(
-    name = "pem-rfc7468-0.7.0.crate",
-    sha256 = "88b39c9bfcfc231068454382784bb460aae594343fb030d46e9f50a645418412",
-    strip_prefix = "pem-rfc7468-0.7.0",
-    urls = ["https://static.crates.io/crates/pem-rfc7468/0.7.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "pem-rfc7468-0.7",
-    srcs = [":pem-rfc7468-0.7.0.crate"],
-    crate = "pem_rfc7468",
-    crate_root = "pem-rfc7468-0.7.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "pem_rfc7468",
-        "CARGO_CRATE_NAME": "pem_rfc7468",
-        "CARGO_MANIFEST_DIR": "pem-rfc7468-0.7.0.crate",
-        "CARGO_PKG_AUTHORS": "RustCrypto Developers",
-        "CARGO_PKG_DESCRIPTION": "PEM Encoding (RFC 7468) for PKIX, PKCS, and CMS Structures, implementing a\nstrict subset of the original Privacy-Enhanced Mail encoding intended\nspecifically for use with cryptographic keys, certificates, and other messages.\nProvides a no_std-friendly, constant-time implementation suitable for use with\ncryptographic private keys.\n",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "pem-rfc7468",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/RustCrypto/formats/tree/master/pem-rfc7468",
-        "CARGO_PKG_RUST_VERSION": "1.60",
-        "CARGO_PKG_VERSION": "0.7.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "7",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = ["alloc"],
-    visibility = [],
-    deps = [":base64ct-1"],
 )
 
 cargo_alias(
@@ -37741,7 +36252,6 @@ cargo.rust_library(
     features = [
         "default",
         "proc-macro",
-        "span-locations",
     ],
     rustc_flags = ["@$(location :proc-macro2-1-build-script-run[rustc_flags])"],
     visibility = [],
@@ -37774,7 +36284,6 @@ cargo.rust_binary(
     features = [
         "default",
         "proc-macro",
-        "span-locations",
     ],
     visibility = [],
 )
@@ -37798,7 +36307,6 @@ buildscript_run(
     features = [
         "default",
         "proc-macro",
-        "span-locations",
     ],
     rustc_link_lib = True,
     rustc_link_search = True,
@@ -38167,110 +36675,6 @@ buildscript_run(
     version = "0.13.4",
 )
 
-http_archive(
-    name = "prometheus-0.14.0.crate",
-    sha256 = "3ca5326d8d0b950a9acd87e6a3f94745394f62e4dae1b1ee22b2bc0c394af43a",
-    strip_prefix = "prometheus-0.14.0",
-    urls = ["https://static.crates.io/crates/prometheus/0.14.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "prometheus-0.14",
-    srcs = [":prometheus-0.14.0.crate"],
-    crate = "prometheus",
-    crate_root = "prometheus-0.14.0.crate/src/lib.rs",
-    edition = "2018",
-    env = {
-        "CARGO_BIN_NAME": "prometheus",
-        "CARGO_CRATE_NAME": "prometheus",
-        "CARGO_MANIFEST_DIR": "prometheus-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "overvenus@gmail.com:siddontang@gmail.com:vistaswx@gmail.com",
-        "CARGO_PKG_DESCRIPTION": "Prometheus instrumentation library for Rust applications.",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/tikv/rust-prometheus",
-        "CARGO_PKG_NAME": "prometheus",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/tikv/rust-prometheus",
-        "CARGO_PKG_RUST_VERSION": "1.81",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-        "OUT_DIR": "$(location :prometheus-0.14-build-script-run[out_dir])",
-    },
-    features = [
-        "default",
-        "protobuf",
-    ],
-    rustc_flags = ["@$(location :prometheus-0.14-build-script-run[rustc_flags])"],
-    visibility = [],
-    deps = [
-        ":cfg-if-1",
-        ":fnv-1",
-        ":lazy_static-1",
-        ":memchr-2",
-        ":parking_lot-0.12",
-        ":protobuf-3",
-        ":thiserror-2",
-    ],
-)
-
-cargo.rust_binary(
-    name = "prometheus-0.14-build-script-build",
-    srcs = [":prometheus-0.14.0.crate"],
-    crate = "build_script_build",
-    crate_root = "prometheus-0.14.0.crate/build.rs",
-    edition = "2018",
-    env = {
-        "CARGO_BIN_NAME": "build-script-build",
-        "CARGO_CRATE_NAME": "build_script_build",
-        "CARGO_MANIFEST_DIR": "prometheus-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "overvenus@gmail.com:siddontang@gmail.com:vistaswx@gmail.com",
-        "CARGO_PKG_DESCRIPTION": "Prometheus instrumentation library for Rust applications.",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/tikv/rust-prometheus",
-        "CARGO_PKG_NAME": "prometheus",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/tikv/rust-prometheus",
-        "CARGO_PKG_RUST_VERSION": "1.81",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "default",
-        "protobuf",
-    ],
-    visibility = [],
-)
-
-buildscript_run(
-    name = "prometheus-0.14-build-script-run",
-    package_name = "prometheus",
-    buildscript_rule = ":prometheus-0.14-build-script-build",
-    env = {
-        "CARGO_PKG_AUTHORS": "overvenus@gmail.com:siddontang@gmail.com:vistaswx@gmail.com",
-        "CARGO_PKG_DESCRIPTION": "Prometheus instrumentation library for Rust applications.",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/tikv/rust-prometheus",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/tikv/rust-prometheus",
-        "CARGO_PKG_RUST_VERSION": "1.81",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "default",
-        "protobuf",
-    ],
-    rustc_link_lib = True,
-    rustc_link_search = True,
-    version = "0.14.0",
-)
-
 cargo_alias(
     name = "proptest",
     actual = ":proptest-1",
@@ -38589,18 +36993,6 @@ cargo.rust_library(
     ],
 )
 
-cargo_alias(
-    name = "prost-reflect",
-    actual = ":prost-reflect-0.16",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
 http_archive(
     name = "prost-reflect-0.16.5.crate",
     sha256 = "01b80ea363c31af2de2b92e3c07ed1156628f7838c4afb4df75ee78a37fedbd1",
@@ -38634,18 +37026,14 @@ cargo.rust_library(
     },
     features = [
         "miette",
-        "serde",
         "text-format",
     ],
     visibility = [],
     deps = [
-        ":base64-0.22",
         ":logos-0.16",
         ":miette-7",
         ":prost-0.14",
         ":prost-types-0.14",
-        ":serde-1",
-        ":serde-value-0.7",
     ],
 )
 
@@ -38899,132 +37287,6 @@ buildscript_run(
     rustc_link_lib = True,
     rustc_link_search = True,
     version = "0.7.2",
-)
-
-http_archive(
-    name = "protobuf-3.7.2.crate",
-    sha256 = "d65a1d4ddae7d8b5de68153b48f6aa3bba8cb002b243dbdbc55a5afbc98f99f4",
-    strip_prefix = "protobuf-3.7.2",
-    urls = ["https://static.crates.io/crates/protobuf/3.7.2/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "protobuf-3",
-    srcs = [":protobuf-3.7.2.crate"],
-    crate = "protobuf",
-    crate_root = "protobuf-3.7.2.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "protobuf",
-        "CARGO_CRATE_NAME": "protobuf",
-        "CARGO_MANIFEST_DIR": "protobuf-3.7.2.crate",
-        "CARGO_PKG_AUTHORS": "Stepan Koltsov <stepan.koltsov@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "Rust implementation of Google protocol buffers\n",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/stepancheg/rust-protobuf/",
-        "CARGO_PKG_NAME": "protobuf",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/stepancheg/rust-protobuf/",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "3.7.2",
-        "CARGO_PKG_VERSION_MAJOR": "3",
-        "CARGO_PKG_VERSION_MINOR": "7",
-        "CARGO_PKG_VERSION_PATCH": "2",
-        "CARGO_PKG_VERSION_PRE": "",
-        "OUT_DIR": "$(location :protobuf-3-build-script-run[out_dir])",
-    },
-    features = ["default"],
-    rustc_flags = ["@$(location :protobuf-3-build-script-run[rustc_flags])"],
-    visibility = [],
-    deps = [
-        ":once_cell-1",
-        ":protobuf-support-3",
-        ":thiserror-1",
-    ],
-)
-
-cargo.rust_binary(
-    name = "protobuf-3-build-script-build",
-    srcs = [":protobuf-3.7.2.crate"],
-    crate = "build_script_build",
-    crate_root = "protobuf-3.7.2.crate/build.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "build-script-build",
-        "CARGO_CRATE_NAME": "build_script_build",
-        "CARGO_MANIFEST_DIR": "protobuf-3.7.2.crate",
-        "CARGO_PKG_AUTHORS": "Stepan Koltsov <stepan.koltsov@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "Rust implementation of Google protocol buffers\n",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/stepancheg/rust-protobuf/",
-        "CARGO_PKG_NAME": "protobuf",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/stepancheg/rust-protobuf/",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "3.7.2",
-        "CARGO_PKG_VERSION_MAJOR": "3",
-        "CARGO_PKG_VERSION_MINOR": "7",
-        "CARGO_PKG_VERSION_PATCH": "2",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = ["default"],
-    visibility = [],
-)
-
-buildscript_run(
-    name = "protobuf-3-build-script-run",
-    package_name = "protobuf",
-    buildscript_rule = ":protobuf-3-build-script-build",
-    env = {
-        "CARGO_PKG_AUTHORS": "Stepan Koltsov <stepan.koltsov@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "Rust implementation of Google protocol buffers\n",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/stepancheg/rust-protobuf/",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/stepancheg/rust-protobuf/",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION_MAJOR": "3",
-        "CARGO_PKG_VERSION_MINOR": "7",
-        "CARGO_PKG_VERSION_PATCH": "2",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = ["default"],
-    rustc_link_lib = True,
-    rustc_link_search = True,
-    version = "3.7.2",
-)
-
-http_archive(
-    name = "protobuf-support-3.7.2.crate",
-    sha256 = "3e36c2f31e0a47f9280fb347ef5e461ffcd2c52dd520d8e216b52f93b0b0d7d6",
-    strip_prefix = "protobuf-support-3.7.2",
-    urls = ["https://static.crates.io/crates/protobuf-support/3.7.2/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "protobuf-support-3",
-    srcs = [":protobuf-support-3.7.2.crate"],
-    crate = "protobuf_support",
-    crate_root = "protobuf-support-3.7.2.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "protobuf_support",
-        "CARGO_CRATE_NAME": "protobuf_support",
-        "CARGO_MANIFEST_DIR": "protobuf-support-3.7.2.crate",
-        "CARGO_PKG_AUTHORS": "Stepan Koltsov <stepan.koltsov@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "Code supporting protobuf implementation. None of code in this crate is public API.\n",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/stepancheg/rust-protobuf/",
-        "CARGO_PKG_NAME": "protobuf-support",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/stepancheg/rust-protobuf/",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "3.7.2",
-        "CARGO_PKG_VERSION_MAJOR": "3",
-        "CARGO_PKG_VERSION_MINOR": "7",
-        "CARGO_PKG_VERSION_PATCH": "2",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [":thiserror-1"],
 )
 
 http_archive(
@@ -40400,7 +38662,6 @@ cargo.rust_library(
     },
     features = [
         "alloc",
-        "chacha",
         "default",
         "std",
         "std_rng",
@@ -40669,18 +38930,6 @@ cargo.rust_library(
     ],
     visibility = [],
     deps = [":getrandom-0.3"],
-)
-
-cargo_alias(
-    name = "rand_core",
-    actual = ":rand_core-0.10",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
 )
 
 http_archive(
@@ -41665,57 +39914,6 @@ cargo.rust_library(
 )
 
 cargo_alias(
-    name = "relative-path",
-    actual = ":relative-path-2",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-http_archive(
-    name = "relative-path-2.0.2.crate",
-    sha256 = "f2a073568cd8b9c4825429d3e9fc5f52851b4f97cc1348800689408921e6b8f8",
-    strip_prefix = "relative-path-2.0.2",
-    urls = ["https://static.crates.io/crates/relative-path/2.0.2/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "relative-path-2",
-    srcs = [":relative-path-2.0.2.crate"],
-    crate = "relative_path",
-    crate_root = "relative-path-2.0.2.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "relative_path",
-        "CARGO_CRATE_NAME": "relative_path",
-        "CARGO_MANIFEST_DIR": "relative-path-2.0.2.crate",
-        "CARGO_PKG_AUTHORS": "John-John Tedro <udoprog@tedro.se>",
-        "CARGO_PKG_DESCRIPTION": "Portable, relative paths for Rust.",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/udoprog/relative-path",
-        "CARGO_PKG_NAME": "relative-path",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/udoprog/relative-path",
-        "CARGO_PKG_RUST_VERSION": "1.71",
-        "CARGO_PKG_VERSION": "2.0.2",
-        "CARGO_PKG_VERSION_MAJOR": "2",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "2",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "alloc",
-        "default",
-        "std",
-    ],
-    visibility = [],
-)
-
-cargo_alias(
     name = "reqwest-0_12",
     actual = ":reqwest-0.12",
     platforms = [
@@ -41762,7 +39960,6 @@ cargo.rust_library(
         "__rustls",
         "__rustls-ring",
         "__tls",
-        "blocking",
         "charset",
         "gzip",
         "h2",
@@ -41782,7 +39979,6 @@ cargo.rust_library(
         ":base64-0.22",
         ":bytes-1",
         ":encoding_rs-0.8",
-        ":futures-channel-0.3",
         ":futures-core-0.3",
         ":futures-util-0.3",
         ":h2-0.4",
@@ -42040,626 +40236,6 @@ cargo.rust_library(
         ":matchit-0.8",
         ":reqwest-0.13",
         ":reqwest-middleware-0.5",
-        ":tracing-0.1",
-    ],
-)
-
-cargo.rust_library(
-    name = "resonate-auth-0.10",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_auth",
-    crate_root = "resonate-f7df9828d887fb16/impl/server/core/crates/resonate-auth/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_auth",
-        "CARGO_CRATE_NAME": "resonate_auth",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Bearer-token authentication and per-operation authorization for the Resonate protocol.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-auth",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.10.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "10",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":jsonwebtoken-10",
-        ":reqwest-0.12",
-        ":resonate-core-0.10",
-        ":serde-1",
-        ":serde_json-1",
-        ":tracing-0.1",
-    ],
-)
-
-cargo_alias(
-    name = "resonate-base",
-    actual = ":resonate-base-0.10",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-cargo.rust_library(
-    name = "resonate-base-0.10",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_base",
-    crate_root = "resonate-f7df9828d887fb16/impl/server/core/crates/resonate-base/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_base",
-        "CARGO_CRATE_NAME": "resonate_base",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "The composition root: build a Resonate server from a registry of plugins, start it, and stop it.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-base",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.10.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "10",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "default",
-        "otlp",
-    ],
-    visibility = [],
-    deps = [
-        ":async-trait-0.1",
-        ":lazy_static-1",
-        ":resonate-core-0.10",
-        ":resonate-plugin-0.10",
-        ":resonate-trace-0.10",
-        ":serde-1",
-        ":tokio-1",
-        ":tracing-0.1",
-        ":tracing-subscriber-0.3",
-    ],
-)
-
-cargo_alias(
-    name = "resonate-client",
-    actual = ":resonate-client-0.10",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-cargo.rust_library(
-    name = "resonate-client-0.10",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_client",
-    crate_root = "resonate-f7df9828d887fb16/impl/server/core/crates/resonate-client/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_client",
-        "CARGO_CRATE_NAME": "resonate_client",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "A typed Rust client for the Resonate protocol: every promise, task and schedule request, over HTTP to a gateway or in process over a ResonateServer.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-client",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.10.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "10",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":async-trait-0.1",
-        ":reqwest-0.12",
-        ":resonate-core-0.10",
-        ":serde-1",
-        ":serde_json-1",
-        ":tokio-1",
-    ],
-)
-
-cargo.rust_library(
-    name = "resonate-core-0.10",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_core",
-    crate_root = "resonate-f7df9828d887fb16/impl/server/core/crates/resonate-core/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_core",
-        "CARGO_CRATE_NAME": "resonate_core",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Resonate's ports and the vocabulary they speak: the traits a server, worker, and router implement, and the protocol types they exchange.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-core",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.10.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "10",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":async-trait-0.1",
-        ":base64-0.22",
-        ":chrono-0.4",
-        ":cron-0.12",
-        ":serde-1",
-        ":serde_json-1",
-        ":tracing-0.1",
-        ":url-2",
-        ":validator-0.20",
-    ],
-)
-
-cargo_alias(
-    name = "resonate-gateway-http",
-    actual = ":resonate-gateway-http-0.10",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-cargo.rust_library(
-    name = "resonate-gateway-http-0.10",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_gateway_http",
-    crate_root = "resonate-f7df9828d887fb16/impl/server/core/crates/resonate-gateway-http/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_gateway_http",
-        "CARGO_CRATE_NAME": "resonate_gateway_http",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "The HTTP gateway: axum in front of a Resonate server, including the poll/SSE endpoint.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-gateway-http",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.10.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "10",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":async-trait-0.1",
-        ":lazy_static-1",
-        ":resonate-auth-0.10",
-        ":resonate-core-0.10",
-        ":resonate-plugin-0.10",
-        ":resonate-trace-0.10",
-        ":serde-1",
-        ":serde_json-1",
-        ":tokio-1",
-        ":tower-http-0.6",
-        ":tracing-0.1",
-    ],
-)
-
-cargo_alias(
-    name = "resonate-plugin",
-    actual = ":resonate-plugin-0.10",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-cargo.rust_library(
-    name = "resonate-plugin-0.10",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_plugin",
-    crate_root = "resonate-f7df9828d887fb16/impl/server/core/crates/resonate-plugin/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_plugin",
-        "CARGO_CRATE_NAME": "resonate_plugin",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "The Resonate plugin surface: what a plugin announces, how it is configured, and how a binary assembles one.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-plugin",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.10.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "10",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":axum-0.7",
-        ":figment-0.10",
-        ":prometheus-0.14",
-        ":resonate-auth-0.10",
-        ":resonate-core-0.10",
-        ":serde-1",
-    ],
-)
-
-cargo_alias(
-    name = "resonate-sdk",
-    actual = ":resonate-sdk-0.6",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-cargo.rust_library(
-    name = "resonate-sdk-0.6",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_sdk",
-    crate_root = "resonate-f7df9828d887fb16/impl/sdk/rs/resonate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_sdk",
-        "CARGO_CRATE_NAME": "resonate_sdk",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Resonate SDK for Rust",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-sdk",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/resonatehq/resonate-sdk-rs",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.6.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "6",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":async-trait-0.1",
-        ":base64-0.22",
-        ":dashmap-6",
-        ":futures-0.3",
-        ":parking_lot-0.12",
-        ":reqwest-0.13",
-        ":resonate-sdk-macros-0.1",
-        ":seahash-4",
-        ":serde-1",
-        ":serde_json-1",
-        ":thiserror-2",
-        ":tokio-1",
-        ":tracing-0.1",
-    ],
-)
-
-cargo.rust_library(
-    name = "resonate-sdk-macros-0.1",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_sdk_macros",
-    crate_root = "resonate-f7df9828d887fb16/impl/sdk/rs/resonate-macros/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_sdk_macros",
-        "CARGO_CRATE_NAME": "resonate_sdk_macros",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Resonate SDK for Rust",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-sdk-macros",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "https://github.com/resonatehq/resonate-sdk-rs",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.1.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "1",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    proc_macro = True,
-    visibility = [],
-    deps = [
-        ":proc-macro-crate-3",
-        ":proc-macro2-1",
-        ":quote-1",
-        ":syn-2",
-    ],
-)
-
-cargo_alias(
-    name = "resonate-server-sqlite",
-    actual = ":resonate-server-sqlite-0.10",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-cargo.rust_library(
-    name = "resonate-server-sqlite-0.10",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_server_sqlite",
-    crate_root = "resonate-f7df9828d887fb16/impl/server/core/crates/resonate-server-sqlite/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_server_sqlite",
-        "CARGO_CRATE_NAME": "resonate_server_sqlite",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Resonate server: durable state in SQLite, in this process.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-server-sqlite",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.10.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "10",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":async-trait-0.1",
-        ":resonate-core-0.10",
-        ":resonate-plugin-0.10",
-        ":resonate-sql-0.10",
-        ":rusqlite-0.32",
-        ":serde-1",
-        ":serde_json-1",
-        ":sqlx-0.8",
-        ":tokio-1",
-        ":tracing-0.1",
-        ":validator-0.20",
-    ],
-)
-
-cargo.rust_library(
-    name = "resonate-sql-0.10",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_sql",
-    crate_root = "resonate-f7df9828d887fb16/impl/server/core/crates/resonate-sql/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_sql",
-        "CARGO_CRATE_NAME": "resonate_sql",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Shared internals for Resonate's SQL server plugins: the engine contract they implement, the error they report, and the migration runner.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-sql",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.10.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "10",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = ["sqlite"],
-    visibility = [],
-    deps = [
-        ":async-trait-0.1",
-        ":lazy_static-1",
-        ":resonate-core-0.10",
-        ":resonate-plugin-0.10",
-        ":resonate-timer-wheel-0.10",
-        ":resonate-trace-0.10",
-        ":rusqlite-0.32",
-        ":serde-1",
-        ":serde_json-1",
-        ":sqlx-0.8",
-        ":tokio-1",
-        ":tracing-0.1",
-        ":validator-0.20",
-    ],
-)
-
-cargo.rust_library(
-    name = "resonate-timer-wheel-0.10",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_timer_wheel",
-    crate_root = "resonate-f7df9828d887fb16/impl/server/core/crates/resonate-timer-wheel/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_timer_wheel",
-        "CARGO_CRATE_NAME": "resonate_timer_wheel",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "A bounded, deduplicating timer wheel, formally verified with Verus.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-timer-wheel",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.10.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "10",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":tokio-1",
-        ":verus_builtin-0.0.0",
-        ":verus_builtin_macros-0.0.0",
-        ":vstd-0.0.0",
-    ],
-)
-
-cargo.rust_library(
-    name = "resonate-trace-0.10",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_trace",
-    crate_root = "resonate-f7df9828d887fb16/impl/server/core/crates/resonate-trace/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_trace",
-        "CARGO_CRATE_NAME": "resonate_trace",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Tracing for a Resonate server: W3C trace context across requests and messages, and the OTLP exporter a binary may install.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-trace",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.10.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "10",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "default",
-        "otlp",
-    ],
-    visibility = [],
-    deps = [
-        ":lazy_static-1",
-        ":opentelemetry-0.31",
-        ":opentelemetry-otlp-0.31",
-        ":opentelemetry_sdk-0.31",
-        ":resonate-core-0.10",
-        ":resonate-plugin-0.10",
-        ":serde_json-1",
-        ":tokio-1",
-        ":tracing-0.1",
-        ":tracing-opentelemetry-0.32",
-        ":tracing-subscriber-0.3",
-    ],
-)
-
-cargo_alias(
-    name = "resonate-transport-http-poll",
-    actual = ":resonate-transport-http-poll-0.10",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-cargo.rust_library(
-    name = "resonate-transport-http-poll-0.10",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_transport_http_poll",
-    crate_root = "resonate-f7df9828d887fb16/impl/server/core/crates/resonate-transport-http-poll/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_transport_http_poll",
-        "CARGO_CRATE_NAME": "resonate_transport_http_poll",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Resonate transport: deliver messages to a worker that holds an open SSE connection, for workers that cannot be dialled.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-transport-http-poll",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.10.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "10",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":async-stream-0.3",
-        ":async-trait-0.1",
-        ":fastrand-2",
-        ":resonate-auth-0.10",
-        ":resonate-plugin-0.10",
-        ":resonate-trace-0.10",
-        ":serde-1",
-        ":serde_json-1",
-        ":tokio-1",
-        ":tracing-0.1",
-        ":url-2",
-    ],
-)
-
-cargo_alias(
-    name = "resonate-transport-http-push",
-    actual = ":resonate-transport-http-push-0.10",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-cargo.rust_library(
-    name = "resonate-transport-http-push-0.10",
-    srcs = [":resonate-f7df9828d887fb16.git"],
-    crate = "resonate_transport_http_push",
-    crate_root = "resonate-f7df9828d887fb16/impl/server/core/crates/resonate-transport-http-push/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "resonate_transport_http_push",
-        "CARGO_CRATE_NAME": "resonate_transport_http_push",
-        "CARGO_MANIFEST_DIR": "resonate-f7df9828d887fb16",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Resonate transport: deliver messages to a worker over HTTP(S), with optional outbound auth.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "resonate-transport-http-push",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.10.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "10",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":async-trait-0.1",
-        ":reqwest-0.12",
-        ":resonate-plugin-0.10",
-        ":resonate-trace-0.10",
-        ":serde-1",
-        ":serde_json-1",
-        ":tokio-1",
         ":tracing-0.1",
     ],
 )
@@ -43076,189 +40652,6 @@ cargo.rust_library(
     ],
 )
 
-cargo_alias(
-    name = "rquickjs",
-    actual = ":rquickjs-0.14",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-http_archive(
-    name = "rquickjs-0.14.0.crate",
-    sha256 = "a0a22bf72f515cc4189dd7c63d016f6de92a11eee98ddf7dd64794198f6eb34e",
-    strip_prefix = "rquickjs-0.14.0",
-    urls = ["https://static.crates.io/crates/rquickjs/0.14.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "rquickjs-0.14",
-    srcs = [":rquickjs-0.14.0.crate"],
-    crate = "rquickjs",
-    crate_root = "rquickjs-0.14.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "rquickjs",
-        "CARGO_CRATE_NAME": "rquickjs",
-        "CARGO_MANIFEST_DIR": "rquickjs-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "Mees Delzenne <mees.delzenne@gmail.com>:K. <kayo@illumium.org>",
-        "CARGO_PKG_DESCRIPTION": "High level bindings to the QuickJS JavaScript engine",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "rquickjs",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/DelSkayn/rquickjs.git",
-        "CARGO_PKG_RUST_VERSION": "1.87",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "array-buffer",
-        "loader",
-        "properties",
-        "std",
-    ],
-    visibility = [],
-    deps = [":rquickjs-core-0.14"],
-)
-
-http_archive(
-    name = "rquickjs-core-0.14.0.crate",
-    sha256 = "6657979a24d543e5fc66f32cef2f47ca82ce8eb55cec5f7d59a12b7b570bbf24",
-    strip_prefix = "rquickjs-core-0.14.0",
-    urls = ["https://static.crates.io/crates/rquickjs-core/0.14.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "rquickjs-core-0.14",
-    srcs = [":rquickjs-core-0.14.0.crate"],
-    crate = "rquickjs_core",
-    crate_root = "rquickjs-core-0.14.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "rquickjs_core",
-        "CARGO_CRATE_NAME": "rquickjs_core",
-        "CARGO_MANIFEST_DIR": "rquickjs-core-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "Mees Delzenne <mees.delzenne@gmail.com>:K. <kayo@illumium.org>",
-        "CARGO_PKG_DESCRIPTION": "High level bindings to the QuickJS JavaScript engine",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "rquickjs-core",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/DelSkayn/rquickjs.git",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "array-buffer",
-        "loader",
-        "properties",
-        "relative-path",
-        "std",
-    ],
-    visibility = [],
-    deps = [
-        ":hashbrown-0.17",
-        ":relative-path-2",
-        ":rquickjs-sys-0.14",
-    ],
-)
-
-http_archive(
-    name = "rquickjs-sys-0.14.0.crate",
-    sha256 = "cee271d0eeba64f0915b846cb7ae02e16faf3dfdffdca91731101d9d30fe3423",
-    strip_prefix = "rquickjs-sys-0.14.0",
-    urls = ["https://static.crates.io/crates/rquickjs-sys/0.14.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "rquickjs-sys-0.14",
-    srcs = [":rquickjs-sys-0.14.0.crate"],
-    crate = "rquickjs_sys",
-    crate_root = "rquickjs-sys-0.14.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "rquickjs_sys",
-        "CARGO_CRATE_NAME": "rquickjs_sys",
-        "CARGO_MANIFEST_DIR": "rquickjs-sys-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "Mees Delzenne <mees.delzenne@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "QuickJS bindings for rquickjs",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "rquickjs-sys",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/DelSkayn/rquickjs.git",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-        "OUT_DIR": "$(location :rquickjs-sys-0.14-build-script-run[out_dir])",
-    },
-    rustc_flags = ["@$(location :rquickjs-sys-0.14-build-script-run[rustc_flags])"],
-    visibility = [],
-)
-
-cargo.rust_binary(
-    name = "rquickjs-sys-0.14-build-script-build",
-    srcs = [":rquickjs-sys-0.14.0.crate"],
-    crate = "build_script_build",
-    crate_root = "rquickjs-sys-0.14.0.crate/build.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "build-script-build",
-        "CARGO_CRATE_NAME": "build_script_build",
-        "CARGO_MANIFEST_DIR": "rquickjs-sys-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "Mees Delzenne <mees.delzenne@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "QuickJS bindings for rquickjs",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "rquickjs-sys",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/DelSkayn/rquickjs.git",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [":cc-1"],
-)
-
-buildscript_run(
-    name = "rquickjs-sys-0.14-build-script-run",
-    package_name = "rquickjs-sys",
-    buildscript_rule = ":rquickjs-sys-0.14-build-script-build",
-    env = {
-        "CARGO_PKG_AUTHORS": "Mees Delzenne <mees.delzenne@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "QuickJS bindings for rquickjs",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/DelSkayn/rquickjs.git",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    rustc_link_lib = True,
-    rustc_link_search = True,
-    version = "0.14.0",
-)
-
 http_archive(
     name = "rstar-0.12.2.crate",
     sha256 = "421400d13ccfd26dfa5858199c30a5d76f9c54e0dba7575273025b43c5175dbb",
@@ -43378,7 +40771,6 @@ cargo.rust_library(
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
-        "backup",
         "bundled",
         "modern_sqlite",
     ],
@@ -43961,18 +41353,6 @@ buildscript_run(
     version = "0.38.44",
 )
 
-cargo_alias(
-    name = "rustix",
-    actual = ":rustix-1",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
 http_archive(
     name = "rustix-1.1.6.crate",
     sha256 = "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa",
@@ -44008,23 +41388,34 @@ cargo.rust_library(
     features = [
         "alloc",
         "default",
-        "event",
         "fs",
-        "net",
-        "param",
-        "pipe",
-        "process",
         "std",
         "system",
         "termios",
-        "thread",
-        "time",
     ],
     platform = {
         "linux-arm64": dict(
+            features = [
+                "event",
+                "net",
+                "param",
+                "pipe",
+                "process",
+                "thread",
+                "time",
+            ],
             deps = [":linux-raw-sys-0.12"],
         ),
         "linux-x86_64": dict(
+            features = [
+                "event",
+                "net",
+                "param",
+                "pipe",
+                "process",
+                "thread",
+                "time",
+            ],
             deps = [":linux-raw-sys-0.12"],
         ),
         "macos-arm64": dict(
@@ -44071,18 +41462,35 @@ cargo.rust_binary(
     features = [
         "alloc",
         "default",
-        "event",
         "fs",
-        "net",
-        "param",
-        "pipe",
-        "process",
         "std",
         "system",
         "termios",
-        "thread",
-        "time",
     ],
+    platform = {
+        "linux-arm64": dict(
+            features = [
+                "event",
+                "net",
+                "param",
+                "pipe",
+                "process",
+                "thread",
+                "time",
+            ],
+        ),
+        "linux-x86_64": dict(
+            features = [
+                "event",
+                "net",
+                "param",
+                "pipe",
+                "process",
+                "thread",
+                "time",
+            ],
+        ),
+    },
     visibility = [],
 )
 
@@ -44105,18 +41513,35 @@ buildscript_run(
     features = [
         "alloc",
         "default",
-        "event",
         "fs",
-        "net",
-        "param",
-        "pipe",
-        "process",
         "std",
         "system",
         "termios",
-        "thread",
-        "time",
     ],
+    platform = {
+        "linux-arm64": dict(
+            features = [
+                "event",
+                "net",
+                "param",
+                "pipe",
+                "process",
+                "thread",
+                "time",
+            ],
+        ),
+        "linux-x86_64": dict(
+            features = [
+                "event",
+                "net",
+                "param",
+                "pipe",
+                "process",
+                "thread",
+                "time",
+            ],
+        ),
+    },
     rustc_link_lib = True,
     rustc_link_search = True,
     version = "1.1.6",
@@ -44699,40 +42124,6 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "ryu-js-1.0.3.crate",
-    sha256 = "04d056b875a9d2e6cb9a61d127afee9ac5999b9f87bcb32079d1318e505be714",
-    strip_prefix = "ryu-js-1.0.3",
-    urls = ["https://static.crates.io/crates/ryu-js/1.0.3/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "ryu-js-1",
-    srcs = [":ryu-js-1.0.3.crate"],
-    crate = "ryu_js",
-    crate_root = "ryu-js-1.0.3.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "ryu_js",
-        "CARGO_CRATE_NAME": "ryu_js",
-        "CARGO_MANIFEST_DIR": "ryu-js-1.0.3.crate",
-        "CARGO_PKG_AUTHORS": "David Tolnay <dtolnay@gmail.com>:boa-dev",
-        "CARGO_PKG_DESCRIPTION": "Fast floating point to string conversion, ECMAScript compliant.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "ryu-js",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/boa-dev/ryu-js",
-        "CARGO_PKG_RUST_VERSION": "1.71",
-        "CARGO_PKG_VERSION": "1.0.3",
-        "CARGO_PKG_VERSION_MAJOR": "1",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "3",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-)
-
-http_archive(
     name = "salsa20-0.10.2.crate",
     sha256 = "97a22f5af31f73a954c10289c93e8a50cc23d971e80ee446f1f6f7137a088213",
     strip_prefix = "salsa20-0.10.2",
@@ -45088,86 +42479,6 @@ cargo.rust_library(
         ":salsa20-0.10",
         ":sha2-0.10",
     ],
-)
-
-http_archive(
-    name = "seahash-4.1.0.crate",
-    sha256 = "1c107b6f4780854c8b126e228ea8869f4d7b71260f962fefb57b996b8959ba6b",
-    strip_prefix = "seahash-4.1.0",
-    urls = ["https://static.crates.io/crates/seahash/4.1.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "seahash-4",
-    srcs = [":seahash-4.1.0.crate"],
-    crate = "seahash",
-    crate_root = "seahash-4.1.0.crate/src/lib.rs",
-    edition = "2015",
-    env = {
-        "CARGO_BIN_NAME": "seahash",
-        "CARGO_CRATE_NAME": "seahash",
-        "CARGO_MANIFEST_DIR": "seahash-4.1.0.crate",
-        "CARGO_PKG_AUTHORS": "ticki <ticki@users.noreply.github.com>:Tom Almeida <tom@tommoa.me>",
-        "CARGO_PKG_DESCRIPTION": "A blazingly fast, portable hash function with proven statistical guarantees.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "seahash",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://gitlab.redox-os.org/redox-os/seahash",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "4.1.0",
-        "CARGO_PKG_VERSION_MAJOR": "4",
-        "CARGO_PKG_VERSION_MINOR": "1",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = ["default"],
-    visibility = [],
-)
-
-cargo_alias(
-    name = "seccompiler",
-    actual = ":seccompiler-0.5",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-http_archive(
-    name = "seccompiler-0.5.0.crate",
-    sha256 = "a4ae55de56877481d112a559bbc12667635fdaf5e005712fd4e2b2fa50ffc884",
-    strip_prefix = "seccompiler-0.5.0",
-    urls = ["https://static.crates.io/crates/seccompiler/0.5.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "seccompiler-0.5",
-    srcs = [":seccompiler-0.5.0.crate"],
-    crate = "seccompiler",
-    crate_root = "seccompiler-0.5.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "seccompiler",
-        "CARGO_CRATE_NAME": "seccompiler",
-        "CARGO_MANIFEST_DIR": "seccompiler-0.5.0.crate",
-        "CARGO_PKG_AUTHORS": "Amazon Firecracker Team <firecracker-maintainers@amazon.com>",
-        "CARGO_PKG_DESCRIPTION": "Provides easy-to-use seccomp-bpf jailing.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "seccompiler",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/rust-vmm/seccompiler",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.5.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "5",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [":libc-0.2"],
 )
 
 cargo_alias(
@@ -46239,45 +43550,6 @@ buildscript_run(
     version = "1.0.154",
 )
 
-http_archive(
-    name = "serde_json_canonicalizer-0.3.2.crate",
-    sha256 = "fe52319a927259afbfa5180c5157cd8167edfd3e8c254f9558c7fef44c5649f2",
-    strip_prefix = "serde_json_canonicalizer-0.3.2",
-    urls = ["https://static.crates.io/crates/serde_json_canonicalizer/0.3.2/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "serde_json_canonicalizer-0.3",
-    srcs = [":serde_json_canonicalizer-0.3.2.crate"],
-    crate = "serde_json_canonicalizer",
-    crate_root = "serde_json_canonicalizer-0.3.2.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "serde_json_canonicalizer",
-        "CARGO_CRATE_NAME": "serde_json_canonicalizer",
-        "CARGO_MANIFEST_DIR": "serde_json_canonicalizer-0.3.2.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "JSON Canonicalization Scheme (JCS - RFC 8785) implementation",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "serde_json_canonicalizer",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/evik42/serde-json-canonicalizer",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.3.2",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "3",
-        "CARGO_PKG_VERSION_PATCH": "2",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":ryu-js-1",
-        ":serde-1",
-        ":serde_json-1",
-    ],
-)
-
 cargo_alias(
     name = "serde_path_to_error",
     actual = ":serde_path_to_error-0.1",
@@ -47185,385 +44457,9 @@ cargo.rust_library(
     },
     features = [
         "alloc",
-        "rand_core",
         "std",
     ],
     visibility = [],
-    deps = [":rand_core-0.6"],
-)
-
-http_archive(
-    name = "sigstore-bundle-0.14.0.crate",
-    sha256 = "a74b758235084c8baee7869e6073702b04d42d1efbd55b7042a43dca3a27f15e",
-    strip_prefix = "sigstore-bundle-0.14.0",
-    urls = ["https://static.crates.io/crates/sigstore-bundle/0.14.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sigstore-bundle-0.14",
-    srcs = [":sigstore-bundle-0.14.0.crate"],
-    crate = "sigstore_bundle",
-    crate_root = "sigstore-bundle-0.14.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sigstore_bundle",
-        "CARGO_CRATE_NAME": "sigstore_bundle",
-        "CARGO_MANIFEST_DIR": "sigstore-bundle-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Bundle format handling for Sigstore",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sigstore-bundle",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/sigstore/sigstore-rust",
-        "CARGO_PKG_RUST_VERSION": "1.86",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":jiff-0.2",
-        ":serde_json-1",
-        ":sigstore-types-0.14",
-        ":thiserror-2",
-    ],
-)
-
-http_archive(
-    name = "sigstore-crypto-0.14.0.crate",
-    sha256 = "62ee2920d66400eef83fe543bff02c3ac5ea9a59ff864d365dd746ada4c8fc4c",
-    strip_prefix = "sigstore-crypto-0.14.0",
-    urls = ["https://static.crates.io/crates/sigstore-crypto/0.14.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sigstore-crypto-0.14",
-    srcs = [":sigstore-crypto-0.14.0.crate"],
-    crate = "sigstore_crypto",
-    crate_root = "sigstore-crypto-0.14.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sigstore_crypto",
-        "CARGO_CRATE_NAME": "sigstore_crypto",
-        "CARGO_MANIFEST_DIR": "sigstore-crypto-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Cryptographic primitives for Sigstore",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sigstore-crypto",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/sigstore/sigstore-rust",
-        "CARGO_PKG_RUST_VERSION": "1.86",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":aws-lc-rs-1",
-        ":const-oid-0.9",
-        ":der-0.7",
-        ":futures-io-0.3",
-        ":jiff-0.2",
-        ":sigstore-types-0.14",
-        ":spki-0.7",
-        ":thiserror-2",
-        ":x509-cert-0.2",
-    ],
-)
-
-http_archive(
-    name = "sigstore-merkle-0.14.0.crate",
-    sha256 = "f64415f7d91620a3fce3f89f5955997e7104d863c12f36bf0dcbad1b258cf584",
-    strip_prefix = "sigstore-merkle-0.14.0",
-    urls = ["https://static.crates.io/crates/sigstore-merkle/0.14.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sigstore-merkle-0.14",
-    srcs = [":sigstore-merkle-0.14.0.crate"],
-    crate = "sigstore_merkle",
-    crate_root = "sigstore-merkle-0.14.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sigstore_merkle",
-        "CARGO_CRATE_NAME": "sigstore_merkle",
-        "CARGO_MANIFEST_DIR": "sigstore-merkle-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "RFC 6962 Merkle tree verification for Sigstore",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sigstore-merkle",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/sigstore/sigstore-rust",
-        "CARGO_PKG_RUST_VERSION": "1.86",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":sigstore-crypto-0.14",
-        ":sigstore-types-0.14",
-        ":thiserror-2",
-    ],
-)
-
-http_archive(
-    name = "sigstore-rekor-0.14.0.crate",
-    sha256 = "b17fdd6fd9070f6779b117594582b9d2b4d9a9339d1b2f57711ad10f6a0cc0c8",
-    strip_prefix = "sigstore-rekor-0.14.0",
-    urls = ["https://static.crates.io/crates/sigstore-rekor/0.14.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sigstore-rekor-0.14",
-    srcs = [":sigstore-rekor-0.14.0.crate"],
-    crate = "sigstore_rekor",
-    crate_root = "sigstore-rekor-0.14.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sigstore_rekor",
-        "CARGO_CRATE_NAME": "sigstore_rekor",
-        "CARGO_MANIFEST_DIR": "sigstore-rekor-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Rekor transparency log client for Sigstore",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sigstore-rekor",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/sigstore/sigstore-rust",
-        "CARGO_PKG_RUST_VERSION": "1.86",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":base64-0.22",
-        ":hex-0.4",
-        ":jiff-0.2",
-        ":serde-1",
-        ":serde_json-1",
-        ":sigstore-merkle-0.14",
-        ":sigstore-types-0.14",
-        ":thiserror-2",
-    ],
-)
-
-http_archive(
-    name = "sigstore-trust-root-0.14.0.crate",
-    sha256 = "16644cdbe963a469df667174ce6447649281aef02300149b195bd6f66d910ae4",
-    strip_prefix = "sigstore-trust-root-0.14.0",
-    urls = ["https://static.crates.io/crates/sigstore-trust-root/0.14.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sigstore-trust-root-0.14",
-    srcs = [":sigstore-trust-root-0.14.0.crate"],
-    crate = "sigstore_trust_root",
-    crate_root = "sigstore-trust-root-0.14.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sigstore_trust_root",
-        "CARGO_CRATE_NAME": "sigstore_trust_root",
-        "CARGO_MANIFEST_DIR": "sigstore-trust-root-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Sigstore trusted root management and parsing",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sigstore-trust-root",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/sigstore/sigstore-rust",
-        "CARGO_PKG_RUST_VERSION": "1.86",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":hex-0.4",
-        ":jiff-0.2",
-        ":serde-1",
-        ":serde_json-1",
-        ":sigstore-crypto-0.14",
-        ":sigstore-types-0.14",
-        ":thiserror-2",
-    ],
-)
-
-http_archive(
-    name = "sigstore-tsa-0.14.0.crate",
-    sha256 = "403b8a741c152f65752314805dd20bf9022a2e23191f7aa39b4fe8bf30699265",
-    strip_prefix = "sigstore-tsa-0.14.0",
-    urls = ["https://static.crates.io/crates/sigstore-tsa/0.14.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sigstore-tsa-0.14",
-    srcs = [":sigstore-tsa-0.14.0.crate"],
-    crate = "sigstore_tsa",
-    crate_root = "sigstore-tsa-0.14.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sigstore_tsa",
-        "CARGO_CRATE_NAME": "sigstore_tsa",
-        "CARGO_MANIFEST_DIR": "sigstore-tsa-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "RFC 3161 Time-Stamp Protocol client for Sigstore",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sigstore-tsa",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/sigstore/sigstore-rust",
-        "CARGO_PKG_RUST_VERSION": "1.86",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":aws-lc-rs-1",
-        ":base64-0.22",
-        ":cms-0.2",
-        ":const-oid-0.9",
-        ":der-0.7",
-        ":hex-0.4",
-        ":jiff-0.2",
-        ":rand-0.9",
-        ":rustls-pki-types-1",
-        ":rustls-webpki-0.103",
-        ":sigstore-crypto-0.14",
-        ":sigstore-types-0.14",
-        ":thiserror-2",
-        ":tracing-0.1",
-        ":x509-cert-0.2",
-    ],
-)
-
-http_archive(
-    name = "sigstore-types-0.14.0.crate",
-    sha256 = "d644275d2d22b52bc872214dc1618bcbb830f71064124f8e8b3cfc07c1020205",
-    strip_prefix = "sigstore-types-0.14.0",
-    urls = ["https://static.crates.io/crates/sigstore-types/0.14.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sigstore-types-0.14",
-    srcs = [":sigstore-types-0.14.0.crate"],
-    crate = "sigstore_types",
-    crate_root = "sigstore-types-0.14.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sigstore_types",
-        "CARGO_CRATE_NAME": "sigstore_types",
-        "CARGO_MANIFEST_DIR": "sigstore-types-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Core types and data structures for Sigstore",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sigstore-types",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/sigstore/sigstore-rust",
-        "CARGO_PKG_RUST_VERSION": "1.86",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":base64-0.22",
-        ":hex-0.4",
-        ":jiff-0.2",
-        ":pem-3",
-        ":serde-1",
-        ":serde_json-1",
-        ":thiserror-2",
-    ],
-)
-
-cargo_alias(
-    name = "sigstore-verify",
-    actual = ":sigstore-verify-0.14",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-http_archive(
-    name = "sigstore-verify-0.14.0.crate",
-    sha256 = "bc73ef1cd580920f1233358cebe550a43369daf8110b57cf820576888fbc0a8d",
-    strip_prefix = "sigstore-verify-0.14.0",
-    urls = ["https://static.crates.io/crates/sigstore-verify/0.14.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sigstore-verify-0.14",
-    srcs = [":sigstore-verify-0.14.0.crate"],
-    crate = "sigstore_verify",
-    crate_root = "sigstore-verify-0.14.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sigstore_verify",
-        "CARGO_CRATE_NAME": "sigstore_verify",
-        "CARGO_MANIFEST_DIR": "sigstore-verify-0.14.0.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Sigstore signature verification",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sigstore-verify",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/sigstore/sigstore-rust",
-        "CARGO_PKG_RUST_VERSION": "1.86",
-        "CARGO_PKG_VERSION": "0.14.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "14",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":base64-0.22",
-        ":const-oid-0.9",
-        ":futures-io-0.3",
-        ":hex-0.4",
-        ":jiff-0.2",
-        ":rustls-pki-types-1",
-        ":rustls-webpki-0.103",
-        ":serde-1",
-        ":serde_json-1",
-        ":serde_json_canonicalizer-0.3",
-        ":sigstore-bundle-0.14",
-        ":sigstore-crypto-0.14",
-        ":sigstore-merkle-0.14",
-        ":sigstore-rekor-0.14",
-        ":sigstore-trust-root-0.14",
-        ":sigstore-tsa-0.14",
-        ":sigstore-types-0.14",
-        ":thiserror-2",
-        ":tls_codec-0.4",
-        ":tracing-0.1",
-        ":x509-cert-0.2",
-    ],
 )
 
 http_archive(
@@ -48412,18 +45308,6 @@ cargo.rust_library(
     deps = [":libc-0.2"],
 )
 
-cargo_alias(
-    name = "socket2",
-    actual = ":socket2-0.6",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
 http_archive(
     name = "socket2-0.6.5.crate",
     sha256 = "c3d1e2c7f27f8d4cb10542a02c49005dbd6e93095799d6f3be745fae9f8fedd4",
@@ -48593,46 +45477,6 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "spki-0.7.3.crate",
-    sha256 = "d91ed6c858b01f942cd56b37a94b3e0a1798290327d1236e4d9cf4eaca44d29d",
-    strip_prefix = "spki-0.7.3",
-    urls = ["https://static.crates.io/crates/spki/0.7.3/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "spki-0.7",
-    srcs = [":spki-0.7.3.crate"],
-    crate = "spki",
-    crate_root = "spki-0.7.3.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "spki",
-        "CARGO_CRATE_NAME": "spki",
-        "CARGO_MANIFEST_DIR": "spki-0.7.3.crate",
-        "CARGO_PKG_AUTHORS": "RustCrypto Developers",
-        "CARGO_PKG_DESCRIPTION": "X.509 Subject Public Key Info (RFC5280) describing public keys as well as their\nassociated AlgorithmIdentifiers (i.e. OIDs)\n",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "spki",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/RustCrypto/formats/tree/master/spki",
-        "CARGO_PKG_RUST_VERSION": "1.65",
-        "CARGO_PKG_VERSION": "0.7.3",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "7",
-        "CARGO_PKG_VERSION_PATCH": "3",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "alloc",
-        "pem",
-        "std",
-    ],
-    visibility = [],
-    deps = [":der-0.7"],
-)
-
-http_archive(
     name = "sqlparser-0.62.0.crate",
     sha256 = "13c6d1b651dc4edf07eead2a0c6c78016ce971bc2c10da5266861b13f25e7cec",
     strip_prefix = "sqlparser-0.62.0",
@@ -48712,514 +45556,6 @@ cargo.rust_library(
         ":proc-macro2-1",
         ":quote-1",
         ":syn-2",
-    ],
-)
-
-http_archive(
-    name = "sqlx-0.8.6.crate",
-    sha256 = "1fefb893899429669dcdd979aff487bd78f4064e5e7907e4269081e0ef7d97dc",
-    strip_prefix = "sqlx-0.8.6",
-    urls = ["https://static.crates.io/crates/sqlx/0.8.6/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sqlx-0.8",
-    srcs = [":sqlx-0.8.6.crate"],
-    crate = "sqlx",
-    crate_root = "sqlx-0.8.6.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sqlx",
-        "CARGO_CRATE_NAME": "sqlx",
-        "CARGO_MANIFEST_DIR": "sqlx-0.8.6.crate",
-        "CARGO_PKG_AUTHORS": "Ryan Leckey <leckey.ryan@gmail.com>:Austin Bonander <austin.bonander@gmail.com>:Chloe Ross <orangesnowfox@gmail.com>:Daniel Akhterov <akhterovd@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "🧰 The Rust SQL Toolkit. An async, pure Rust SQL crate featuring compile-time checked queries without a DSL. Supports PostgreSQL, MySQL, and SQLite.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sqlx",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/launchbadge/sqlx",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.8.6",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "8",
-        "CARGO_PKG_VERSION_PATCH": "6",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "_rt-tokio",
-        "derive",
-        "macros",
-        "migrate",
-        "runtime-tokio",
-        "runtime-tokio-rustls",
-        "sqlx-macros",
-        "tls-rustls-ring",
-        "tls-rustls-ring-webpki",
-    ],
-    visibility = [],
-    deps = [
-        ":sqlx-core-0.8",
-        ":sqlx-macros-0.8",
-    ],
-)
-
-cargo_alias(
-    name = "sqlx",
-    actual = ":sqlx-0.9",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-http_archive(
-    name = "sqlx-0.9.0.crate",
-    sha256 = "378620ccc25c62c89d8be1c819e76a88d59bdcc3304733330788948e619bfd71",
-    strip_prefix = "sqlx-0.9.0",
-    urls = ["https://static.crates.io/crates/sqlx/0.9.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sqlx-0.9",
-    srcs = [":sqlx-0.9.0.crate"],
-    crate = "sqlx",
-    crate_root = "sqlx-0.9.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sqlx",
-        "CARGO_CRATE_NAME": "sqlx",
-        "CARGO_MANIFEST_DIR": "sqlx-0.9.0.crate",
-        "CARGO_PKG_AUTHORS": "Ryan Leckey <leckey.ryan@gmail.com>:Austin Bonander <austin.bonander@gmail.com>:Chloe Ross <orangesnowfox@gmail.com>:Daniel Akhterov <akhterovd@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "🧰 The Rust SQL Toolkit. An async, pure Rust SQL crate featuring compile-time checked queries without a DSL. Supports PostgreSQL, MySQL, and SQLite.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sqlx",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/launchbadge/sqlx",
-        "CARGO_PKG_RUST_VERSION": "1.94.0",
-        "CARGO_PKG_VERSION": "0.9.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "9",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "_rt-tokio",
-        "json",
-        "mysql",
-        "postgres",
-        "runtime-tokio",
-        "sqlx-mysql",
-        "sqlx-postgres",
-        "tls-rustls",
-        "tls-rustls-ring",
-        "tls-rustls-ring-webpki",
-    ],
-    visibility = [],
-    deps = [
-        ":sqlx-core-0.9",
-        ":sqlx-mysql-0.9",
-        ":sqlx-postgres-0.9",
-    ],
-)
-
-http_archive(
-    name = "sqlx-core-0.8.6.crate",
-    sha256 = "ee6798b1838b6a0f69c007c133b8df5866302197e404e8b6ee8ed3e3a5e68dc6",
-    strip_prefix = "sqlx-core-0.8.6",
-    urls = ["https://static.crates.io/crates/sqlx-core/0.8.6/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sqlx-core-0.8",
-    srcs = [":sqlx-core-0.8.6.crate"],
-    crate = "sqlx_core",
-    crate_root = "sqlx-core-0.8.6.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sqlx_core",
-        "CARGO_CRATE_NAME": "sqlx_core",
-        "CARGO_MANIFEST_DIR": "sqlx-core-0.8.6.crate",
-        "CARGO_PKG_AUTHORS": "Ryan Leckey <leckey.ryan@gmail.com>:Austin Bonander <austin.bonander@gmail.com>:Chloe Ross <orangesnowfox@gmail.com>:Daniel Akhterov <akhterovd@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "Core of SQLx, the rust SQL toolkit. Not intended to be used directly.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sqlx-core",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "https://github.com/launchbadge/sqlx",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.8.6",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "8",
-        "CARGO_PKG_VERSION_PATCH": "6",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "_rt-tokio",
-        "_tls-rustls",
-        "_tls-rustls-ring-webpki",
-        "any",
-        "crc",
-        "default",
-        "migrate",
-        "offline",
-        "rustls",
-        "serde",
-        "sha2",
-        "tokio",
-        "tokio-stream",
-        "webpki-roots",
-    ],
-    visibility = [],
-    deps = [
-        ":base64-0.22",
-        ":bytes-1",
-        ":crc-3",
-        ":crossbeam-queue-0.3",
-        ":either-1",
-        ":event-listener-5",
-        ":futures-core-0.3",
-        ":futures-intrusive-0.5",
-        ":futures-io-0.3",
-        ":futures-util-0.3",
-        ":hashbrown-0.15",
-        ":hashlink-0.10",
-        ":indexmap-2",
-        ":log-0.4",
-        ":memchr-2",
-        ":once_cell-1",
-        ":percent-encoding-2",
-        ":rustls-0.23",
-        ":serde-1",
-        ":sha2-0.10",
-        ":smallvec-1",
-        ":thiserror-2",
-        ":tokio-1",
-        ":tokio-stream-0.1",
-        ":tracing-0.1",
-        ":url-2",
-        ":webpki-roots-0.26",
-    ],
-)
-
-http_archive(
-    name = "sqlx-core-0.9.0.crate",
-    sha256 = "05b44e85bf579a8eeb4ceaa77a3a523baf2bf0e9bac7e40f405d537b5d2d5ccb",
-    strip_prefix = "sqlx-core-0.9.0",
-    urls = ["https://static.crates.io/crates/sqlx-core/0.9.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sqlx-core-0.9",
-    srcs = [":sqlx-core-0.9.0.crate"],
-    crate = "sqlx_core",
-    crate_root = "sqlx-core-0.9.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sqlx_core",
-        "CARGO_CRATE_NAME": "sqlx_core",
-        "CARGO_MANIFEST_DIR": "sqlx-core-0.9.0.crate",
-        "CARGO_PKG_AUTHORS": "Ryan Leckey <leckey.ryan@gmail.com>:Austin Bonander <austin.bonander@gmail.com>:Chloe Ross <orangesnowfox@gmail.com>:Daniel Akhterov <akhterovd@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "Core of SQLx, the rust SQL toolkit. Not intended to be used directly.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sqlx-core",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "https://github.com/launchbadge/sqlx",
-        "CARGO_PKG_RUST_VERSION": "1.94.0",
-        "CARGO_PKG_VERSION": "0.9.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "9",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "_rt-tokio",
-        "_tls-rustls",
-        "_tls-rustls-ring-webpki",
-        "crc",
-        "default",
-        "json",
-        "migrate",
-        "offline",
-        "rustls",
-        "serde",
-        "serde_json",
-        "sha2",
-        "tokio",
-        "tokio-stream",
-        "webpki-roots",
-    ],
-    visibility = [],
-    deps = [
-        ":base64-0.22",
-        ":bytes-1",
-        ":cfg-if-1",
-        ":crc-3",
-        ":crossbeam-queue-0.3",
-        ":either-1",
-        ":event-listener-5",
-        ":futures-core-0.3",
-        ":futures-intrusive-0.5",
-        ":futures-io-0.3",
-        ":futures-util-0.3",
-        ":hashbrown-0.16",
-        ":hashlink-0.11",
-        ":indexmap-2",
-        ":log-0.4",
-        ":memchr-2",
-        ":percent-encoding-2",
-        ":rustls-0.23",
-        ":serde-1",
-        ":serde_json-1",
-        ":sha2-0.10",
-        ":smallvec-1",
-        ":thiserror-2",
-        ":tokio-1",
-        ":tokio-stream-0.1",
-        ":tracing-0.1",
-        ":url-2",
-        ":webpki-roots-1",
-    ],
-)
-
-http_archive(
-    name = "sqlx-macros-0.8.6.crate",
-    sha256 = "a2d452988ccaacfbf5e0bdbc348fb91d7c8af5bee192173ac3636b5fb6e6715d",
-    strip_prefix = "sqlx-macros-0.8.6",
-    urls = ["https://static.crates.io/crates/sqlx-macros/0.8.6/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sqlx-macros-0.8",
-    srcs = [":sqlx-macros-0.8.6.crate"],
-    crate = "sqlx_macros",
-    crate_root = "sqlx-macros-0.8.6.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sqlx_macros",
-        "CARGO_CRATE_NAME": "sqlx_macros",
-        "CARGO_MANIFEST_DIR": "sqlx-macros-0.8.6.crate",
-        "CARGO_PKG_AUTHORS": "Ryan Leckey <leckey.ryan@gmail.com>:Austin Bonander <austin.bonander@gmail.com>:Chloe Ross <orangesnowfox@gmail.com>:Daniel Akhterov <akhterovd@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "Macros for SQLx, the rust SQL toolkit. Not intended to be used directly.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sqlx-macros",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "https://github.com/launchbadge/sqlx",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.8.6",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "8",
-        "CARGO_PKG_VERSION_PATCH": "6",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "_rt-tokio",
-        "_tls-rustls-ring-webpki",
-        "default",
-        "derive",
-        "macros",
-        "migrate",
-    ],
-    proc_macro = True,
-    visibility = [],
-    deps = [
-        ":proc-macro2-1",
-        ":quote-1",
-        ":sqlx-core-0.8",
-        ":sqlx-macros-core-0.8",
-        ":syn-2",
-    ],
-)
-
-http_archive(
-    name = "sqlx-macros-core-0.8.6.crate",
-    sha256 = "19a9c1841124ac5a61741f96e1d9e2ec77424bf323962dd894bdb93f37d5219b",
-    strip_prefix = "sqlx-macros-core-0.8.6",
-    urls = ["https://static.crates.io/crates/sqlx-macros-core/0.8.6/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sqlx-macros-core-0.8",
-    srcs = [":sqlx-macros-core-0.8.6.crate"],
-    crate = "sqlx_macros_core",
-    crate_root = "sqlx-macros-core-0.8.6.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sqlx_macros_core",
-        "CARGO_CRATE_NAME": "sqlx_macros_core",
-        "CARGO_MANIFEST_DIR": "sqlx-macros-core-0.8.6.crate",
-        "CARGO_PKG_AUTHORS": "Ryan Leckey <leckey.ryan@gmail.com>:Austin Bonander <austin.bonander@gmail.com>:Chloe Ross <orangesnowfox@gmail.com>:Daniel Akhterov <akhterovd@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "Macro support core for SQLx, the Rust SQL toolkit. Not intended to be used directly.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sqlx-macros-core",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "https://github.com/launchbadge/sqlx",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.8.6",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "8",
-        "CARGO_PKG_VERSION_PATCH": "6",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "_rt-tokio",
-        "_tls-rustls-ring-webpki",
-        "default",
-        "derive",
-        "macros",
-        "migrate",
-        "tokio",
-    ],
-    visibility = [],
-    deps = [
-        ":dotenvy-0.15",
-        ":either-1",
-        ":heck-0.5",
-        ":hex-0.4",
-        ":once_cell-1",
-        ":proc-macro2-1",
-        ":quote-1",
-        ":serde-1",
-        ":serde_json-1",
-        ":sha2-0.10",
-        ":sqlx-core-0.8",
-        ":syn-2",
-        ":tokio-1",
-        ":url-2",
-    ],
-)
-
-http_archive(
-    name = "sqlx-mysql-0.9.0.crate",
-    sha256 = "90b8020fe17c5f2c245bfa2505d7ef59c5604839527c740266ad2214acebea27",
-    strip_prefix = "sqlx-mysql-0.9.0",
-    urls = ["https://static.crates.io/crates/sqlx-mysql/0.9.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sqlx-mysql-0.9",
-    srcs = [":sqlx-mysql-0.9.0.crate"],
-    crate = "sqlx_mysql",
-    crate_root = "sqlx-mysql-0.9.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sqlx_mysql",
-        "CARGO_CRATE_NAME": "sqlx_mysql",
-        "CARGO_MANIFEST_DIR": "sqlx-mysql-0.9.0.crate",
-        "CARGO_PKG_AUTHORS": "Ryan Leckey <leckey.ryan@gmail.com>:Austin Bonander <austin.bonander@gmail.com>:Chloe Ross <orangesnowfox@gmail.com>:Daniel Akhterov <akhterovd@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "MySQL driver implementation for SQLx. Not for direct use; see the `sqlx` crate for details.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sqlx-mysql",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "https://github.com/launchbadge/sqlx",
-        "CARGO_PKG_RUST_VERSION": "1.94.0",
-        "CARGO_PKG_VERSION": "0.9.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "9",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "json",
-        "migrate",
-        "offline",
-        "serde",
-    ],
-    visibility = [],
-    deps = [
-        ":bitflags-2",
-        ":byteorder-1",
-        ":bytes-1",
-        ":crc-3",
-        ":digest-0.11",
-        ":dotenvy-0.15",
-        ":either-1",
-        ":futures-core-0.3",
-        ":futures-util-0.3",
-        ":generic-array-0.14",
-        ":log-0.4",
-        ":percent-encoding-2",
-        ":serde-1",
-        ":sha1-0.11",
-        ":sha2-0.11",
-        ":sqlx-core-0.9",
-        ":thiserror-2",
-        ":tracing-0.1",
-    ],
-)
-
-http_archive(
-    name = "sqlx-postgres-0.9.0.crate",
-    sha256 = "87a2bdd6e83f6b3ea525ca9fee568030508b58355a43d0b2c1674d5f79dcd65e",
-    strip_prefix = "sqlx-postgres-0.9.0",
-    urls = ["https://static.crates.io/crates/sqlx-postgres/0.9.0/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "sqlx-postgres-0.9",
-    srcs = [":sqlx-postgres-0.9.0.crate"],
-    crate = "sqlx_postgres",
-    crate_root = "sqlx-postgres-0.9.0.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "sqlx_postgres",
-        "CARGO_CRATE_NAME": "sqlx_postgres",
-        "CARGO_MANIFEST_DIR": "sqlx-postgres-0.9.0.crate",
-        "CARGO_PKG_AUTHORS": "Ryan Leckey <leckey.ryan@gmail.com>:Austin Bonander <austin.bonander@gmail.com>:Chloe Ross <orangesnowfox@gmail.com>:Daniel Akhterov <akhterovd@gmail.com>",
-        "CARGO_PKG_DESCRIPTION": "PostgreSQL driver implementation for SQLx. Not for direct use; see the `sqlx` crate for details.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "sqlx-postgres",
-        "CARGO_PKG_README": "",
-        "CARGO_PKG_REPOSITORY": "https://github.com/launchbadge/sqlx",
-        "CARGO_PKG_RUST_VERSION": "1.94.0",
-        "CARGO_PKG_VERSION": "0.9.0",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "9",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "json",
-        "migrate",
-        "offline",
-    ],
-    visibility = [],
-    deps = [
-        ":atoi-2",
-        ":base64-0.22",
-        ":bitflags-2",
-        ":byteorder-1",
-        ":crc-3",
-        ":dotenvy-0.15",
-        ":futures-channel-0.3",
-        ":futures-core-0.3",
-        ":futures-util-0.3",
-        ":hex-0.4",
-        ":hkdf-0.13",
-        ":hmac-0.13",
-        ":itoa-1",
-        ":log-0.4",
-        ":md-5-0.11",
-        ":memchr-2",
-        ":rand-0.10",
-        ":serde-1",
-        ":serde_json-1",
-        ":sha2-0.11",
-        ":smallvec-1",
-        ":sqlx-core-0.9",
-        ":stringprep-0.1",
-        ":thiserror-2",
-        ":tracing-0.1",
-        ":whoami-2",
     ],
 )
 
@@ -49774,13 +46110,11 @@ cargo.rust_library(
         "clone-impls",
         "default",
         "derive",
-        "extra-traits",
         "full",
         "parsing",
         "printing",
         "proc-macro",
         "quote",
-        "visit",
     ],
     rustc_flags = ["@$(location :syn-1-build-script-run[rustc_flags])"],
     visibility = [],
@@ -49818,13 +46152,11 @@ cargo.rust_binary(
         "clone-impls",
         "default",
         "derive",
-        "extra-traits",
         "full",
         "parsing",
         "printing",
         "proc-macro",
         "quote",
-        "visit",
     ],
     visibility = [],
 )
@@ -49849,13 +46181,11 @@ buildscript_run(
         "clone-impls",
         "default",
         "derive",
-        "extra-traits",
         "full",
         "parsing",
         "printing",
         "proc-macro",
         "quote",
-        "visit",
     ],
     rustc_link_lib = True,
     rustc_link_search = True,
@@ -49963,18 +46293,6 @@ cargo.rust_library(
         ":quote-1",
         ":unicode-ident-1",
     ],
-)
-
-cargo_alias(
-    name = "sync_wrapper",
-    actual = ":sync_wrapper-1",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
 )
 
 http_archive(
@@ -51881,93 +48199,6 @@ cargo.rust_library(
     visibility = [],
 )
 
-http_archive(
-    name = "tls_codec-0.4.2.crate",
-    sha256 = "0de2e01245e2bb89d6f05801c564fa27624dbd7b1846859876c7dad82e90bf6b",
-    strip_prefix = "tls_codec-0.4.2",
-    urls = ["https://static.crates.io/crates/tls_codec/0.4.2/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "tls_codec-0.4",
-    srcs = [":tls_codec-0.4.2.crate"],
-    crate = "tls_codec",
-    crate_root = "tls_codec-0.4.2.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "tls_codec",
-        "CARGO_CRATE_NAME": "tls_codec",
-        "CARGO_MANIFEST_DIR": "tls_codec-0.4.2.crate",
-        "CARGO_PKG_AUTHORS": "RustCrypto Developers",
-        "CARGO_PKG_DESCRIPTION": "A pure Rust implementation of the TLS (de)serialization",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/RustCrypto/formats/tree/master/tls_codec",
-        "CARGO_PKG_NAME": "tls_codec",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/RustCrypto/formats",
-        "CARGO_PKG_RUST_VERSION": "1.74",
-        "CARGO_PKG_VERSION": "0.4.2",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "4",
-        "CARGO_PKG_VERSION_PATCH": "2",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "derive",
-        "std",
-        "tls_codec_derive",
-    ],
-    visibility = [],
-    deps = [
-        ":tls_codec_derive-0.4",
-        ":zeroize-1",
-    ],
-)
-
-http_archive(
-    name = "tls_codec_derive-0.4.2.crate",
-    sha256 = "2d2e76690929402faae40aebdda620a2c0e25dd6d3b9afe48867dfd95991f4bd",
-    strip_prefix = "tls_codec_derive-0.4.2",
-    urls = ["https://static.crates.io/crates/tls_codec_derive/0.4.2/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "tls_codec_derive-0.4",
-    srcs = [":tls_codec_derive-0.4.2.crate"],
-    crate = "tls_codec_derive",
-    crate_root = "tls_codec_derive-0.4.2.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "tls_codec_derive",
-        "CARGO_CRATE_NAME": "tls_codec_derive",
-        "CARGO_MANIFEST_DIR": "tls_codec_derive-0.4.2.crate",
-        "CARGO_PKG_AUTHORS": "RustCrypto Developers",
-        "CARGO_PKG_DESCRIPTION": "Derive macros for the tls_codec trait",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/RustCrypto/formats/tree/master/tls_codec/derive",
-        "CARGO_PKG_NAME": "tls_codec_derive",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/RustCrypto/formats",
-        "CARGO_PKG_RUST_VERSION": "1.74",
-        "CARGO_PKG_VERSION": "0.4.2",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "4",
-        "CARGO_PKG_VERSION_PATCH": "2",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "default",
-        "std",
-    ],
-    proc_macro = True,
-    visibility = [],
-    deps = [
-        ":proc-macro2-1",
-        ":quote-1",
-        ":syn-2",
-    ],
-)
-
 cargo_alias(
     name = "tokio",
     actual = ":tokio-1",
@@ -52261,7 +48492,6 @@ cargo.rust_library(
     },
     features = [
         "default",
-        "fs",
         "net",
         "sync",
         "time",
@@ -52870,7 +49100,6 @@ cargo.rust_library(
         "router",
         "server",
         "tls-connect-info",
-        "tls-native-roots",
         "tls-ring",
         "transport",
     ],
@@ -52890,7 +49119,6 @@ cargo.rust_library(
         ":hyper-util-0.1",
         ":percent-encoding-2",
         ":pin-project-1",
-        ":rustls-native-certs-0.8",
         ":socket2-0.6",
         ":sync_wrapper-1",
         ":tokio-1",
@@ -53172,7 +49400,6 @@ cargo.rust_library(
         "balance",
         "buffer",
         "discover",
-        "filter",
         "futures-core",
         "futures-util",
         "indexmap",
@@ -53240,28 +49467,19 @@ cargo.rust_library(
         "CARGO_PKG_VERSION_PRE": "",
     },
     features = [
-        "auth",
-        "base64",
         "catch-panic",
-        "cors",
         "decompression-gzip",
         "default",
         "follow-redirect",
         "futures-core",
         "futures-util",
-        "map-response-body",
-        "mime",
         "tokio-util",
         "tower",
-        "trace",
         "tracing",
-        "util",
-        "validate-request",
     ],
     visibility = [],
     deps = [
         ":async-compression-0.4",
-        ":base64-0.22",
         ":bitflags-2",
         ":bytes-1",
         ":futures-core-0.3",
@@ -53269,7 +49487,6 @@ cargo.rust_library(
         ":http-1",
         ":http-body-1",
         ":http-body-util-0.1",
-        ":mime-0.3",
         ":pin-project-lite-0.2",
         ":tokio-1",
         ":tokio-util-0.7",
@@ -53603,46 +49820,6 @@ cargo.rust_library(
         ":log-0.4",
         ":once_cell-1",
         ":tracing-core-0.1",
-    ],
-)
-
-http_archive(
-    name = "tracing-opentelemetry-0.32.1.crate",
-    sha256 = "1ac28f2d093c6c477eaa76b23525478f38de514fa9aeb1285738d4b97a9552fc",
-    strip_prefix = "tracing-opentelemetry-0.32.1",
-    urls = ["https://static.crates.io/crates/tracing-opentelemetry/0.32.1/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "tracing-opentelemetry-0.32",
-    srcs = [":tracing-opentelemetry-0.32.1.crate"],
-    crate = "tracing_opentelemetry",
-    crate_root = "tracing-opentelemetry-0.32.1.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "tracing_opentelemetry",
-        "CARGO_CRATE_NAME": "tracing_opentelemetry",
-        "CARGO_MANIFEST_DIR": "tracing-opentelemetry-0.32.1.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "OpenTelemetry integration for tracing",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/tokio-rs/tracing-opentelemetry",
-        "CARGO_PKG_NAME": "tracing-opentelemetry",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/tokio-rs/tracing-opentelemetry",
-        "CARGO_PKG_RUST_VERSION": "1.75.0",
-        "CARGO_PKG_VERSION": "0.32.1",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "32",
-        "CARGO_PKG_VERSION_PATCH": "1",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":opentelemetry-0.31",
-        ":tracing-0.1",
-        ":tracing-core-0.1",
-        ":tracing-subscriber-0.3",
     ],
 )
 
@@ -55884,264 +52061,6 @@ cargo.rust_library(
 )
 
 http_archive(
-    name = "verus_builtin-0.0.0-2026-08-09-0044.crate",
-    sha256 = "f5f2985ebd252c492375e32f2bfcff6e6a04523009a0d624785d3468f3729158",
-    strip_prefix = "verus_builtin-0.0.0-2026-08-09-0044",
-    urls = ["https://static.crates.io/crates/verus_builtin/0.0.0-2026-08-09-0044/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "verus_builtin-0.0.0",
-    srcs = [":verus_builtin-0.0.0-2026-08-09-0044.crate"],
-    crate = "verus_builtin",
-    crate_root = "verus_builtin-0.0.0-2026-08-09-0044.crate/src/lib.rs",
-    edition = "2018",
-    env = {
-        "CARGO_BIN_NAME": "verus_builtin",
-        "CARGO_CRATE_NAME": "verus_builtin",
-        "CARGO_MANIFEST_DIR": "verus_builtin-0.0.0-2026-08-09-0044.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Verus Builtins: Rust definitions for core constructs in Verus",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/verus-lang/verus",
-        "CARGO_PKG_NAME": "verus_builtin",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/verus-lang/verus",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.0.0-2026-08-09-0044",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "2026-08-09-0044",
-    },
-    visibility = [],
-)
-
-http_archive(
-    name = "verus_builtin_macros-0.0.0-2026-08-23-0033.crate",
-    sha256 = "62f5b1ed2151955cfe25ebfc1382ab422ae004e5cda6c502871425cc9e2ad5f3",
-    strip_prefix = "verus_builtin_macros-0.0.0-2026-08-23-0033",
-    urls = ["https://static.crates.io/crates/verus_builtin_macros/0.0.0-2026-08-23-0033/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "verus_builtin_macros-0.0.0",
-    srcs = [":verus_builtin_macros-0.0.0-2026-08-23-0033.crate"],
-    crate = "verus_builtin_macros",
-    crate_root = "verus_builtin_macros-0.0.0-2026-08-23-0033.crate/src/lib.rs",
-    edition = "2018",
-    env = {
-        "CARGO_BIN_NAME": "verus_builtin_macros",
-        "CARGO_CRATE_NAME": "verus_builtin_macros",
-        "CARGO_MANIFEST_DIR": "verus_builtin_macros-0.0.0-2026-08-23-0033.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Verus Builtin Macros: Various macros used by Verus",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/verus-lang/verus",
-        "CARGO_PKG_NAME": "verus_builtin_macros",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/verus-lang/verus",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.0.0-2026-08-23-0033",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "2026-08-23-0033",
-    },
-    proc_macro = True,
-    visibility = [],
-    deps = [
-        ":convert_case-0.4",
-        ":proc-macro2-1",
-        ":quote-1",
-        ":syn-2",
-        ":synstructure-0.13",
-        ":verus_prettyplease-0.0.0",
-        ":verus_syn-0.0.0",
-    ],
-)
-
-http_archive(
-    name = "verus_prettyplease-0.0.0-2026-08-09-0044.crate",
-    sha256 = "51fc115de5fb3806bc362060bb683024660ed2bc13c1183d1f01d464e4537139",
-    strip_prefix = "verus_prettyplease-0.0.0-2026-08-09-0044",
-    urls = ["https://static.crates.io/crates/verus_prettyplease/0.0.0-2026-08-09-0044/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "verus_prettyplease-0.0.0",
-    srcs = [":verus_prettyplease-0.0.0-2026-08-09-0044.crate"],
-    crate = "verus_prettyplease",
-    crate_root = "verus_prettyplease-0.0.0-2026-08-09-0044.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "verus_prettyplease",
-        "CARGO_CRATE_NAME": "verus_prettyplease",
-        "CARGO_MANIFEST_DIR": "verus_prettyplease-0.0.0-2026-08-09-0044.crate",
-        "CARGO_PKG_AUTHORS": "David Tolnay <dtolnay@gmail.com>:The Verus Contributors",
-        "CARGO_PKG_DESCRIPTION": "A minimal `syn` syntax tree pretty-printer adapted for Verus",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "verus_prettyplease",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/dtolnay/prettyplease",
-        "CARGO_PKG_RUST_VERSION": "1.71",
-        "CARGO_PKG_VERSION": "0.0.0-2026-08-09-0044",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "2026-08-09-0044",
-        "OUT_DIR": "$(location :verus_prettyplease-0.0.0-build-script-run[out_dir])",
-    },
-    rustc_flags = ["@$(location :verus_prettyplease-0.0.0-build-script-run[rustc_flags])"],
-    visibility = [],
-    deps = [
-        ":proc-macro2-1",
-        ":verus_syn-0.0.0",
-    ],
-)
-
-cargo.rust_binary(
-    name = "verus_prettyplease-0.0.0-build-script-build",
-    srcs = [":verus_prettyplease-0.0.0-2026-08-09-0044.crate"],
-    crate = "build_script_build",
-    crate_root = "verus_prettyplease-0.0.0-2026-08-09-0044.crate/build.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "build-script-build",
-        "CARGO_CRATE_NAME": "build_script_build",
-        "CARGO_MANIFEST_DIR": "verus_prettyplease-0.0.0-2026-08-09-0044.crate",
-        "CARGO_PKG_AUTHORS": "David Tolnay <dtolnay@gmail.com>:The Verus Contributors",
-        "CARGO_PKG_DESCRIPTION": "A minimal `syn` syntax tree pretty-printer adapted for Verus",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "verus_prettyplease",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/dtolnay/prettyplease",
-        "CARGO_PKG_RUST_VERSION": "1.71",
-        "CARGO_PKG_VERSION": "0.0.0-2026-08-09-0044",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "2026-08-09-0044",
-    },
-    visibility = [],
-)
-
-buildscript_run(
-    name = "verus_prettyplease-0.0.0-build-script-run",
-    package_name = "verus_prettyplease",
-    buildscript_rule = ":verus_prettyplease-0.0.0-build-script-build",
-    env = {
-        "CARGO_MANIFEST_LINKS": "prettyplease-verus02",
-        "CARGO_PKG_AUTHORS": "David Tolnay <dtolnay@gmail.com>:The Verus Contributors",
-        "CARGO_PKG_DESCRIPTION": "A minimal `syn` syntax tree pretty-printer adapted for Verus",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/dtolnay/prettyplease",
-        "CARGO_PKG_RUST_VERSION": "1.71",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "2026-08-09-0044",
-    },
-    rustc_link_lib = True,
-    rustc_link_search = True,
-    version = "0.0.0-2026-08-09-0044",
-)
-
-http_archive(
-    name = "verus_state_machines_macros-0.0.0-2026-08-02-0125.crate",
-    sha256 = "93f77ff8d121edb1bf2651335769a80a2f611da8573c3b498434a66b3162805f",
-    strip_prefix = "verus_state_machines_macros-0.0.0-2026-08-02-0125",
-    urls = ["https://static.crates.io/crates/verus_state_machines_macros/0.0.0-2026-08-02-0125/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "verus_state_machines_macros-0.0.0",
-    srcs = [":verus_state_machines_macros-0.0.0-2026-08-02-0125.crate"],
-    crate = "verus_state_machines_macros",
-    crate_root = "verus_state_machines_macros-0.0.0-2026-08-02-0125.crate/src/lib.rs",
-    edition = "2018",
-    env = {
-        "CARGO_BIN_NAME": "verus_state_machines_macros",
-        "CARGO_CRATE_NAME": "verus_state_machines_macros",
-        "CARGO_MANIFEST_DIR": "verus_state_machines_macros-0.0.0-2026-08-02-0125.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Verus State-Machine Macros: Various macros used by Verus to define and reason about atomic and sharded state machines",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/verus-lang/verus",
-        "CARGO_PKG_NAME": "verus_state_machines_macros",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/verus-lang/verus",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.0.0-2026-08-02-0125",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "2026-08-02-0125",
-    },
-    proc_macro = True,
-    visibility = [],
-    deps = [
-        ":indexmap-2",
-        ":proc-macro2-1",
-        ":quote-1",
-        ":verus_syn-0.0.0",
-    ],
-)
-
-http_archive(
-    name = "verus_syn-0.0.0-2026-08-02-0125.crate",
-    sha256 = "f17237ea6d267e457d53ce36f55b315fc9edd26eb88c765dd95e035c0b415869",
-    strip_prefix = "verus_syn-0.0.0-2026-08-02-0125",
-    urls = ["https://static.crates.io/crates/verus_syn/0.0.0-2026-08-02-0125/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "verus_syn-0.0.0",
-    srcs = [":verus_syn-0.0.0-2026-08-02-0125.crate"],
-    crate = "verus_syn",
-    crate_root = "verus_syn-0.0.0-2026-08-02-0125.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "verus_syn",
-        "CARGO_CRATE_NAME": "verus_syn",
-        "CARGO_MANIFEST_DIR": "verus_syn-0.0.0-2026-08-02-0125.crate",
-        "CARGO_PKG_AUTHORS": "David Tolnay <dtolnay@gmail.com>:The Verus Contributors",
-        "CARGO_PKG_DESCRIPTION": "Parser for Rust source code extended to support Verus",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "verus_syn",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/dtolnay/syn",
-        "CARGO_PKG_RUST_VERSION": "1.71",
-        "CARGO_PKG_VERSION": "0.0.0-2026-08-02-0125",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "2026-08-02-0125",
-    },
-    features = [
-        "clone-impls",
-        "default",
-        "derive",
-        "extra-traits",
-        "full",
-        "parsing",
-        "printing",
-        "proc-macro",
-        "visit",
-        "visit-mut",
-    ],
-    visibility = [],
-    deps = [
-        ":proc-macro2-1",
-        ":quote-1",
-        ":unicode-ident-1",
-    ],
-)
-
-http_archive(
     name = "virtue-0.0.18.crate",
     sha256 = "051eb1abcf10076295e815102942cc58f9d5e3b4560e46e53c21e8ff6f3af7b1",
     strip_prefix = "virtue-0.0.18",
@@ -56212,109 +52131,6 @@ cargo.rust_library(
         "std",
     ],
     visibility = [],
-)
-
-http_archive(
-    name = "vstd-0.0.0-2026-08-23-0033.crate",
-    sha256 = "93b32ef60c0a4ce7d85691135c15fada7ab84b2c1471322d320fba313190e2e9",
-    strip_prefix = "vstd-0.0.0-2026-08-23-0033",
-    urls = ["https://static.crates.io/crates/vstd/0.0.0-2026-08-23-0033/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "vstd-0.0.0",
-    srcs = [":vstd-0.0.0-2026-08-23-0033.crate"],
-    crate = "vstd",
-    crate_root = "vstd-0.0.0-2026-08-23-0033.crate/vstd.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "vstd",
-        "CARGO_CRATE_NAME": "vstd",
-        "CARGO_MANIFEST_DIR": "vstd-0.0.0-2026-08-23-0033.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Verus Standard Library: Useful specifications and lemmas for verifying Rust code",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/verus-lang/verus",
-        "CARGO_PKG_NAME": "vstd",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/verus-lang/verus",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.0.0-2026-08-23-0033",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "2026-08-23-0033",
-        "OUT_DIR": "$(location :vstd-0.0.0-build-script-run[out_dir])",
-    },
-    features = [
-        "alloc",
-        "default",
-        "std",
-    ],
-    rustc_flags = ["@$(location :vstd-0.0.0-build-script-run[rustc_flags])"],
-    visibility = [],
-    deps = [
-        ":verus_builtin-0.0.0",
-        ":verus_builtin_macros-0.0.0",
-        ":verus_state_machines_macros-0.0.0",
-    ],
-)
-
-cargo.rust_binary(
-    name = "vstd-0.0.0-build-script-build",
-    srcs = [":vstd-0.0.0-2026-08-23-0033.crate"],
-    crate = "build_script_build",
-    crate_root = "vstd-0.0.0-2026-08-23-0033.crate/build.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "build-script-build",
-        "CARGO_CRATE_NAME": "build_script_build",
-        "CARGO_MANIFEST_DIR": "vstd-0.0.0-2026-08-23-0033.crate",
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Verus Standard Library: Useful specifications and lemmas for verifying Rust code",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/verus-lang/verus",
-        "CARGO_PKG_NAME": "vstd",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/verus-lang/verus",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.0.0-2026-08-23-0033",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "2026-08-23-0033",
-    },
-    features = [
-        "alloc",
-        "default",
-        "std",
-    ],
-    visibility = [],
-)
-
-buildscript_run(
-    name = "vstd-0.0.0-build-script-run",
-    package_name = "vstd",
-    buildscript_rule = ":vstd-0.0.0-build-script-build",
-    env = {
-        "CARGO_PKG_AUTHORS": "",
-        "CARGO_PKG_DESCRIPTION": "Verus Standard Library: Useful specifications and lemmas for verifying Rust code",
-        "CARGO_PKG_HOMEPAGE": "https://github.com/verus-lang/verus",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/verus-lang/verus",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "0",
-        "CARGO_PKG_VERSION_PATCH": "0",
-        "CARGO_PKG_VERSION_PRE": "2026-08-23-0033",
-    },
-    features = [
-        "alloc",
-        "default",
-        "std",
-    ],
-    rustc_link_lib = True,
-    rustc_link_search = True,
-    version = "0.0.0-2026-08-23-0033",
 )
 
 http_archive(
@@ -56557,18 +52373,6 @@ cargo.rust_library(
         "parent": ":webpki-roots-1",
     },
     visibility = [],
-)
-
-cargo_alias(
-    name = "webpki-roots",
-    actual = ":webpki-roots-1",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
 )
 
 http_archive(
@@ -56815,69 +52619,6 @@ cargo.rust_library(
     visibility = [],
 )
 
-cargo_alias(
-    name = "wiremock",
-    actual = ":wiremock-0.6",
-    platforms = [
-        "linux-arm64",
-        "linux-x86_64",
-        "macos-arm64",
-        "macos-x86_64",
-    ],
-    visibility = ["PUBLIC"],
-)
-
-http_archive(
-    name = "wiremock-0.6.5.crate",
-    sha256 = "08db1edfb05d9b3c1542e521aea074442088292f00b5f28e435c714a98f85031",
-    strip_prefix = "wiremock-0.6.5",
-    urls = ["https://static.crates.io/crates/wiremock/0.6.5/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "wiremock-0.6",
-    srcs = [":wiremock-0.6.5.crate"],
-    crate = "wiremock",
-    crate_root = "wiremock-0.6.5.crate/src/lib.rs",
-    edition = "2024",
-    env = {
-        "CARGO_BIN_NAME": "wiremock",
-        "CARGO_CRATE_NAME": "wiremock",
-        "CARGO_MANIFEST_DIR": "wiremock-0.6.5.crate",
-        "CARGO_PKG_AUTHORS": "Luca Palmieri <rust@lpalmieri.com>",
-        "CARGO_PKG_DESCRIPTION": "HTTP mocking to test Rust applications.",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "wiremock",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/LukeMathWalker/wiremock-rs",
-        "CARGO_PKG_RUST_VERSION": "",
-        "CARGO_PKG_VERSION": "0.6.5",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "6",
-        "CARGO_PKG_VERSION_PATCH": "5",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    visibility = [],
-    deps = [
-        ":assert-json-diff-2",
-        ":base64-0.22",
-        ":deadpool-0.12",
-        ":futures-0.3",
-        ":http-1",
-        ":http-body-util-0.1",
-        ":hyper-1",
-        ":hyper-util-0.1",
-        ":log-0.4",
-        ":once_cell-1",
-        ":regex-1",
-        ":serde-1",
-        ":serde_json-1",
-        ":tokio-1",
-        ":url-2",
-    ],
-)
-
 http_archive(
     name = "writeable-0.6.4.crate",
     sha256 = "3ad82d2a33cdc9674dc7465672f271e096168fcdbe0f799d9e6db8c5892679dc",
@@ -57026,57 +52767,6 @@ cargo.rust_library(
         ":curve25519-dalek-4",
         ":rand_core-0.6",
         ":zeroize-1",
-    ],
-)
-
-http_archive(
-    name = "x509-cert-0.2.5.crate",
-    sha256 = "1301e935010a701ae5f8655edc0ad17c44bad3ac5ce8c39185f75453b720ae94",
-    strip_prefix = "x509-cert-0.2.5",
-    urls = ["https://static.crates.io/crates/x509-cert/0.2.5/download"],
-    visibility = [],
-)
-
-cargo.rust_library(
-    name = "x509-cert-0.2",
-    srcs = [":x509-cert-0.2.5.crate"],
-    crate = "x509_cert",
-    crate_root = "x509-cert-0.2.5.crate/src/lib.rs",
-    edition = "2021",
-    env = {
-        "CARGO_BIN_NAME": "x509_cert",
-        "CARGO_CRATE_NAME": "x509_cert",
-        "CARGO_MANIFEST_DIR": "x509-cert-0.2.5.crate",
-        "CARGO_PKG_AUTHORS": "RustCrypto Developers",
-        "CARGO_PKG_DESCRIPTION": "Pure Rust implementation of the X.509 Public Key Infrastructure Certificate\nformat as described in RFC 5280\n",
-        "CARGO_PKG_HOMEPAGE": "",
-        "CARGO_PKG_NAME": "x509-cert",
-        "CARGO_PKG_README": "README.md",
-        "CARGO_PKG_REPOSITORY": "https://github.com/RustCrypto/formats/tree/master/x509-cert",
-        "CARGO_PKG_RUST_VERSION": "1.65",
-        "CARGO_PKG_VERSION": "0.2.5",
-        "CARGO_PKG_VERSION_MAJOR": "0",
-        "CARGO_PKG_VERSION_MINOR": "2",
-        "CARGO_PKG_VERSION_PATCH": "5",
-        "CARGO_PKG_VERSION_PRE": "",
-    },
-    features = [
-        "builder",
-        "default",
-        "pem",
-        "sct",
-        "sha1",
-        "signature",
-        "std",
-    ],
-    visibility = [],
-    deps = [
-        ":const-oid-0.9",
-        ":der-0.7",
-        ":sha1-0.10",
-        ":signature-2",
-        ":spki-0.7",
-        ":tls_codec-0.4",
     ],
 )
 
@@ -57231,7 +52921,6 @@ cargo.rust_library(
     features = [
         "xxh3",
         "xxh32",
-        "xxh64",
     ],
     visibility = [],
 )

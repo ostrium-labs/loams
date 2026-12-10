@@ -13,7 +13,7 @@
 //!   as data ([`quote`]), so a comment can't end the list or add a line of
 //!   its own.
 //! - [`post_review`] posts comments as a review on the branch's open pull
-//!   request: Forgejo through its REST API with the factory credential
+//!   request: Forgejo through its REST API with the keyring's credential
 //!   (ruling T9-3's path: only to its own host, `https`, no redirects),
 //!   GitHub through `gh api`.
 
@@ -713,7 +713,7 @@ async fn branch_and_remote(
 /// Post `comments` (all on the checkout at `root`) as one review on its
 /// branch's open pull request; answers the review's URL. GitHub
 /// (`github.com`) goes through `gh api`; any other host through Forgejo's
-/// REST API with the factory credential for that host.
+/// REST API with the keyring's Forgejo credential for that host.
 ///
 /// # Errors
 ///

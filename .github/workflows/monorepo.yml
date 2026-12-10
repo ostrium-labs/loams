@@ -1,5 +1,9 @@
 name: Web and mobile
 
+# The mobile app was removed in the enterprise search cut (2026-12-09). The
+# workflow and summary check keep their names so branch protection's required
+# check ("Web and mobile required") still matches.
+
 # Do not event-filter paths: branch protection always receives the summary check.
 on:
   pull_request:
@@ -39,11 +43,6 @@ jobs:
       web: ${{ steps.filter.outputs.web }}
       plugins: ${{ steps.filter.outputs.plugins }}
       npm-licences: ${{ steps.filter.outputs.npm-licences }}
-      android: ${{ steps.filter.outputs.android }}
-      ios: ${{ steps.filter.outputs.ios }}
-      mock: ${{ steps.filter.outputs.mock }}
-      conformance: ${{ steps.filter.outputs.conformance }}
-      contracts: ${{ steps.filter.outputs.contracts }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,9 +84,7 @@ jobs:
               - 'proto/**'
               - 'buf*.yaml'
               - 'scripts/studio/**'
-              # @loams/listing (MK1 Task 2) and its schemas.
               - 'agents/**'
-              - 'schemas/marketplace/**'
             npm-licences:
               - '**/package.json'
               - 'pnpm-lock.yaml'
@@ -98,44 +95,6 @@ jobs:
             plugins:
               - *workspace
               - 'plugins/**'
-            mobile-shared: &mobile-shared
-              - 'apps/mobile/proto/**'
-              - 'apps/mobile/buf*.yaml'
-              - 'apps/mobile/conformance/**'
-              - 'apps/mobile/scripts/**'
-              - 'apps/mobile/project.json'
-              - '.github/workflows/monorepo.yml'
-            android:
-              - *mobile-shared
-              - 'apps/mobile/android/**'
-              - 'apps/mobile/.github/workflows/mobile-android.yml'
-            ios:
-              - *mobile-shared
-              - 'apps/mobile/ios/**'
-              - 'apps/mobile/.github/workflows/mobile-ios.yml'
-            mock:
-              - *mobile-shared
-              - 'apps/mobile/mock/**'
-              - 'apps/mobile/.github/workflows/mobile-mock.yml'
-            conformance:
-              - *mobile-shared
-              - 'apps/mobile/android/core/**'
-              - 'apps/mobile/android/proto/**'
-              - 'apps/mobile/android/transport/**'
-              - 'apps/mobile/android/conformance/**'
-              - 'apps/mobile/android/project.json'
-              - 'apps/mobile/android/*.gradle.kts'
-              - 'apps/mobile/android/gradle.properties'
-              - 'apps/mobile/android/gradlew*'
-              - 'apps/mobile/android/gradle/**'
-              - 'apps/mobile/mock/**'
-              - 'apps/mobile/.github/workflows/mobile-conformance.yml'
-            contracts:
-              - *mobile-shared
-              - 'apps/mobile/android/proto/src/generated/**'
-              - 'apps/mobile/ios/Packages/LoamsProto/Sources/LoamsProto/Generated/**'
-              - 'apps/mobile/mock/gen/**'
-              - 'apps/mobile/.github/workflows/mobile-protos.yml'
 
   web:
     name: "Web: build, typecheck and tests"
@@ -264,206 +223,16 @@ jobs:
       - run: scripts/ci/nx-cloud-run.sh run plugins-dashboard-ui:typecheck --outputStyle=static
       - run: scripts/ci/nx-cloud-run.sh run plugins-dashboard-ui:build --outputStyle=static
 
-  mobile-mock:
-    name: "Mobile: mock"
-    needs: changes
-    if: github.event_name == 'workflow_dispatch' || (needs.changes.outputs.full == 'true' && needs.changes.outputs.mock == 'true')
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.0
-        with:
-          version: 11.27.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: apps/mobile/mock/go.mod
-          cache-dependency-path: apps/mobile/mock/go.sum
-      - run: pnpm nx run mobile-mock:vet --outputStyle=static
-      - run: pnpm nx run mobile-mock:test --outputStyle=static
-      - run: pnpm nx run mobile-mock:build --outputStyle=static
-
-  mobile-android:
-    name: "Mobile: Android"
-    needs: changes
-    if: github.event_name == 'workflow_dispatch' || (needs.changes.outputs.full == 'true' && needs.changes.outputs.android == 'true')
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.0
-        with:
-          version: 11.27.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '17'
-      # Use the runner SDK with the project's compileSdk; AGP installs its build tools.
-      - name: Prepare Android SDK (API 37)
-        run: |
-          test -d "$ANDROID_HOME"
-          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          test -x "$sdkmanager"
-          # yes may exit with SIGPIPE once sdkmanager finishes reading licenses.
-          set +o pipefail
-          yes | "$sdkmanager" --licenses > /dev/null
-          set -o pipefail
-          "$sdkmanager" 'platforms;android-37.0'
-      - uses: gradle/actions/setup-gradle@v6
-      - run: pnpm nx run mobile-android:build --outputStyle=static
-      - run: pnpm nx run mobile-android:test --outputStyle=static
-      - run: pnpm nx run mobile-android:lint --outputStyle=static
-
-  mobile-conformance:
-    name: "Mobile: conformance"
-    needs: changes
-    if: github.event_name == 'workflow_dispatch' || (needs.changes.outputs.full == 'true' && needs.changes.outputs.conformance == 'true')
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.0
-        with:
-          version: 11.27.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: apps/mobile/mock/go.mod
-          cache-dependency-path: apps/mobile/mock/go.sum
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Prepare Android SDK (API 37)
-        run: |
-          test -d "$ANDROID_HOME"
-          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          test -x "$sdkmanager"
-          # yes may exit with SIGPIPE once sdkmanager finishes reading licenses.
-          set +o pipefail
-          yes | "$sdkmanager" --licenses > /dev/null
-          set -o pipefail
-          "$sdkmanager" 'platforms;android-37.0'
-      - uses: gradle/actions/setup-gradle@v6
-      # This target executes apps/mobile/scripts/conformance.py, which owns the
-      # mock process, readiness checks and cleanup. Do not depend on another job's mock.
-      - run: pnpm nx run mobile-android:conformance --outputStyle=static
-      - name: Conformance diagnostics
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: monorepo-mobile-conformance-reports
-          path: |
-            apps/mobile/.cache/conformance.log
-            apps/mobile/android/conformance/build/test-results/
-          if-no-files-found: ignore
-          retention-days: 7
-
-  mobile-ios:
-    name: "Mobile: iOS"
-    needs: changes
-    # macOS: a draft pull request waits until it is ready for review (or labelled ci:full).
-    if: github.event_name == 'workflow_dispatch' || (needs.changes.outputs.full == 'true' && needs.changes.outputs.ios == 'true' && (github.event.pull_request.draft != true || contains(github.event.pull_request.labels.*.name, 'ci:full')))
-    runs-on: macos-latest
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.0
-        with:
-          version: 11.27.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - name: Xcode and Swift
-        run: xcodebuild -version && swift --version
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      # The test target generates the project, tests LoamsCore/LoamsData, selects
-      # an available iPhone, and runs unsigned xcodebuild test (which builds the app).
-      - run: pnpm nx run mobile-ios:test --outputStyle=static
-
-  mobile-ios-core:
-    name: "Mobile: iOS core on Linux"
-    needs: changes
-    # AP3 Ruling 6: LoamsCore builds with swift-crypto on Linux, so the golden fixtures it
-    # shares with Android and the mock are checked on every iOS change, drafts included.
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.ios == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    container: swift:6.2-noble
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - run: swift test --package-path apps/mobile/ios/Packages/LoamsCore
-
-  mobile-contracts:
-    name: "Mobile: proto contracts"
-    needs: changes
-    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.contracts == 'true'
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.0
-        with:
-          version: 11.27.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - uses: bufbuild/buf-action@v1
-        with:
-          version: 1.73.0
-          setup_only: true
-      - run: pnpm nx run mobile-contracts:lint --outputStyle=static
-      # Remote Buf plugins are anonymous/rate-limited; the generator retries.
-      - run: pnpm nx run mobile-contracts:drift --outputStyle=static
-
   summary:
     name: Web and mobile required
     if: always()
-    needs: [changes, web, plugins, npm-licences, mobile-mock, mobile-android, mobile-conformance, mobile-ios, mobile-ios-core, mobile-contracts]
+    needs: [changes, web, plugins, npm-licences]
     runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
     timeout-minutes: 5
     steps:
       - name: Require selected jobs to pass
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
-          # A draft without ci:full skips the macOS job on purpose.
-          DRAFT_LIGHT: ${{ github.event.pull_request.draft == true && !contains(github.event.pull_request.labels.*.name, 'ci:full') }}
         run: |
           python3 - <<'PY'
           import json
@@ -474,9 +243,6 @@ jobs:
           filters = jobs['changes']['outputs']
           selections = {
               'web': 'web', 'plugins': 'plugins', 'npm-licences': 'npm-licences',
-              'mobile-mock': 'mock', 'mobile-android': 'android',
-              'mobile-conformance': 'conformance', 'mobile-ios': 'ios',
-              'mobile-ios-core': 'ios', 'mobile-contracts': 'contracts',
           }
           manual = '${{ github.event_name }}' == 'workflow_dispatch'
           failed = []
@@ -486,11 +252,6 @@ jobs:
                   result = job['result']
                   report.write(f'| {name} | {result} |\n')
                   selected = name == 'changes' or manual or filters.get(selections[name]) == 'true'
-                  if name == 'mobile-ios' and os.environ['DRAFT_LIGHT'] == 'true':
-                      selected = False
-                  # The mobile builds are the full tier (pull requests into main).
-                  if name in ('mobile-mock', 'mobile-android', 'mobile-conformance', 'mobile-ios') and filters.get('full') != 'true':
-                      selected = selected and manual
                   if result not in ('success', 'skipped') or (selected and result != 'success'):
                       failed.append(f'{name}: {result}')
           if failed:

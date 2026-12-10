@@ -42,7 +42,7 @@ pub fn last_attempt(stack: &StackDir) -> Option<serde_json::Value> {
 pub fn status(runtime: &dyn Runtime, stack: &StackDir, current: &str) -> Result<StatusReport> {
     let image = loams_image(&stack.env, current);
     let mut sub = vec!["status".to_string()];
-    sub.extend(migrate_store_args(stack, false));
+    sub.extend(migrate_store_args(stack));
     sub.push("--output=json".to_string());
     let out = runtime.engine(&migrate_helper(stack, &image, &sub).render())?;
     let (migrate, migrate_error) = if out.ok() {

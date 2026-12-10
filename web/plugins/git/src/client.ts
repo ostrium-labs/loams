@@ -152,7 +152,7 @@ export interface KeyInEnv {
 export type RotationStatus = 'ok' | 'due' | 'rotating' | 'failed';
 
 export interface Rotation {
-  provider: 'random' | 'loams-postgres' | 'loams-sql' | 'external' | 'webhook';
+  provider: 'random' | 'external' | 'webhook';
   every: string;
   grace: string;
   status: RotationStatus;

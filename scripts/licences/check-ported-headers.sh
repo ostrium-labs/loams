@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Holds ported code to its attribution (docs/licences/ported-code.md; KV1
-# plan KV0 Task 9, D1649): a file under the ported trees that says
+# plan KV0 Task 9, D1649): a file under the Rust trees that says
 # `ported-from:` has the full header, and every file the register lists has
 # a `ported-from:` block naming each of its origin files.
 # Usage: check-ported-headers.sh [root]   (default: the repository)
@@ -38,7 +38,10 @@ fi
 
 root="${1:-$repo}"
 register="$root/docs/licences/ported-code.md"
-trees=(crates/loams-resp crates/loams-cql crates/loams-tikv/src/cdc)
+# Every Rust tree: no file is ported today (the register is empty), so the
+# check holds any new port to the header wherever it lands. A missing tree is
+# skipped.
+trees=(crates fabric/crates)
 failed=0
 fail() {
   echo "ported headers: $*" >&2

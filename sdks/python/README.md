@@ -36,9 +36,9 @@ loams = Loams("https://acme.loams.dev", api_key="...")
 print(loams.instance.version())
 ```
 
-Four modules hang off the client: `loams.instance` (what this instance is),
-`loams.live` (the live-sync session half, whose package is `unstable`),
-`loams.tables` (the table half of the same service), and `loams.system` (the
+Modules hang off the client: `loams.instance` (what this instance is),
+`loams.collections`, `loams.documents`, `loams.search`, `loams.sql`,
+`loams.streams` and the rest of the app surface, and `loams.system` (the
 module catalogue, feature detection and the version check).
 
 ### Auth
@@ -139,9 +139,6 @@ notes.write_batch(rows)                     # 10 000 rows / 4 MiB a chunk, one k
   from_offset=1)` is an iterator over `Fetch` that exposes `offset` for
   resuming and `cancel()`.
 
-Durable workflows use the Resonate SDK pointed at `LOAMS_ENDPOINT/durable/`
-(SDKP-1).
-
 ## Spark (preview)
 
 `loams.spark` opens Spark Connect sessions and runs Spark batch jobs (design 81,
@@ -165,7 +162,7 @@ from loams import spark as loams_spark
 # sc://<instance>.<ns>.<region>.spark.<base-domain>:443/;use_ssl=true, compose is
 # sc://127.0.0.1:15002. The token goes as gRPC metadata, never in the sc:// URI.
 spark = loams_spark.session(app_name="etl").getOrCreate()
-spark.sql(f"SELECT count(*) FROM {loams_spark.house_table(42, 'sales', 'orders')}").show()
+spark.sql("SELECT count(*) FROM loams.ns_42.sales.orders").show()
 
 # A batch job: exactly one of pyspark=, jar= (with main_class=) or sql=.
 run = loams_spark.submit_job("etl", pyspark="s3://bucket/jobs/etl.py", args=["--day", "2026-10-27"],
@@ -181,8 +178,7 @@ loams_spark.delete_schedule("nightly")
 
 - The `loams` Iceberg catalog (Lakekeeper REST, vended credentials) is set from
   `CatalogOptions` or `LOAMS_ICEBERG_URI` / `LOAMS_ICEBERG_WAREHOUSE`;
-  `catalog_conf()` returns the same conf for a JVM `spark-submit`. Tables in
-  `loams.ns_<id>.<db>` are the House's database `<db>` with no registration.
+  `catalog_conf()` returns the same conf for a JVM `spark-submit`.
 - `python -m loams.spark.driver --app <file-or-uri> [--sql] -- args...` is the
   entrypoint the Loams driver container runs for a Spark Connect job.
 

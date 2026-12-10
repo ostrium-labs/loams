@@ -68,7 +68,7 @@ async function suiteFiles(dir) {
       const full = join(current, entry.name);
       if (entry.isDirectory()) {
         await walk(full);
-      } else if (/\.(ts|tsx|js|mjs|py|go|rs|swift|kt|java|cs|dart|rb|php|cpp|h|mm|m)$/.test(entry.name)) {
+      } else if (/\.(ts|tsx|js|mjs|py)$/.test(entry.name)) {
         out.push(full);
       }
     }

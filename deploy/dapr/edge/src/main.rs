@@ -99,7 +99,7 @@ const WORKFLOW_APIS: [(&str, &str); 5] = [
 
 async fn guard_workflow() -> Result<(), Box<dyn std::error::Error>> {
     if env_or("DAPR_WORKFLOW_ENABLED", "false") != "false" {
-        return Err("Dapr Workflow must remain disabled; Resonate owns durable execution".into());
+        return Err("Dapr Workflow must remain disabled".into());
     }
     let namespace = env_or("POD_NAMESPACE", "loams");
     let config_name = env_or("DAPR_CONFIG_NAME", "loams-no-workflow");

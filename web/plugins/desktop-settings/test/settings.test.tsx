@@ -24,8 +24,6 @@ function fake(
     stacks?: Partial<Record<StackId, StackState>>;
     update?: Update;
     autoLocked?: boolean;
-    liveStore?: 'embedded' | 'tikv-stack';
-    liveNotice?: string;
     resetAnswer?: { ok: false; code: string; message: string };
   } = {},
 ) {
@@ -49,31 +47,13 @@ function fake(
     platform: 'linux',
     engine: {
       openLogs: async () => void calls.push('openLogs'),
-      liveStore: async () => init.liveStore ?? 'embedded',
-      setLiveStore: async (c: string) => {
-        calls.push(`setLiveStore:${c}`);
-        return ok;
-      },
-      state: async () =>
-        init.liveNotice
-          ? {
-              phase: 'ready',
-              url: 'http://127.0.0.1:1',
-              esUrl: '',
-              flightUrl: '',
-              durableUrl: '',
-              liveUrl: 'http://127.0.0.1:2',
-              liveNotice: init.liveNotice,
-              pid: 1,
-            }
-          : { phase: 'stopped' },
       onState: () => () => undefined,
     },
     stacks: {
       state: async (id: string) => stacks[id],
       start: async (id: string) => {
         calls.push(`start:${id}`);
-        return id === 'wesql' ? { ok: false, code: 'x', message: 'image pull failed' } : ok;
+        return id === 'tikv' ? { ok: false, code: 'x', message: 'image pull failed' } : ok;
       },
       stop: async (id: string) => {
         calls.push(`stop:${id}`);
@@ -180,32 +160,10 @@ describe('settings area', () => {
     expect(slots.entries('shell.nav.section')[0]?.meta?.href).toBe('/settings');
   });
 
-  it('plugin_adds_the_postgres_section_when_the_bridge_has_pg_control', () => {
-    const slots = new SlotRegistry();
-    const ctx = { effect: (fn: () => unknown) => void fn(), root: {} };
-    const desktop = {
-      ...fake().api,
-      pgControl: {
-        settings: async () => ({}),
-        save: async () => ({}),
-        test: async () => ({}),
-        pickKeyFile: async () => null,
-        onChanged: () => () => undefined,
-      },
-    };
-    const services = { desktop, slots, router: { page: () => () => undefined } };
-    plugin.apply(Object.assign(ctx, services) as never, {});
-    expect(slots.entries('console.settings.section').map((e) => e.meta?.id)).toEqual([
-      'stacks',
-      'postgres',
-      'updates',
-      'about',
-    ]);
-  });
 });
 
 describe('local stacks section', () => {
-  it('says_nothing_about_the_runtime_until_all_three_are_read', async () => {
+  it('says_nothing_about_the_runtime_until_tikv_state_is_read', async () => {
     const un: StackState = { phase: 'unavailable', reason: 'no_container_runtime' };
     const { api } = fake({ stacks: { postgres: un, wesql: un, tikv: un } });
     let release: (s: StackState) => void = () => undefined;
@@ -215,7 +173,6 @@ describe('local stacks section', () => {
     const state = api.stacks.state.bind(api.stacks);
     api.stacks.state = (id) => (id === 'tikv' ? slow : state(id));
     render(<StacksSection desktop={api} />);
-    await screen.findAllByText('Unavailable');
     expect(screen.queryByText('No container runtime found')).toBeNull();
     expect(screen.queryByText('Container runtime: found.')).toBeNull();
     await act(async () => release(un));
@@ -238,37 +195,22 @@ describe('local stacks section', () => {
     expect(screen.queryByRole('button', { name: /Start/ })).toBeNull();
   });
 
-  it('pg_major_mismatch_offers_the_reset_and_a_declined_one_is_quiet', async () => {
-    const { api, calls } = fake({
-      stacks: {
-        postgres: {
-          phase: 'error',
-          code: 'pg_major_mismatch',
-          message: 'Your local Postgres data was made with Postgres 16.',
-        },
-      },
-      resetAnswer: { ok: false, code: 'cancelled', message: 'reset cancelled' },
-    });
-    render(<StacksSection desktop={api} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Reset local Postgres data' }));
-    await waitFor(() => expect(calls).toContain('reset:postgres'));
-    expect(screen.getByText(/made with Postgres 16/)).toBeTruthy();
-    expect(screen.queryByText('That did not work')).toBeNull();
-  });
-
   it('start_stop_and_error_reporting', async () => {
     const { api, calls } = fake({
       stacks: {
-        postgres: { phase: 'running', services: [{ name: 'pg', state: 'up', ports: ['5432'] }] },
+        tikv: { phase: 'running', services: [{ name: 'tikv', state: 'up', ports: ['20160'] }] },
       },
     });
     render(<StacksSection desktop={api} />);
-    await screen.findByRole('button', { name: 'Stop Postgres' });
+    await screen.findByRole('button', { name: 'Stop TiKV' });
     expect(screen.getByText('Container runtime: found.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Stop Postgres' }));
-    await waitFor(() => expect(calls).toContain('stop:postgres'));
-    fireEvent.click(screen.getByRole('button', { name: 'Start MySQL (dev)' }));
-    expect(await screen.findByText('wesql: image pull failed')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Stop TiKV' }));
+    await waitFor(() => expect(calls).toContain('stop:tikv'));
+    cleanup();
+    const stopped = fake();
+    render(<StacksSection desktop={stopped.api} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Start TiKV' }));
+    expect(await screen.findByText('tikv: image pull failed')).toBeTruthy();
   });
 });
 
@@ -354,27 +296,5 @@ describe('about section', () => {
   it('bundles_the_repository_notice_by_default', () => {
     render(<AboutSection desktop={fake().api} />);
     expect(screen.getByLabelText('Licences').textContent).toContain('dsh-desktop');
-  });
-});
-
-describe('live store', () => {
-  it('chooses_where_live_keeps_its_data', async () => {
-    // Ruling T23-8: a persisted choice, embedded by default.
-    const { api, calls } = fake();
-    render(<StacksSection desktop={api} />);
-    const select = (await screen.findByLabelText('Live store')) as HTMLSelectElement;
-    await waitFor(() => expect(select.value).toBe('embedded'));
-    fireEvent.change(select, { target: { value: 'tikv-stack' } });
-    await waitFor(() => expect(calls).toContain('setLiveStore:tikv-stack'));
-    expect(select.value).toBe('tikv-stack');
-  });
-
-  it('shows_the_notice_when_tikv_is_chosen_but_unavailable', async () => {
-    const notice = 'Live on TiKV is unavailable; showing local data.';
-    const { api } = fake({ liveStore: 'tikv-stack', liveNotice: notice });
-    render(<StacksSection desktop={api} />);
-    expect(await screen.findByText(notice)).toBeTruthy();
-    const select = (await screen.findByLabelText('Live store')) as HTMLSelectElement;
-    await waitFor(() => expect(select.value).toBe('tikv-stack'));
   });
 });

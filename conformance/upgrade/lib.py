@@ -110,9 +110,6 @@ class Stack:
     engine: str = "http://127.0.0.1:8080"
     qdrant: str = "http://127.0.0.1:6333"
     es: str = "http://127.0.0.1:9200"
-    durable: str = "http://127.0.0.1:8001"
-    tidb: str = "tidb:4000"
-    pg: str | None = None
     key: str | None = None
     instance: dict = field(default_factory=dict)
 

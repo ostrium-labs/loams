@@ -248,9 +248,12 @@ it('registration_does_not_touch_the_network', async () => {
 // --- tools generated from the plugin action registry (AP1d Task 2) ---------
 
 const ADMISSIONS = {
-  jobs: {
-    actions: ['jobs.list', 'jobs.cancel'],
-    policy: { services: ['rpc.jobs'], permissions: ['jobs:read', 'operations:cancel'] },
+  collections: {
+    actions: ['collections.list', 'collections.cancel'],
+    policy: {
+      services: ['rpc.collections'],
+      permissions: ['collections:read', 'operations:cancel'],
+    },
   },
   ops: {
     actions: ['ops.drop'],
@@ -260,11 +263,11 @@ const ADMISSIONS = {
 
 function action(over: Partial<ActionSpec> = {}): ActionSpec {
   return {
-    name: 'jobs.list',
-    plugin: 'jobs',
-    description: 'List the job queues.',
+    name: 'collections.list',
+    plugin: 'collections',
+    description: 'List the collections.',
     risk: 'read',
-    permission: 'jobs:read',
+    permission: 'collections:read',
     execute: async () => ['default'],
     ...over,
   };
@@ -294,8 +297,8 @@ it('generates_one_tool_per_action_with_its_name_description_and_schema', () => {
       action({ inputSchema: { type: 'object', properties: { name: { type: 'string' } } } }),
     ),
   );
-  expect(tools.map((t) => t.name)).toEqual(['jobs.list']);
-  expect(tools[0]?.description).toBe('List the job queues.');
+  expect(tools.map((t) => t.name)).toEqual(['collections.list']);
+  expect(tools[0]?.description).toBe('List the collections.');
   expect(tools[0]?.inputSchema).toEqual({
     type: 'object',
     properties: { name: { type: 'string' } },
@@ -312,11 +315,11 @@ it('generates_one_tool_per_action_with_its_name_description_and_schema', () => {
 it('marks_a_write_tool_consequential_and_a_destructive_one_too', () => {
   const tools = generated(
     registryWith(
-      action({ name: 'jobs.cancel', risk: 'write', permission: 'operations:cancel' }),
+      action({ name: 'collections.cancel', risk: 'write', permission: 'operations:cancel' }),
       destructive(),
     ),
   );
-  expect(tools.find((t) => t.name === 'jobs.cancel')?.annotations).toEqual({
+  expect(tools.find((t) => t.name === 'collections.cancel')?.annotations).toEqual({
     readOnlyHint: false,
     consequentialHint: true,
     untrustedContentHint: true,
@@ -378,7 +381,7 @@ it('a_generated_tool_names_the_environment_it_ran_in', async () => {
   // is an argument to `webmcpToolsFrom`, not a per-call parameter an agent
   // chooses (an agent choosing its own `protected: false` would be the agent
   // approving its own request, which is §39 §8 rule 2).
-  const registry = registryWith(action({ name: 'jobs.cancel', risk: 'write' }));
+  const registry = registryWith(action({ name: 'collections.cancel', risk: 'write' }));
   const tools = webmcpToolsFrom(registry, { environment: { id: 'env_dev', protected: false } });
   const result = await tools[0]?.execute({}, { signal: new AbortController().signal });
   expect(result).toEqual({ ok: true, value: ['default'] });
@@ -400,14 +403,20 @@ it('a_generated_tool_does_not_let_the_caller_choose_its_own_approval_gate', asyn
 
 it('a_generated_tool_refuses_an_action_the_policy_does_not_allow', async () => {
   const registry = new ActionRegistry({
-    jobs: { actions: ['jobs.list'], policy: { services: ['rpc.jobs'], permissions: [] } },
+    collections: {
+      actions: ['collections.list'],
+      policy: { services: ['rpc.collections'], permissions: [] },
+    },
   });
   registry.register(action());
   const tools = generated(registry);
   const result = await tools[0]?.execute({}, { signal: new AbortController().signal });
   expect(result).toEqual({
     ok: false,
-    error: { code: 'permission_denied', message: 'jobs.jobs.list needs jobs:read' },
+    error: {
+      code: 'permission_denied',
+      message: 'collections.collections.list needs collections:read',
+    },
   });
 });
 
@@ -443,7 +452,7 @@ it('registers_the_generated_tools_and_unregisters_each_on_sign_out', async () =>
     agents: ['https://agent.example'],
     location: origin,
   });
-  expect(handle?.registered.map((t) => t.name)).toEqual(['jobs.list', 'ops.drop']);
+  expect(handle?.registered.map((t) => t.name)).toEqual(['collections.list', 'ops.drop']);
   // One registration-time signal per tool: the spec's signal unregisters and
   // does not cancel a running call, so a shared one would only ever do this
   // for a single tool.
@@ -479,7 +488,7 @@ it('a_generated_tool_refuses_a_null_input_rather_than_reading_it_as_empty', asyn
   });
   expect(explicitNull).toEqual({
     ok: false,
-    error: { code: 'invalid_input', message: 'jobs.list: input must be a JSON object' },
+    error: { code: 'invalid_input', message: 'collections.list: input must be a JSON object' },
   });
   expect(seen).toEqual([{}]);
 });
@@ -489,14 +498,14 @@ it('a_generated_tool_refuses_rather_than_rejecting_on_a_failing_action', async (
     registryWith(
       action({
         execute: () => {
-          throw new Error('the queue is gone');
+          throw new Error('the collection is gone');
         },
       }),
     ),
   );
   await expect(tools[0]?.execute({}, { signal: new AbortController().signal })).resolves.toEqual({
     ok: false,
-    error: { code: 'failed', message: 'jobs.list: the queue is gone' },
+    error: { code: 'failed', message: 'collections.list: the collection is gone' },
   });
 });
 

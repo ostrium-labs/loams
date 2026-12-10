@@ -41,7 +41,7 @@ pub fn prune(
         ));
     }
     let mut sub = vec!["snapshots".to_string(), "prune".to_string()];
-    sub.extend(migrate_store_args(stack, false));
+    sub.extend(migrate_store_args(stack));
     sub.push(format!("--dir={SNAPSHOTS}"));
     sub.push(format!("--id={id}"));
     let out = runtime.engine(&migrate_helper(stack, image, &sub).render())?;

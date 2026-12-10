@@ -7,7 +7,7 @@ Build `loams-trigger-edge:dev` from the repository root with
 then set the image to one available in your cluster and apply this directory
 with `kubectl apply -k deploy/dapr` after installing Dapr, TiKV, and Kafka.
 The `loams-stream` Deployment is a one-replica integration topology using
-`loams dev`, with an image built using `--features tikv,stream-grpc,durable-tikv`,
+`loams dev`, with an image built using `--features tikv,stream-grpc`,
 and a persistent volume.
 Set the Loams image and PD service name for your cluster. Create the
 `workflow-triggers` stream before sending events. Do not scale this Deployment:
@@ -38,11 +38,11 @@ these into records on `workflow-triggers` and includes a stable SHA-256 ID
 derived from the source and publisher event ID. Dapr pub/sub acknowledges only
 after `StreamService.Produce` succeeds; gRPC failures request redelivery.
 
-The trigger stream consumer must use `resonate-invocation-id` as its durable
-workflow invocation key. Stream production currently has no native atomic
-deduplication, so duplicate deliveries can append multiple records; one
-workflow execution requires the consumer's Resonate idempotency check. Keep
-the same publisher `event_id` on retries.
+The trigger stream consumer must use the record's `resonate-invocation-id`
+header as its idempotency key. Stream production currently has no native
+atomic deduplication, so duplicate deliveries can append multiple records;
+the consumer must deduplicate on that key. Keep the same publisher `event_id`
+on retries.
 
 The deployment's init container reads the live Dapr Configuration and
 Components via Kubernetes API. It fails startup if the Workflow APIs are not
@@ -58,8 +58,7 @@ The Loams stream service must run with a Dapr sidecar carrying app ID
 `loams-stream`, `dapr.io/app-protocol: grpc`, and its gRPC listener as
 `dapr.io/app-port`. The stream gRPC listener has no authentication, so
 Loams serves it on loopback only (`--stream-grpc-listen 127.0.0.1:8091`);
-the sidecar in the same pod reaches it there. The Resonate service and each workflow worker likewise
-need their own sidecars and the `loams-no-workflow` configuration (or,
-for a service other apps invoke, its own Configuration naming its callers). Those
-deployments depend on the separate TiKV-backed Resonate server and worker
-entrypoints and are not defined by this trigger edge package.
+the sidecar in the same pod reaches it there. Each consumer of the trigger
+stream likewise needs its own sidecar and the `loams-no-workflow`
+configuration (or, for a service other apps invoke, its own Configuration
+naming its callers); consumers are not defined by this trigger edge package.
