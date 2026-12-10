@@ -159,7 +159,6 @@ describe('settings area', () => {
     ]);
     expect(slots.entries('shell.nav.section')[0]?.meta?.href).toBe('/settings');
   });
-
 });
 
 describe('local stacks section', () => {

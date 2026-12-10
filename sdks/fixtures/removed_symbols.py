@@ -28,8 +28,8 @@ import tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 
-# The supported SDKs (design §44, D614: wave 1 and the grandfathered three).
-SUPPORTED = ["typescript", "python", "go", "rust", "cpp", "csharp", "swift"]
+# The December 2026 search cut retains these two SDKs.
+SUPPORTED = ["typescript", "python"]
 
 # Where each SDK's public sources are, and which files are not public.
 SOURCES = {
@@ -65,6 +65,32 @@ PATTERNS = {
         r"(class|struct|enum|protocol|func|var|let|typealias|actor)\s+(\w+)",
     ],
 }
+
+
+# v0.1.4 included products retired in the search cut. The exceptions name
+# their former files or declarations so retained search exports stay checked.
+RETIRED_FILES_014 = {
+    "typescript": ("packages/live/",),
+    "python": ("src/loams/meter/", "src/loams/spark/"),
+}
+RETIRED_SYMBOLS_014 = {
+    ("typescript", "packages/client/src/loams.ts"): {"type LiveNamespace"},
+    ("python", "src/loams/_gen/facade.py"): {
+        f"class {module}Module{suffix}"
+        for module in (
+            "Live", "LiveAdmin", "MeterCustomers", "MeterEntitlements",
+            "MeterMeters", "MeterNotifications", "MeterPlans", "Tables",
+        )
+        for suffix in ("", "Sync")
+    },
+}
+
+
+def retired_in_search_cut(lang, symbol, path, tag):
+    return tag == "v0.1.4" and (
+        path.startswith(RETIRED_FILES_014.get(lang, ()))
+        or symbol in RETIRED_SYMBOLS_014.get((lang, path), ())
+    )
 
 
 def unstable_packages(root):
@@ -154,6 +180,12 @@ def check(root, tag):
         prev = pathlib.Path(tmp)
         checkout(root, tag, prev)
         gone = removed(prev, root, SUPPORTED, unstable)
+    gone = {
+        lang: [(symbol, path) for symbol, path in items
+               if not retired_in_search_cut(lang, symbol, path, tag)]
+        for lang, items in gone.items()
+    }
+    gone = {lang: items for lang, items in gone.items() if items}
     for lang, items in gone.items():
         for symbol, path in items:
             print(f"{lang}: {symbol} ({path} at {tag}) was removed", file=sys.stderr)
@@ -213,6 +245,9 @@ def self_test():
         graph.write_text("package loams\n\nfunc GraphQuery() {}\n")
         assert removed(before, after, ["go"], ["graph"]) == {}, "unstable packages may change"
         assert "go" in removed(before, after, ["go"], []), "and a stable one may not"
+    assert retired_in_search_cut("typescript", "type LiveNamespace", "packages/client/src/loams.ts", "v0.1.4")
+    assert not retired_in_search_cut("typescript", "class Loams", "packages/client/src/loams.ts", "v0.1.4")
+    assert not retired_in_search_cut("python", "class TablesModule", "src/loams/_gen/facade.py", "v0.1.5")
     assert unstable_packages(ROOT), "buf.yaml lists the unstable packages"
     print("removed_symbols: self-test passed")
 

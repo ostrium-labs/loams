@@ -46,8 +46,6 @@ PEP440_LABELS = {"preview": "a", "alpha": "a", "a": "a", "beta": "b", "b": "b", 
 # The manifests `set` rewrites and `check` reads. Each entry is
 # (label, path, ecosystem, regex with one group around the version).
 MANIFESTS = [
-    ("typescript @loams/live", "sdks/typescript/packages/live/package.json", "semver",
-     r'^  "version": "([^"]+)",$'),
     ("typescript @loams/client", "sdks/typescript/packages/client/package.json", "semver",
      r'^  "version": "([^"]+)",$'),
     ("python loams", "sdks/python/pyproject.toml", "pep440",

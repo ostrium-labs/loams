@@ -242,7 +242,6 @@ jobs:
               - "proto/**"
               - "buf.yaml"
               - "buf.gen.yaml"
-              - "sdks/typescript/buf.gen.live.yaml"
               - "sdks/typescript/packages/live/**"
             # The app protos (design §37 §8, AP0) and @loams/proto.
             app-protos:

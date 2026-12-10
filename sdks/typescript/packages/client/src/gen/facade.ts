@@ -28,7 +28,7 @@ import type { CreateGraphRequestSchema, DeleteGraphRequestSchema, ExecuteBatchRe
 import { InstanceService } from '@loams/proto/instance';
 import type { GetInstanceRequestSchema, GetInstanceResponse, WhoAmIRequestSchema, WhoAmIResponse } from '@loams/proto/instance';
 import { SqlService } from '@loams/proto/sql';
-import type { QueryArrowRequestSchema, QueryArrowResponse, QueryRequestSchema as SqlV1QueryRequestSchema, QueryResponse as SqlV1QueryResponse } from '@loams/proto/sql';
+import type { QueryArrowRequestSchema, QueryArrowResponse, QueryRequestSchema, QueryResponse } from '@loams/proto/sql';
 import { StreamService } from '@loams/proto/stream';
 import type { CreateStreamRequestSchema, CreateStreamResponse, DescribeStreamRequestSchema, DescribeStreamResponse, FetchCloudEventsRequestSchema, FetchCloudEventsResponse, FetchRequestSchema, FetchResponse, ListStreamsRequestSchema, ListStreamsResponse, ProduceCloudEventsRequestSchema, ProduceCloudEventsResponse, ProduceRequestSchema, ProduceResponse } from '@loams/proto/stream';
 import type { Operation } from '@loams/proto/operations';
@@ -727,9 +727,9 @@ export interface SqlModule {
    *  `loams.sql.v1.SqlService/Query`, retried: safe.
    */
   query(
-    request: MessageInitShape<typeof SqlV1QueryRequestSchema>,
+    request: MessageInitShape<typeof QueryRequestSchema>,
     options?: CallOptions,
-  ): Promise<SqlV1QueryResponse>;
+  ): Promise<QueryResponse>;
   /**
    *  `loams.sql.v1.SqlService/QueryArrow`, retried: safe.
    */

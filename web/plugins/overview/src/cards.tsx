@@ -2,10 +2,7 @@
 // local engine or stack is down, "Not reachable" with the reason when a read
 // fails, numbers only when a read succeeded. Each links to its page.
 
-import type {
-  EngineState,
-  ServerEntry,
-} from '@loams/desktop/contracts';
+import type { EngineState, ServerEntry } from '@loams/desktop/contracts';
 import { Card, Stat, StatusTag } from '@loams/ui';
 import type { ReactNode } from 'react';
 import type { ConnectorCounts, DataSummary, Load, StreamsSummary } from './load.js';

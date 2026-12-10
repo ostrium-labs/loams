@@ -14,12 +14,8 @@ docs/design/19-console-identity-and-agents.md
 docs/design/22-showcase-suite.md
 docs/design/37-desktop-and-mobile-apps.md
 docs/design/38-knative-authentik-gitops.md
-docs/design/39-software-factory-and-loams-bot.md
-docs/design/41-multitenant-byoc-control-plane.md
 docs/design/43-private-networking.md
-docs/design/63-loams-meter.md
 docs/design/64-loams-infra-stack.md
-docs/design/74-durable-execution-compat.md
 docs/design/76-identity-and-authorization.md
 
 # Plans: MT1 is superseded by IA1; IA1 itself specifies the removal.
@@ -40,14 +36,8 @@ crates/loams-agentd-link/src/gen/buffa/loams.instance.v1.instance.rs
 api/console/openapi.json
 web/plugins/org/src/settings.tsx
 web/packages/proto/src/gen/loams/*
-sdks/cpp/gen/loams/instance/v1/*
-sdks/csharp/src/Loams/Gen/Instance.cs
-sdks/go/gen/loams/instance/v1/instance.pb.go
-sdks/java/gen/dev/loams/gen/loams/instance/v1/*
-sdks/kotlin/gen/loams-descriptor.binpb
 sdks/python/src/loams/auth/v1/auth_pb2.py*
 sdks/python/src/loams/instance/v1/instance_pb2.py*
-sdks/ruby/gen/loams-descriptor.binpb
 
 # This gate: its script, this list and its self-test data.
 scripts/docs/check-no-authentik.sh
