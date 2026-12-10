@@ -13,7 +13,6 @@ const ready: EngineState = {
   url: 'http://127.0.0.1:8080',
   esUrl: 'http://127.0.0.1:9200',
   flightUrl: 'grpc://127.0.0.1:50051',
-  durableUrl: 'http://127.0.0.1:8081',
   pid: 4242,
 };
 

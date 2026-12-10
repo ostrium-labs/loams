@@ -14,6 +14,8 @@ use futures::{SinkExt, StreamExt};
 use serde_json::Value;
 use tokio::sync::{Mutex, mpsc, oneshot};
 use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::client::IntoClientRequest as _;
+use tokio_tungstenite::tungstenite::http::{HeaderName, HeaderValue};
 
 use crate::cdp::{CdpConnection, CdpEvent, CdpRequest, CdpResponse, CdpTransport, RequestHeaders};
 use crate::error::BridgeError;
@@ -29,15 +31,17 @@ impl CdpTransport for WebSocketTransport {
         endpoint: &str,
         headers: &RequestHeaders,
     ) -> Result<Arc<dyn CdpConnection>, BridgeError> {
-        let mut request = tokio_tungstenite::tungstenite::http::Request::builder()
-            .method("GET")
-            .uri(endpoint);
-        for (name, value) in headers.as_pairs() {
-            request = request.header(name.as_str(), value.as_str());
-        }
-        let request = request
-            .body(())
+        let mut request = endpoint
+            .into_client_request()
             .map_err(|error| BridgeError::transport(format!("building the request: {error}")))?;
+        for (name, value) in headers.as_pairs() {
+            let name = HeaderName::from_bytes(name.as_bytes())
+                .map_err(|_| BridgeError::transport("invalid WebSocket header name"))?;
+            let mut value = HeaderValue::from_str(value)
+                .map_err(|_| BridgeError::transport("invalid WebSocket header value"))?;
+            value.set_sensitive(true);
+            request.headers_mut().append(name, value);
+        }
 
         let (stream, _response) = tokio_tungstenite::connect_async(request)
             .await

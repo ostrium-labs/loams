@@ -3,13 +3,7 @@ import type { LoamsDesktopApi, ServerEntry } from '@loams/desktop/contracts';
 import { Slot } from '@loams/slots';
 import { Button, StaggerItem, StaggerList } from '@loams/ui';
 import { useEffect, useMemo, useState } from 'react';
-import {
-  ConnectorsCard,
-  DataCard,
-  EngineCard,
-  StreamsCard,
-  type Where,
-} from './cards.js';
+import { ConnectorsCard, DataCard, EngineCard, StreamsCard, type Where } from './cards.js';
 import { LiveDashboard } from './live/live-dashboard.js';
 import { mockOverviewMetrics } from './live/mock.js';
 import type { OverviewMetricsClient } from './live/types.js';
