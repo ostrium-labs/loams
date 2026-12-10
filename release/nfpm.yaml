@@ -46,7 +46,7 @@ homepage: https://loams.dev
 license: Apache-2.0
 description: |
   The Loams server: the native HTTP API, the Qdrant and Elasticsearch gateways,
-  and the dev, standalone, cluster, warm and durable commands.
+  and the dev, standalone, cluster and warm commands.
   .
   This package installs the `loams` binary and `git-remote-loams` (git's
   remote helper for `loams::` URLs, so `git clone`, `fetch` and `push` reach a

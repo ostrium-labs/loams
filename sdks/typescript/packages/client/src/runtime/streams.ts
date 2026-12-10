@@ -8,9 +8,9 @@
 // server hands out cursors, and a reconnect has to resume from the last one or
 // the client silently misses the changes in between. So `watch` tracks the
 // cursor of every message and, on a retryable failure, re-opens the stream from
-// it. The request that resumes is the stream's own business — `loams.live`'s
-// `WatchRequest.resume`, for instance — so the caller passes a `resume`
-// function and the runtime supplies the cursor.
+// it. The request that resumes is the stream's own business — `loams.admin.audit`'s
+// `WatchAuditEventsRequest.resume_cursor`, for instance — so the caller passes
+// a `resume` function and the runtime supplies the cursor.
 
 import type { CallBinding } from '../gen/facade.js';
 import type { CallOptions } from './call.js';
@@ -52,10 +52,10 @@ function cursorField<Message>(message: Message): string | undefined {
 /**
  * A server stream that reconnects from its cursor.
  *
- * `loams.live.watch()` returns one of these. It yields until the stream ends;
- * if the stream fails with a code a retry may answer and the call is retryable,
- * it re-opens from the last cursor and carries on, so a node restart is a
- * hiccup rather than a gap.
+ * `loams.stream('admin.audit', 'watch', ...)` returns one of these. It yields
+ * until the stream ends; if the stream fails with a code a retry may answer and
+ * the call is retryable, it re-opens from the last cursor and carries on, so a
+ * node restart is a hiccup rather than a gap.
  */
 export async function* watch<Message, Request extends object>(
   binding: CallBinding,

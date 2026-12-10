@@ -1,6 +1,5 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import type {
-	LiveStoreChoice,
 	StudioNotifyPrefs,
 	ThemeChoice,
 } from "../shared/contracts";
@@ -32,16 +31,6 @@ export function writeSetting(file: string, key: string, value: unknown): void {
 	const tmp = `${file}.tmp`;
 	writeFileSync(tmp, `${JSON.stringify(raw, null, 2)}\n`);
 	renameSync(tmp, file);
-}
-
-/** Where the user chose to keep Live (ruling T23-8): `live.store` in settings.json. */
-export const LIVE_STORE_KEY = "live.store";
-
-/** The user's Live store choice; `embedded` unless they chose the TiKV stack. */
-export function readLiveStore(file: string): LiveStoreChoice {
-	return readSetting<unknown>(file, LIVE_STORE_KEY, "embedded") === "tikv-stack"
-		? "tikv-stack"
-		: "embedded";
 }
 
 /**

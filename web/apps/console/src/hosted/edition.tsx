@@ -11,18 +11,10 @@ import {
   service,
 } from '@loams/console-host';
 import type { Context } from '@loams/cordis';
-import billingPkg from '@loams/plugin-billing/package.json';
 import dataStudioPkg from '@loams/plugin-data-studio/package.json';
-import durablePkg from '@loams/plugin-durable/package.json';
-import enginesPkg from '@loams/plugin-engines/package.json';
-import factoryPkg from '@loams/plugin-factory/package.json';
 import gitPkg from '@loams/plugin-git/package.json';
 import graphPkg from '@loams/plugin-graph/package.json';
-import housePkg from '@loams/plugin-house/package.json';
-import livePkg from '@loams/plugin-live/package.json';
-import metricsPkg from '@loams/plugin-metrics/package.json';
 import pipelinesPkg from '@loams/plugin-pipelines/package.json';
-import sqlPkg from '@loams/plugin-sql/package.json';
 import streamsPkg from '@loams/plugin-streams/package.json';
 import { Button } from '@loams/ui';
 import { useEffect, useState } from 'react';
@@ -33,36 +25,14 @@ import { DEMO_PAGES, demoHref } from './demo.js';
 import { type EngineStatus, watchHealth } from './engine.js';
 
 export const webModules: ModuleTable = {
-  '@loams/plugin-live': () => import('@loams/plugin-live'),
   '@loams/plugin-graph': () => import('@loams/plugin-graph'),
-  '@loams/plugin-house': () => import('@loams/plugin-house'),
-  '@loams/plugin-sql': () => import('@loams/plugin-sql'),
-  '@loams/plugin-metrics': () => import('@loams/plugin-metrics'),
   '@loams/plugin-pipelines': () => import('@loams/plugin-pipelines'),
   '@loams/plugin-git': () => import('@loams/plugin-git'),
   '@loams/plugin-data-studio': () => import('@loams/plugin-data-studio'),
   '@loams/plugin-streams': () => import('@loams/plugin-streams'),
-  '@loams/plugin-durable': () => import('@loams/plugin-durable'),
-  '@loams/plugin-engines': () => import('@loams/plugin-engines'),
-  '@loams/plugin-factory': () => import('@loams/plugin-factory'),
-  '@loams/plugin-billing': () => import('@loams/plugin-billing'),
 };
 
-export const webManifests: unknown[] = [
-  livePkg,
-  graphPkg,
-  housePkg,
-  sqlPkg,
-  metricsPkg,
-  pipelinesPkg,
-  gitPkg,
-  dataStudioPkg,
-  streamsPkg,
-  durablePkg,
-  enginesPkg,
-  factoryPkg,
-  billingPkg,
-];
+export const webManifests: unknown[] = [graphPkg, pipelinesPkg, gitPkg, dataStudioPkg, streamsPkg];
 
 /** The patches over base.yml, in order. */
 export function webPatches(demo: boolean): CatalogPatch[] {
@@ -71,8 +41,8 @@ export function webPatches(demo: boolean): CatalogPatch[] {
 
 /**
  * The engine-served edition's patch (the console at the engine's `/ui/`, and the dev
- * server): web.yml's pages the engine serves (Data explorer, Streams & Links, Live,
- * Graph, Analytics), without web.yml's changes to base.yml's own rows.
+ * server): web.yml's pages the engine serves (Data explorer, Streams & Links and
+ * Graph), without web.yml's changes to base.yml's own rows.
  */
 export function servedPagesPatch(): CatalogPatch {
   return parsePatch(webYml).filter((row) => 'insert' in row);

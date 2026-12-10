@@ -10,7 +10,7 @@ import type {
 	ChatView,
 	IpcResult,
 } from "../../shared/contracts";
-import { secretForms } from "../factory/host";
+import { secretForms } from "../redact";
 import { type Budgets, type PendingCall, runTurn, scrub } from "./loop";
 import { isProviderId, type ProviderConfigs } from "./providers/presets";
 import { type ChatStore, chatSummary, isChatId, newChatId } from "./store";

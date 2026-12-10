@@ -6,10 +6,9 @@
 # from `docs/api/reasons.md`.
 #
 # The stubs themselves are not generated here: `protoc-gen-es` writes the
-# messages and the service descriptors (@loams/proto for the app packages,
-# @loams/live for loams.live.v1) and the facade imports their types. Running
-# protoc-gen-es again into the SDK would be a second copy of the same protos
-# under a second package name, and the design's package matrix names one
+# messages and the service descriptors (@loams/proto) and the facade imports
+# their types. Running protoc-gen-es again into the SDK would be a second copy
+# of the same protos under a second package name, and the design's package matrix names one
 # `@loams/proto` per language, not one per consumer.
 #
 # Run `scripts/sdk/gen.sh typescript`, which builds the plugin, substitutes
@@ -50,14 +49,10 @@ plugins:
       - package=loams.operations.v1=@loams/proto/operations
       - package=loams.notifications.v1=@loams/proto/notifications
       - package=loams.errors.v1=@loams/proto/errors
-      - package=loams.live.v1=@loams/live/live
       - package=loams.auth.v1=@loams/proto/auth
       - package=loams.admin.v1=@loams/proto/admin
       - package=loams.collection.v1=@loams/proto/collection-v1
       - package=loams.graph.v1=@loams/proto/graph
       - package=loams.sql.v1=@loams/proto/sql
       - package=loams.stream.v1=@loams/proto/stream
-      # Loams Meter's public services (D2202); `loams.meter.internal.v1` is in
-      # no SDK.
-      - package=loams.meter.v1=@loams/proto/meter
 clean: true

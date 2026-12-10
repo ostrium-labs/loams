@@ -3,13 +3,10 @@ import { join } from "node:path";
 import { app, ipcMain, type Session } from "electron";
 import { CH, type ChatEvent } from "../../shared/contracts";
 import type { ConnectorCatalog } from "../connectors/catalog";
-import { FACTORY_READ_OPS } from "../factory/apps";
-import type { FactoryHost } from "../factory/host";
 import type { Vault } from "../factory/vault";
 import { assertTrustedSender } from "../security/policy";
 import { getMainWindow } from "../shell/main-window";
 import { builtinTools } from "./builtin-tools";
-import { liveToolDefs } from "./live-tools";
 import { ProviderConfigs } from "./providers/presets";
 import { ChatService } from "./service";
 import { ChatStore } from "./store";
@@ -18,7 +15,6 @@ import { registerTools, TOOLS } from "./tools";
 export interface AgentDeps {
 	session: Session;
 	vault: Vault;
-	factory: FactoryHost;
 	connectors: ConnectorCatalog;
 }
 
@@ -27,23 +23,13 @@ export function registerChatIpc(deps: AgentDeps): ChatService {
 	registerTools(
 		builtinTools({
 			// Through the console's own protocol handler: same routing, cookies and
-			// local shim as the pages (active server; /durable/ to the engine).
+			// local shim as the pages (active server).
 			api: (path, init) =>
 				deps.session.fetch(`loams-app://console${path}`, {
 					...init,
 					credentials: "include",
 				}),
 			connectors: () => deps.connectors.catalog(),
-			factoryQuery: (q) => deps.factory.query(q),
-			factoryOps: FACTORY_READ_OPS,
-			now: Date.now,
-		}),
-	);
-	registerTools(
-		liveToolDefs({
-			fetch: (url, init) =>
-				deps.session.fetch(String(url), { ...init, credentials: "include" }),
-			liveUrl: "loams-app://console",
 		}),
 	);
 	const service = new ChatService({
@@ -59,7 +45,6 @@ export function registerChatIpc(deps: AgentDeps): ChatService {
 			if (w && !w.isDestroyed()) w.webContents.send(CH.chatEvent, e);
 		},
 		now: Date.now,
-		extraSecrets: () => deps.factory.allSecrets(),
 	});
 
 	ipcMain.handle(CH.chatProviders, (e) => {

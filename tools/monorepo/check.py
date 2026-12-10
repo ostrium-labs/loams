@@ -50,8 +50,7 @@ def main() -> int:
     errors = []
     projects = discover(ROOT)
     errors.extend(project_errors(ROOT, projects))
-    required = {"loams-engine", "loams-contracts", "mobile-android", "mobile-ios",
-                "mobile-mock", "mobile-contracts", "mobile-fixtures", "plugins", "plugins-dashboard-ui", "@loams/console"}
+    required = {"loams-engine", "loams-contracts", "plugins", "plugins-dashboard-ui", "@loams/console"}
     missing = required - {p["name"] for p in projects.values()}
     if missing:
         errors.append("Missing projects: " + ", ".join(sorted(missing)))
@@ -61,14 +60,13 @@ def main() -> int:
     for obsolete in ["web/pnpm-lock.yaml", "web/pnpm-workspace.yaml", "plugins/package-lock.json"]:
         if (ROOT / obsolete).exists():
             errors.append("Obsolete competing workspace/lockfile: " + obsolete)
-    for subtree in ["apps/mobile", "plugins"]:
+    for subtree in ["plugins"]:
         for directory, folders, files in os.walk(ROOT / subtree):
             if ".git" in folders or ".git" in files:
                 errors.append("Nested Git metadata: " + str(Path(directory).relative_to(ROOT)))
             folders[:] = [name for name in folders if name not in SKIP]
     for notice in ["crates/loams-agentd/LICENSE", "crates/loams-agentd/NOTICE",
-                   "crates/loams-agentd/THIRD_PARTY_NOTICES.md", "apps/mobile/LICENSE", "apps/mobile/NOTICE",
-                   "plugins/LICENSE", "plugins/NOTICE"]:
+                   "crates/loams-agentd/THIRD_PARTY_NOTICES.md", "plugins/LICENSE", "plugins/NOTICE"]:
         if not (ROOT / notice).is_file():
             errors.append("Missing scoped license/notice: " + notice)
     # The zeron fork moved into the root workspace as crates/loams-agentd* (D783).

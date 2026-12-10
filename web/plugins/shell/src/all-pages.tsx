@@ -19,7 +19,7 @@ import {
 import type { HashRouter } from './router.js';
 
 /** The areas in display order; a page of any other group follows under "More". */
-const AREAS = ['Data', 'Compute', 'Integrate', 'Studio', 'Factory'] as const;
+const AREAS = ['Data', 'Compute', 'Integrate', 'Studio'] as const;
 
 /** The pins of the open project, live across the sidebar, the palette and this page. */
 export function usePinned(project: string | undefined): string[] {

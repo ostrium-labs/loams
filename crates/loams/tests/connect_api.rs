@@ -10,11 +10,15 @@ use std::collections::BTreeSet;
 use std::net::SocketAddr;
 use std::time::Duration;
 
+#[cfg(not(feature = "graph"))]
 use base64::Engine as _;
+#[cfg(not(feature = "graph"))]
 use base64::engine::general_purpose::STANDARD_NO_PAD;
 use buffa::Message as _;
+#[cfg(not(feature = "graph"))]
 use loams::api::connect::VARIANT;
 use loams::{Server, ServerConfig};
+#[cfg(not(feature = "graph"))]
 use loams_proto::loams::errors::v1::ErrorInfo;
 use serde_json::Value;
 use tempfile::TempDir;

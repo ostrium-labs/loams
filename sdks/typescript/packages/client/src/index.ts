@@ -4,8 +4,9 @@
 //
 //   const loams = new Loams({ endpoint: 'https://acme.loams.dev', auth: apiKey(key) });
 //   const info = await loams.instance.getInstance({});
-//   await loams.system.guard('live');            // no RPC once cached
-//   for await (const t of loams.live.watch(request, { resume })) {}
+//   await loams.system.guard('graph');           // no RPC once cached
+//   const hits = await loams.search.text('notes', 'quarterly plan');
+//   for await (const r of loams.streams.subscribe({ stream: 'note-events' })) {}
 //
 // Design §44 §7: one client object with namespaced modules, generated from the
 // `loams.options.v1` annotations on the protos, over the unified Connect API
@@ -20,7 +21,6 @@ export {
   type AdminNamespace,
   type CollectionsNamespace,
   type DocumentsNamespace,
-  type LiveNamespace,
   type NamespacesNamespace,
   type SearchNamespace,
   type SqlNamespace,
@@ -125,10 +125,8 @@ export {
   type NamespacesModule,
   type SearchModule,
   type VectorModule,
-  type LiveModule,
   type ModuleBinding,
   type Reason,
-  type TablesModule,
 } from './gen/facade.js';
 
 // The runtime, for a caller who composes rather than uses.

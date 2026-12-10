@@ -8,13 +8,10 @@
 // both cases with connect-query over the host's transport (agentd.ts).
 
 import { type PluginModule, service } from '@loams/console-host';
-import { AgentdScope } from '@loams/console-host/query';
 import type { Context } from '@loams/cordis';
 // Brings in the `desktop` service type (a module augmentation of `Services`).
 import type {} from '@loams/platform-electron';
 import { type StudioAgentd, studioAgentd } from './agentd.js';
-import { desktopFactory } from './factory.js';
-import { agentdFactoryBridge } from './factory-bridge.js';
 import { GitActionBus, withGitActions } from './git/bus.js';
 import { hostedAgentd } from './hosts/agentd.js';
 import { webNotifier } from './notifications/data.js';
@@ -35,12 +32,6 @@ export {
   type StudioAgentd,
   studioAgentd,
 } from './agentd.js';
-export {
-  desktopFactory,
-  type FactoryApp,
-  type FactoryPull,
-  type StudioFactory,
-} from './factory.js';
 export { GitActionBus, type GitToolbarEntry, withGitActions } from './git/bus.js';
 export { gitErrorOf } from './git/errors.js';
 export { ProjectGitTools, StudioGitTools, ThreadGitTools } from './git/GitToolbar.js';
@@ -84,9 +75,8 @@ export {
   studioRouteAt,
   THREAD_ROUTES,
 } from './regions.js';
-export { routeOf, STUDIO_PAGES, type StudioRoute, studioHref, type ThreadDraft } from './routes.js';
+export { routeOf, STUDIO_PAGES, type StudioRoute, studioHref } from './routes.js';
 export { KeybindingsCard } from './settings/Keybindings.js';
-export { FactoryGroup } from './sidebar/Factory.js';
 export { agentdPaletteSource } from './sidebar/paletteSource.js';
 export { StudioSidebar, THREADS_SHOWN } from './sidebar/Sidebar.js';
 export {
@@ -94,7 +84,6 @@ export {
   ThreadComposer,
   type ThreadComposerProps,
 } from './thread/Composer.js';
-export { BranchPr, DraftCard } from './thread/FactoryLinks.js';
 export { buildCreateRunGroupRequest, RunInParallelDialog } from './thread/RunInParallel.js';
 export {
   agentdTerminalBackend,
@@ -115,7 +104,7 @@ export { StudioView } from './view.js';
 const plugin: PluginModule = {
   name: 'studio',
   // `desktop` only on the desktop edition: the catalog rows narrow this list.
-  inject: ['router', 'slots', 'mode', 'platform', 'flags', 'agentd', 'inspector', 'drawer'],
+  inject: ['router', 'slots', 'platform', 'flags', 'agentd', 'inspector', 'drawer'],
   apply(ctx: Context) {
     const router = service(ctx, 'router');
     const slots = service(ctx, 'slots');
@@ -131,22 +120,6 @@ const plugin: PluginModule = {
           desktopPreview(desktop.preview),
         )
       : hostedAgentd();
-    // The Factory group (SD1 Task 27): the desktop's factory bridge; on the web nothing
-    // until SF1 (D922).
-    // In a browser, the factory's reads come from the selected agentd host (SF1
-    // amendment F1): Studio provides them as `studio.factory` for the factory's pages.
-    const bridge = desktop
-      ? undefined
-      : agentdFactoryBridge(
-          () => agentd.transport(),
-          (url) => void platform.openExternal(url),
-        );
-    if (bridge) ctx.provide('studio.factory', bridge);
-    const factory = desktop?.factory
-      ? desktopFactory(desktop)
-      : bridge
-        ? desktopFactory({ factory: bridge }, { needsAgentd: true })
-        : undefined;
     const navigate = (to: string) => router.navigate(to);
     const setTrail = (trail: { label: string; href?: string }[] | undefined) =>
       router.setTrail?.(trail);
@@ -179,13 +152,6 @@ const plugin: PluginModule = {
         ),
       );
     }
-    // Studio's agentd for other plugins' pages (MK1 Task 9: the Seed Exchange), so on
-    // the web they reach the host picked here rather than the console's (none yet).
-    ctx.effect(() =>
-      slots.register({ name: 'studio.agentd.scope', plugin: 'studio' }, ({ children }) => (
-        <AgentdScope agentd={agentd}>{children}</AgentdScope>
-      )),
-    );
     ctx.effect(() =>
       slots.register(
         {
@@ -250,14 +216,12 @@ const plugin: PluginModule = {
     ctx.effect(() => {
       const disposers = registerStudioRegions(slots, {
         agentd,
-        factory,
         router,
         keys,
         inspector,
         drawer,
         gitBus,
         openExternal: (url) => platform.openExternal(url),
-        mode: service(ctx, 'mode'),
         // On the desktop Electron main posts these from the same stream (W15).
         ...(platform.kind === 'web' ? { notify: webNotifier((n) => platform.notify(n)) } : {}),
       });

@@ -15,7 +15,7 @@ import {
 } from '../src/index.js';
 import { createMockControl } from '../src/testing/index.js';
 
-function pkg(plugin: Record<string, unknown>, name = '@loams/plugin-jobs') {
+function pkg(plugin: Record<string, unknown>, name = '@loams/plugin-collections') {
   return {
     name,
     version: '0.1.0',

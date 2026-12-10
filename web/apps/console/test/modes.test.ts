@@ -71,7 +71,6 @@ describe('modes in the console', () => {
       ['/', 'Demo instance'],
       ['/namespaces', 'search-prod'],
       ['/approvals', 'Drop the collection docs in production'],
-      ['/deployments', 'Deployments'],
     ] as const) {
       go(path);
       await waitFor(() => expect(root.textContent).toContain(text));
@@ -134,7 +133,7 @@ describe('catalogs', () => {
     expect(base.find((r) => r.id === 'studio')).toMatchObject({
       name: '@loams/plugin-studio',
       // Design 59 (Task 9): the shell's inspector and drawer hold Studio's thread tabs.
-      inject: ['router', 'slots', 'mode', 'platform', 'flags', 'agentd', 'inspector', 'drawer'],
+      inject: ['router', 'slots', 'platform', 'flags', 'agentd', 'inspector', 'drawer'],
     });
     const desktop = parsePatch(desktopYml).find((r) => 'id' in r && r.id === 'studio');
     expect(desktop).toMatchObject({

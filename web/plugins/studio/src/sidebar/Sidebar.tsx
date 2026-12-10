@@ -671,15 +671,12 @@ export function StudioSidebar({
   route,
   navigate,
   keys,
-  children,
 }: {
   agentd: StudioAgentd;
   route: StudioRoute;
   navigate: (to: string) => void;
   /** Studio's commands and keybindings: next/previous and the thread jumps. */
   keys?: StudioKeys;
-  /** Groups below the projects: the Factory group (SD1 Task 27). */
-  children?: ReactNode;
 }) {
   const reach = useReach(agentd);
   const ready = reach.state === 'ready';
@@ -1033,7 +1030,6 @@ export function StudioSidebar({
           </p>
         )}
       </nav>
-      {children}
       <div className="flex shrink-0 flex-col gap-px pt-1">
         {ready && data.state === 'ready' && (
           <button

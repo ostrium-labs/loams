@@ -54,12 +54,12 @@ function resolveEngine(): string | undefined {
 	}
 	if (!found && mode === "real")
 		throw new Error(
-			"LOAMS_E2E_ENGINE=real but no release `loams` was found (build with --features live,durable,live-tikv,graph or set LOAMS_BIN)",
+			"LOAMS_E2E_ENGINE=real but no release `loams` was found (build with --features graph,git or set LOAMS_BIN)",
 		);
 	return found;
 }
 
-/** An executable that runs the fake engine; `dev --help` answers at once (the live probe). */
+/** An executable that runs the fake engine. */
 function fakeEngineWrapper(dir: string): string {
 	if (process.platform === "win32") {
 		const f = join(dir, "loams.cmd");
@@ -339,15 +339,6 @@ test("electron smoke", async () => {
 				timings.graph = Date.now() - t0;
 			});
 		}
-
-		// 4. Software Factory: all eight apps start unconfigured. The old path redirects
-		// into Studio (SD1 Task 27, D916).
-		await ev(page, () => {
-			(globalThis as unknown as PageGlobal).location.hash = "#/factory";
-		});
-		await expect.poll(() => hash(page)).toBe("#/studio/factory");
-		const tiles = page.locator("article", { hasText: "Not configured" });
-		await expect(tiles).toHaveCount(8);
 
 		// 5. A loams:// deep link (second-instance simulation) opens Servers.
 		await app.evaluate(({ app: a }) => {

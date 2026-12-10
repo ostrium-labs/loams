@@ -52,17 +52,12 @@ env:
   RELEASE_BRANCH: ${{ vars.RELEASE_BRANCH || github.event.repository.default_branch }}
   # Every crate a release may upload, in dependency order. It is a declaration,
   # not a guess: publishable-crates.py fails when the manifests say otherwise.
-  #
-  # loams-proto and loams-live-proto are also uploaded by sdk-release.yml, on
-  # the release tag, because the Rust SDK (`loams`, in sdks/rust) depends on
-  # them. Whichever workflow runs second finds the version already on
-  # crates.io and skips it.
   CRATES: >-
-    loams-store,loams-cache,loams-common,loams-worker,loams-log,
-    loams-cloudevents,loams-link,loams-pk,loams-quickwit,loams-text,
-    loams-collection,loams-query,loams-es,loams-fs,loams-git,loams-hnsw,
-    loams-hot,loams-live-proto,loams-meta,loams-proto,loams-qdrant,
-    loams-stream-grpc,loams-tuple
+    loams-authz,loams-store,loams-cache,loams-common,loams-worker,
+    loams-log,loams-cloudevents,loams-link,loams-pk,loams-quickwit,
+    loams-text,loams-collection,loams-proto,loams-query,loams-es,loams-fs,
+    loams-git,loams-hnsw,loams-hot,loams-zitadel,loams-identity-sync,
+    loams-meta,loams-qdrant,loams-stream-grpc,loams-tuple
 
 jobs:
   # Nothing downstream runs until the tag is a published release whose commit is

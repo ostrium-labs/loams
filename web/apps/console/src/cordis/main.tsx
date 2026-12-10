@@ -94,7 +94,7 @@ if (root) {
         root,
         // Demo: the sample third-party plugin (catalog/samples.yml), the mock's own
         // sample data, and the header that says so. Otherwise the pages the engine
-        // serves (Data explorer, Streams & Links, Live, Graph, Analytics), as in the
+        // serves (Data explorer, Streams & Links and Graph), as in the
         // hosted edition.
         patches: demo ? [parsePatch(samplesYml), demoPatch] : [servedPagesPatch()],
         ...(demo

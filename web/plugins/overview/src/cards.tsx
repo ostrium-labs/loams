@@ -4,14 +4,11 @@
 
 import type {
   EngineState,
-  FactoryAppInfo,
-  FactoryHealth,
   ServerEntry,
-  StackState,
 } from '@loams/desktop/contracts';
 import { Card, Stat, StatusTag } from '@loams/ui';
 import type { ReactNode } from 'react';
-import type { ConnectorCounts, DataSummary, DurableSummary, Load, StreamsSummary } from './load.js';
+import type { ConnectorCounts, DataSummary, Load, StreamsSummary } from './load.js';
 
 type Tone = 'done' | 'progress' | 'planned' | 'failed';
 
@@ -152,8 +149,6 @@ export function EngineCard({
               ['HTTP', engine.url],
               ['Elasticsearch', engine.esUrl],
               ['Flight', engine.flightUrl],
-              ['Durable', engine.durableUrl],
-              ...(engine.liveUrl ? [['Live', engine.liveUrl]] : []),
             ] as [string, string][]
           ).map(([k, v]) => (
             <div key={k} className="contents">
@@ -182,24 +177,6 @@ export function DataCard({ where, load }: { where: Where; load: Load<DataSummary
   });
   return (
     <OverviewCard id="data" title="Data" href="/data" tag={g.tag}>
-      {g.body}
-    </OverviewCard>
-  );
-}
-
-export function DurableCard({ where, load }: { where: Where; load: Load<DurableSummary> }) {
-  const g = Gate({
-    where,
-    load,
-    what: 'durable promises',
-    ok: (d) => (
-      <StatGrid>
-        <Stat label="Pending promises" value={d.more ? `${d.pending}+` : d.pending} />
-      </StatGrid>
-    ),
-  });
-  return (
-    <OverviewCard id="durable" title="Durable" href="/durable" tag={g.tag}>
       {g.body}
     </OverviewCard>
   );
@@ -256,146 +233,6 @@ export function ConnectorsCard({ load }: { load: Load<ConnectorCounts> }) {
   return (
     <OverviewCard id="connectors" title="Connectors" href="/connectors" tag={tag}>
       {body}
-    </OverviewCard>
-  );
-}
-
-const HEALTH: Record<FactoryHealth, { tone: Tone; label: string }> = {
-  ok: { tone: 'done', label: 'Connected' },
-  unconfigured: { tone: 'planned', label: 'Not configured' },
-  auth_failed: { tone: 'failed', label: 'Sign-in failed' },
-  unreachable: { tone: 'failed', label: 'Unreachable' },
-  locked: { tone: 'failed', label: 'Locked' },
-};
-
-export function FactoryCard({ load }: { load: Load<FactoryAppInfo[]> }) {
-  let tag: { tone: Tone; label: string } | undefined = { tone: 'progress', label: 'Loading' };
-  let body: ReactNode = <Muted>Reading the apps…</Muted>;
-  if (load.state === 'error') {
-    tag = { tone: 'failed', label: 'Unavailable' };
-    body = <Muted>Could not read the factory apps: {load.message}</Muted>;
-  } else if (load.state === 'ok') {
-    const on = load.data.filter((a) => a.health === 'ok').length;
-    tag = { tone: on > 0 ? 'done' : 'planned', label: `${on} of ${load.data.length} connected` };
-    body = (
-      <ul className="m-0 p-0 list-none flex flex-col gap-1">
-        {load.data.map((a) => (
-          <li key={a.id} className="flex items-center justify-between gap-2 text-body">
-            <span>{a.label}</span>
-            <StatusTag status={HEALTH[a.health].tone}>{HEALTH[a.health].label}</StatusTag>
-          </li>
-        ))}
-      </ul>
-    );
-  }
-  return (
-    <OverviewCard id="factory" title="Software Factory" href="/studio/factory" tag={tag}>
-      {body}
-    </OverviewCard>
-  );
-}
-
-const STACK_TAG: Record<StackState['phase'], { tone: Tone; label: string }> = {
-  unavailable: { tone: 'planned', label: 'Unavailable' },
-  stopped: { tone: 'planned', label: 'Not running' },
-  starting: { tone: 'progress', label: 'Starting' },
-  running: { tone: 'done', label: 'Running' },
-  error: { tone: 'failed', label: 'Error' },
-};
-
-const LOCAL_ONLY = { tone: 'planned', label: 'Local only' } as const;
-const LocalOnly = () => (
-  <Muted>Local only: available when this computer is the active server.</Muted>
-);
-
-export function StackCard({
-  id,
-  title,
-  href,
-  state,
-  local = true,
-}: {
-  id: string;
-  title: string;
-  href: string;
-  state: StackState | undefined;
-  /** False when the active server is not this computer: the local stack is not what the page shows. */
-  local?: boolean;
-}) {
-  if (!local) {
-    return (
-      <OverviewCard id={id} title={title} href={href} tag={LOCAL_ONLY}>
-        <LocalOnly />
-      </OverviewCard>
-    );
-  }
-  if (!state) {
-    return (
-      <OverviewCard id={id} title={title} href={href} tag={{ tone: 'progress', label: 'Loading' }}>
-        <Muted>Reading stack state…</Muted>
-      </OverviewCard>
-    );
-  }
-  return (
-    <OverviewCard id={id} title={title} href={href} tag={STACK_TAG[state.phase]}>
-      {state.phase === 'unavailable' && (
-        <Muted>No container runtime found. Install Docker or Podman to run this stack.</Muted>
-      )}
-      {state.phase === 'stopped' && <Muted>The stack is not running.</Muted>}
-      {state.phase === 'starting' && <Muted>Starting…</Muted>}
-      {state.phase === 'error' && <Muted>{state.message}</Muted>}
-      {state.phase === 'running' && (
-        <StatGrid>
-          <Stat label="Services" value={state.services.length} />
-        </StatGrid>
-      )}
-    </OverviewCard>
-  );
-}
-
-export function LiveCard({
-  engine,
-  local = true,
-}: {
-  engine: EngineState | undefined;
-  local?: boolean;
-}) {
-  if (!local) {
-    return (
-      <OverviewCard id="live" title="Live" href="/live" tag={LOCAL_ONLY}>
-        <LocalOnly />
-      </OverviewCard>
-    );
-  }
-  if (!engine) {
-    return (
-      <OverviewCard
-        id="live"
-        title="Live"
-        href="/live"
-        tag={{ tone: 'progress', label: 'Loading' }}
-      >
-        <Muted>Reading engine state…</Muted>
-      </OverviewCard>
-    );
-  }
-  const running = engine.phase === 'ready' && !!engine.liveUrl;
-  return (
-    <OverviewCard
-      id="live"
-      title="Live"
-      href="/live"
-      tag={running ? { tone: 'done', label: 'Running' } : { tone: 'planned', label: 'Not running' }}
-    >
-      {running && engine.phase === 'ready' ? (
-        <code className="font-mono text-small truncate">{engine.liveUrl}</code>
-      ) : (
-        <Muted>
-          {engine.phase === 'ready'
-            ? 'This engine was started without Live.'
-            : 'The local engine is not running.'}
-        </Muted>
-      )}
     </OverviewCard>
   );
 }

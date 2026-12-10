@@ -15,11 +15,10 @@ import type { HashRouter } from './router.js';
  */
 export const SECTIONS = ['Data', 'Compute', 'Integrate', 'Organisation', 'Operate'] as const;
 /**
- * Studio's nav sections, in display order (§53 §5.9): its own pages, then the
- * software factory, which moved here from Console's Integrate section (D916).
+ * Studio's nav sections, in display order (§53 §5.9).
  * @deprecated design 59 (D1080): use `pageEntries`.
  */
-export const STUDIO_SECTIONS = ['Studio', 'Factory'] as const;
+export const STUDIO_SECTIONS = ['Studio'] as const;
 /**
  * The sections about the whole instance rather than its data and services: the
  * original console's "Organization" half of the sidebar, set apart below the rest.
@@ -39,7 +38,7 @@ export interface NavItem {
 /**
  * Where the pages that predate `shell.nav.section` (registered through
  * `router.page(... nav)`) land, by path. Orders sit in the bands the product
- * pages leave free: Data 0 Overview, 10 Data, 20 Postgres, 40 Live.
+ * pages leave free: Data 0 Overview, 10 Data.
  */
 export const LEGACY: Record<string, Pick<NavItem, 'group' | 'icon' | 'order'>> = {
   '/': { group: 'Data', icon: 'overview', order: 0 },

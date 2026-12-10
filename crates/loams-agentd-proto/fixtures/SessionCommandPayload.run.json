@@ -23,11 +23,11 @@
         "args": [
           "stdio"
         ],
-        "command": "/home/dev/.loams-agentd/agents/ostrium/github-mcp-server/2.0.3/github-mcp-server",
+        "command": "/usr/local/bin/github-mcp-server",
         "env": {
           "GITHUB_PERSONAL_ACCESS_TOKEN": "ghp_example"
         },
-        "name": "marketplace-ostrium-github-mcp-server"
+        "name": "github"
       }
     ],
     "model": "claude-sonnet",

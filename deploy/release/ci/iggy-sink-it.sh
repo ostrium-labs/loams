@@ -20,7 +20,6 @@ export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-loams-iggy-sink-it}"
 export KAFKA_PORT="${KAFKA_IT_PORT:-29193}"
 export IGGY_IT_PORT="${IGGY_IT_PORT:-28190}"
 export KAFKA_AUTO_CREATE_TOPICS=true
-export LOAMS_POSTGRES_COMPOSE=./postgres-off.yaml
 export COMPOSE_PROFILES=kafka
 KAFKA_IGGY_PASSWORD="it-$(od -An -N12 -tx1 /dev/urandom | tr -d ' \n')"
 export KAFKA_IGGY_PASSWORD

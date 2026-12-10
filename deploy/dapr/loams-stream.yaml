@@ -1,5 +1,5 @@
-# One-replica integration topology. Production needs explicit cluster peers,
-# object storage, and independently deployed Resonate workers.
+# One-replica integration topology. Production needs explicit cluster peers
+# and object storage.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -46,7 +46,7 @@ spec:
               value: loams-stream
       containers:
         - name: loams
-          image: loams:tikv-stream-grpc-durable-tikv
+          image: loams:tikv-stream-grpc
           args:
             - dev
             - --data-dir
@@ -57,8 +57,6 @@ spec:
             - 127.0.0.1:8091
             - --meta
             - tikv://pd.loams.svc.cluster.local:2379/loams-meta
-            - --durable-store
-            - tikv://pd.loams.svc.cluster.local:2379/loams-durable
           ports:
             - name: native-http
               containerPort: 8080

@@ -3,12 +3,11 @@ name: CI
 # What runs (owner, 2026-10-13): two tiers.
 # - fast tier, a pull request into dev and a push to dev: the jobs whose paths
 #   changed among DCO, repository checks, fmt and clippy, the Rust tests, the
-#   console, cargo-deny, the protos and the seven supported SDKs. A draft skips
+#   console, cargo-deny, the protos and the TypeScript and Python SDKs. A draft skips
 #   the heavy ones of those (label `ci:full`, then a push, runs them).
 # - full tier, a pull request into main (the dev -> main release gate) or a
 #   release branch, or one labelled `ci:full` (then a push): also
-#   the engine, TiKV, Live, durable, Graph, fuzzing, specs, browser, Dapr and
-#   the wave 2 and 3 SDKs, by path.
+#   the engine, TiKV, Graph, fuzzing, browser and Dapr, by path.
 # - push to main, a manual dispatch and the nightly on dev (nightly.yml):
 #   everything, regardless of paths.
 on:
@@ -18,8 +17,8 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
   # nightly.yml dispatches this on dev every night with nightly: true (a
   # `schedule:` here would run on main, the default branch): the long
-  # simulation sweep, the tail-merge property test, the TiKV suites and the
-  # durable store on TiDB, on top of everything.
+  # simulation sweep, the tail-merge property test and the TiKV suites, on
+  # top of everything.
   workflow_dispatch:
     inputs:
       nightly:
@@ -74,37 +73,16 @@ jobs:
       es: ${{ steps.filter.outputs.es }}
       sim: ${{ steps.filter.outputs.sim }}
       tikv: ${{ steps.filter.outputs.tikv }}
-      live-embedded: ${{ steps.filter.outputs.live-embedded }}
       iggy-sink: ${{ steps.filter.outputs.iggy-sink }}
-      durable: ${{ steps.filter.outputs.durable }}
-      temporal-store: ${{ steps.filter.outputs.temporal-store }}
       deny: ${{ steps.filter.outputs.deny }}
       agentd: ${{ steps.filter.outputs.agentd }}
       graph: ${{ steps.filter.outputs.graph }}
-      sqlgate: ${{ steps.filter.outputs.sqlgate }}
       protos: ${{ steps.filter.outputs.protos }}
       app-protos: ${{ steps.filter.outputs.app-protos }}
       sdk-typescript: ${{ steps.filter.outputs.sdk-typescript }}
-      sdk-rust: ${{ steps.filter.outputs.sdk-rust }}
       sdk-python: ${{ steps.filter.outputs.sdk-python }}
-      sdk-go: ${{ steps.filter.outputs.sdk-go }}
-      sdk-cpp: ${{ steps.filter.outputs.sdk-cpp }}
-      sdk-csharp: ${{ steps.filter.outputs.sdk-csharp }}
-      sdk-swift: ${{ steps.filter.outputs.sdk-swift }}
-      sdk-java: ${{ steps.filter.outputs.sdk-java }}
-      sdk-kotlin: ${{ steps.filter.outputs.sdk-kotlin }}
-      sdk-ruby: ${{ steps.filter.outputs.sdk-ruby }}
-      sdk-php: ${{ steps.filter.outputs.sdk-php }}
-      sdk-dart: ${{ steps.filter.outputs.sdk-dart }}
-      sdk-objc: ${{ steps.filter.outputs.sdk-objc }}
       web: ${{ steps.filter.outputs.web }}
-      factory: ${{ steps.filter.outputs.factory }}
       dapr-edge: ${{ steps.filter.outputs.dapr-edge }}
-      spec: ${{ steps.filter.outputs.spec }}
-      router: ${{ steps.filter.outputs.router }}
-      specview: ${{ steps.filter.outputs.specview }}
-      lean: ${{ steps.filter.outputs.lean }}
-      loams-cloud: ${{ steps.filter.outputs.loams-cloud }}
       images: ${{ steps.filter.outputs.images }}
     steps:
       # A push is compared with the previous dev head (github.event.before),
@@ -144,24 +122,16 @@ jobs:
               - "crates/**"
               - "proto/**"
               - "api/**"
-              # loams-agentd-marketplace compiles in the listing schema.
-              - "schemas/marketplace/**"
               - "clippy.toml"
               - "rustfmt.toml"
               # nextest's profile and per-test retries (Rust: tests).
               - ".config/nextest.toml"
-            # The crates in loams's default build (no tikv, no durable):
+            # The crates in loams's default build (no tikv):
             # the crash gate, the cluster tests and the client suites.
             # A new crate the binary depends on must be added here.
             engine: &engine
               - *toolchain
               - "crates/loams/**"
-              - "crates/loams-cloud-admin/**"
-              # `loams knowledge` (feature `knowledge`, MS1 Task 9).
-              - "crates/loams-knowledge/**"
-              - "crates/loams-walrus/**"
-              - "crates/loams-agentd-marketplace/**"
-              - "crates/loams-confluent/**"
               - "crates/loams-cache/**"
               - "crates/loams-collection/**"
               - "crates/loams-common/**"
@@ -202,19 +172,11 @@ jobs:
             tikv:
               - *toolchain
               - "crates/loams-tikv/**"
-              - "crates/loams-kv/**"
               - "crates/loams-tuple/**"
               - "crates/loams-meta-tikv/**"
               - "crates/loams-meta/**"
               - "crates/loams-meta-conformance/**"
               - "crates/loams-common/**"
-              - "crates/loams-live*/**"
-              # The transaction checker's elle (LV1 plan Task 2).
-              - "crates/loams-sim/**"
-              - "crates/loams-durable/**"
-              - "crates/loams-safekeeper/**"
-              - "crates/loams-pg-control/**"
-              - "crates/loams-postgres/**"
               - "crates/loams/Cargo.toml"
               - "crates/loams/src/server.rs"
               - "crates/loams/src/meta_backend.rs"
@@ -234,34 +196,6 @@ jobs:
               - "deploy/release/config/kafka-guard.sh"
               - "deploy/release/ci/iggy-sink-it.sh"
               - "deploy/release/ci/compose.iggy-it.yaml"
-            # LV1 plan Task 22: the store seam and the Live suites, which run
-            # on the embedded store with no cluster.
-            live-embedded:
-              - *toolchain
-              - "crates/loams-kv/**"
-              - "crates/loams-tuple/**"
-              - "crates/loams-live*/**"
-              # The transaction checker's elle (LV1 plan Task 2).
-              - "crates/loams-sim/**"
-              # The bundle store of deployments (LV1 plan Task 6).
-              - "crates/loams-store/**"
-              - "proto/loams/live/**"
-            # The Temporal gateway's store on Postgres (DX1 Task 5). The
-            # frontend is the store's caller (D2065).
-            temporal-store:
-              - *toolchain
-              - "crates/loams-temporal-store/**"
-              - "crates/loams-temporal-frontend/**"
-            durable:
-              - *toolchain
-              - "crates/loams-durable/**"
-              - "crates/loams/src/api/operations.rs"
-              - "crates/loams/src/api/import.rs"
-              - "crates/loams/src/main.rs"
-              - "crates/loams/src/server.rs"
-              - "crates/loams/Cargo.toml"
-              - "crates/loams/tests/durable.rs"
-              - "scripts/durable/**"
             deny:
               - *toolchain
               - "crates/*/Cargo.toml"
@@ -271,9 +205,6 @@ jobs:
               - "NOTICE"
               - "docs/licences/**"
               - "scripts/licences/**"
-              - "crates/loams-resp/**"
-              - "crates/loams-cql/**"
-              - "crates/loams-tikv/src/cdc/**"
             # The desktop agent daemon (design §50, DD1 Task 4): the headless
             # guard (D782) and the loams-agentd* clippy and test suites. The
             # TypeScript contract package is here too: loams-agentd-proto's
@@ -285,12 +216,6 @@ jobs:
               - "web/packages/agentd-client/**"
               - "scripts/ci/agentd-*"
               - ".config/nextest.toml"
-            # Loams Graph (GR1, design §48): the engine crate, its proto, the
-            # licence gate input it is checked against, and loams's manifest,
-            # whose default build must not link Grafeo.
-            sqlgate:
-              - *toolchain
-              - "crates/loams-sqlgate/**"
             graph:
               - *toolchain
               - "crates/loams-graph/**"
@@ -343,20 +268,6 @@ jobs:
               - "crates/loams-facade-gen/**"
               - "scripts/sdk/**"
               - "sdks/**"
-            # SDK2 Task 3: the Rust SDK. It is its own cargo workspace, so the
-            # server's "Rust tests" jobs never compile or run it -- which is how
-            # PR #340 merged with four failing tests and a green board.
-            sdk-rust:
-              - *pnpm-workspace
-              - ".github/workflows/ci.yml"
-              - "rust-toolchain*"
-              - "crates/loams-proto/**"
-              - "crates/loams-live-proto/**"
-              - "docs/api/reasons.md"
-              - "docs/sdk/**"
-              - "proto/**"
-              - "sdks/rust/**"
-              - "sdks/conformance/**"
             # SDK2 Task 1: the Python SDK. CI's Python jobs are the qdrant smoke
             # and static analysis, neither of which imports the SDK.
             sdk-python:
@@ -366,88 +277,11 @@ jobs:
               - "proto/**"
               - "sdks/python/**"
               - "sdks/conformance/**"
-            # SDK2 Task 2: the Go SDK, whose module sits outside the web
-            # workspace and so had no job of its own.
-            sdk-go:
-              - *pnpm-workspace
-              - ".github/workflows/ci.yml"
-              - "rust-toolchain*"
-              - "crates/loams-facade-gen/**"
-              - "docs/api/reasons.md"
-              - "docs/sdk/**"
-              - "proto/**"
-              - "scripts/sdk/**"
-              - "sdks/go/**"
-              - "sdks/templates/go/**"
-              - "sdks/conformance/**"
-            # The C++ SDK (#295). Its buf.gen.yaml pins the protoc release, so a
-            # proto edit has to re-run the job even when no C++ file moved.
-            sdk-cpp:
-              - *pnpm-workspace
-              - ".github/workflows/ci.yml"
-              - "docs/api/reasons.md"
-              - "docs/sdk/**"
-              - "proto/**"
-              - "sdks/cpp/**"
-              - "sdks/conformance/**"
-            # The C# SDK (#297). Its stubs are generated and committed, so a
-            # proto edit has to re-run the job even when no C# file moved: the
-            # committed stubs are the surface the suite tests.
-            sdk-csharp:
-              - *pnpm-workspace
-              - ".github/workflows/ci.yml"
-              - "docs/api/reasons.md"
-              - "docs/sdk/**"
-              - "proto/**"
-              - "sdks/csharp/**"
-              - "sdks/conformance/**"
-            # The Swift SDK (#288). It has no local toolchain on the machines
-            # that develop this repo, so macOS is the only thing that can
-            # compile it. Without this job it merges as unverified source.
-            sdk-swift:
-              - ".github/workflows/ci.yml"
-              - "docs/api/reasons.md"
-              - "docs/sdk/**"
-              - "proto/**"
-              - "sdks/swift/**"
-              - "sdks/conformance/**"
-            # API2 Task 19: the wave 2 and 3 SDKs that had no job. Advisory: none
-            # of them is in `required.needs` (API2-Q2).
-            # On a pull request only when their own directory changes; a proto,
-            # docs or shared-fixture change reaches them on the nightly, which
-            # opens an issue on failure (runner slots, not minutes, are scarce).
-            sdk-java:
-              - ".github/workflows/ci.yml"
-              - "sdks/java/**"
-            sdk-kotlin:
-              - ".github/workflows/ci.yml"
-              - "sdks/kotlin/**"
-            sdk-ruby:
-              - ".github/workflows/ci.yml"
-              - "sdks/ruby/**"
-            sdk-php:
-              - ".github/workflows/ci.yml"
-              - "sdks/php/**"
-            sdk-dart:
-              - ".github/workflows/ci.yml"
-              - "sdks/dart/**"
-            sdk-objc:
-              - ".github/workflows/ci.yml"
-              - "sdks/objc/**"
             web:
               - *pnpm-workspace
               - ".github/workflows/ci.yml"
               - "web/**"
               - "api/**"
-            # The factory host, @loams/factory (plan FT1, FT0 Task 1).
-            factory:
-              - *pnpm-workspace
-              - ".github/workflows/ci.yml"
-              - "agents/**"
-            # The Loams Cloud control plane Worker (design 78 §25, plan LC1 LC2a).
-            loams-cloud:
-              - ".github/workflows/ci.yml"
-              - "deploy/loams-cloud/**"
             # deploy/dapr/edge is its own crate and lock, outside the
             # workspace; it compiles loams-stream-grpc's stream.proto.
             dapr-edge:
@@ -455,33 +289,6 @@ jobs:
               - "rust-toolchain*"
               - "deploy/dapr/**"
               - "crates/loams-stream-grpc/proto/**"
-            # The router's TLA+ specs and their checker (RT0, D310).
-            spec:
-              - ".github/workflows/ci.yml"
-              - "spec/**"
-              - "scripts/spec/**"
-            # The Lean proofs and the Rust code they are the oracle for (RT0 Task 8, D312).
-            lean:
-              - *toolchain
-              - "crates/loams-sqlrouter/Cargo.toml"
-              - "crates/loams-sqlrouter/tests/it/lean_oracle.rs"
-              - "spec/lean/**"
-              - "crates/loams-sqlrouter/src/ranges.rs"
-              - "crates/loams-sqlrouter/src/reference/**"
-            # The router's kernel crate and compatibility inventory (RT0).
-            router:
-              - ".github/workflows/ci.yml"
-              - "crates/loams-sqlrouter/**"
-              - "crates/loams-compat/**"
-              - "conformance/**"
-            # loams-specview, the browser view of the spec and test runs. Its
-            # live test runs the Selftest spec, so spec changes count too.
-            specview:
-              - *toolchain
-              - "crates/loams-specview/**"
-              - "scripts/spec/**"
-              - "spec/tla/**"
-
   check:
     name: "Rust: fmt and clippy"
     needs: changes
@@ -507,48 +314,17 @@ jobs:
       # Owner ruling T7-3: the TiKV metastore is behind loams's `tikv`
       # feature (off by default), so lint that code too, and keep the default
       # build free of the git-pinned tikv-client.
-      # The product features (git, buildcache, registry, sqldb, postgres) are linted here too:
+      # The product features (git, buildcache, registry, transport) are linted here too:
       # dev once stopped building with `--features git` and no fast-tier job noticed (GT1 T18.4).
-      - name: clippy (loams with the tikv, graph, product, spark and optional listener features)
-        run: cargo clippy -p loams --all-targets --features tikv,live-tikv,durable-tikv,stream-grpc,pgwire,mysql-wire,graph,git,buildcache,registry,sqldb,postgres,spark --locked -- -D warnings
-      # loams-spark's Kubernetes runner (design 81 SP-b) is behind its own feature.
-      - name: clippy (loams-spark kubernetes runner)
-        run: cargo clippy -p loams-spark --features kubernetes --all-targets --locked -- -D warnings
-      # loams-gateway's Temporal API module (design 74, plan DX1 Task 9) is
-      # behind its own feature.
-      - name: clippy (loams-gateway temporal module)
-        run: cargo clippy -p loams-gateway --features temporal --all-targets --locked -- -D warnings
-      # Loams Meter's exporters are each behind a feature (ME1 Tasks 24-26).
-      - name: clippy (loams-meter-export, every exporter)
-        run: cargo clippy -p loams-meter-export --all-targets --all-features --locked -- -D warnings
-      # The loams-gateway image's feature set (deploy/release/Containerfile.loams-gateway).
-      - name: clippy (loams-gateway with the image's features)
-        run: cargo clippy -p loams-gateway --features spark,temporal --all-targets --locked -- -D warnings
-      # Its Redis module (design 77, plan KV2 Task 2), with the TiKV store.
-      - name: clippy (loams-gateway resp module)
-        run: cargo clippy -p loams-gateway -p loams-resp --features loams-gateway/resp-tikv --all-targets --locked -- -D warnings
-      # The release images build `loams` with these feature sets (deploy/release/Containerfile.*);
-      # `postgres,tikv` turns on loams-kv's TiKV store without loams-live's `tikv`, a combination
-      # nothing else here builds (v0.1.0-preview.2's loams-pg-control image broke on it).
-      - name: check (loams with the loams-pg-control image's features)
-        run: cargo check --locked -p loams --bin loams --features postgres,tikv
-      - name: clippy (loams-live without TiKV, as the default build has it)
-        run: cargo clippy -p loams-live --lib --locked -- -D warnings
-      - name: clippy (loams-durable with the native TiKV store)
-        run: cargo clippy -p loams-durable --all-targets --features tikv --locked -- -D warnings
-      - name: clippy (loams-safekeeper with the service, the TiKV store and the NVMe store)
-        run: cargo clippy -p loams-safekeeper --all-targets --features server,tikv,nvme --locked -- -D warnings
-      # LV1 plan Task 23 (default_build_has_no_tikv_client): Live is in the
-      # default build on the embedded store; TiKV for Live is `live-tikv`.
-      - name: loams's default build has Live and no tikv-client
+      - name: clippy (loams with the tikv, graph, product and optional listener features)
+        run: cargo clippy -p loams --all-targets --features tikv,stream-grpc,pgwire,mysql-wire,graph,git,buildcache,registry,transport --locked -- -D warnings
+      # Owner ruling T7-3: the default build carries no tikv-client.
+      - name: loams's default build has no tikv-client
         run: |
           tree=$(cargo tree -p loams -e normal --prefix none --locked)
           if grep -q '^tikv-client v' <<< "$tree"; then
-            echo "loams's default features depend on tikv-client (owner ruling T7-3, LV1 plan Task 23)"; exit 1
+            echo "loams's default features depend on tikv-client (owner ruling T7-3)"; exit 1
           fi
-          grep -q '^loams-live v' <<< "$tree" || {
-            echo "loams's default build lacks Loams Live (the live feature, LV1 plan Task 23)"; exit 1
-          }
       # Intra-doc links must resolve in every crate that names its peers, or a
       # renamed type leaves a broken link nobody notices (#133). The gateway's
       # module doc holds its divergences from Qdrant (M1.4 Task 11).
@@ -557,7 +333,6 @@ jobs:
           cargo doc
           -p loams-qdrant -p loams-common -p loams-store -p loams-cache
           -p loams-log -p loams-hnsw -p loams-worker
-          -p loams-kv -p loams-live -p loams-live-js -p loams-live-js-alloc
           --no-deps --locked
         env:
           RUSTDOCFLAGS: "-D warnings"
@@ -698,10 +473,6 @@ jobs:
           node-version-file: .nvmrc
       - name: workspace tests
         run: cargo nextest run --workspace --locked
-      # The exporters' tests against fake providers need their features
-      # (ME1 Tasks 24-26); the workspace run builds default features only.
-      - name: Loams Meter exporters against fake providers (every exporter feature)
-        run: cargo nextest run -p loams-meter-export --all-features --locked
 
   # The desktop agent daemon (design §50, DD1 Task 4). The headless guard
   # (D782) fails if a GUI, webview or audio crate enters loams-agentd's tree on
@@ -798,20 +569,6 @@ jobs:
         run: cargo test -p loams-collection --features failpoints --locked
       - name: migration runner crash matrix (UP1 Task 3)
         run: cargo test -p loams-migrate --features failpoints --test runner_failpoints --locked
-      - name: WAL service over TCP and the NVMe store (loams-safekeeper, features server, nvme)
-        run: cargo test -p loams-safekeeper --features server,nvme --locked
-      - name: WAL restart regression (20 consecutive runs, no retries)
-        env:
-          TMPDIR: ${{ runner.temp }}
-        run: |
-          # Fail if a rename removes the exact tests from the repeated gate.
-          cargo test -p loams-safekeeper --features server,nvme --lib --locked -- --list | grep -Fx 'journal::tests::records_are_durable_readable_and_replayed: test'
-          cargo test -p loams-safekeeper --features server,nvme --test nvme_service --locked -- --list | grep -Fx 'pipelined_appends_are_acknowledged_when_durable_and_survive_a_restart: test'
-          for run in $(seq 1 20); do
-            echo "WAL restart regression run $run/20"
-            cargo test -p loams-safekeeper --features server,nvme --lib --locked journal::tests::records_are_durable_readable_and_replayed -- --exact
-            cargo test -p loams-safekeeper --features server,nvme --test nvme_service --locked pipelined_appends_are_acknowledged_when_durable_and_survive_a_restart -- --exact
-          done
 
   crash-gate:
     name: "Engine: crash gate"
@@ -946,118 +703,6 @@ jobs:
           ES_ORACLE_URL: http://127.0.0.1:9250
         run: conformance/es-client/run.sh
 
-  # RT0 Task 1 (D310): model-check the router's TLA+ specs. Pull requests run
-  # the PR variants; the nightly schedule runs the larger bounds. Every result
-  # must match its `expect` in spec/tla/*/specs.toml, so the unsafe variants
-  # must fail for the declared reason. Then the PgDog provenance check (D318).
-  tla:
-    name: "Spec: TLA+"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.outputs.full == 'true' && (needs.changes.outputs.spec == 'true' || needs.changes.outputs.router == 'true'))) }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/loam/spec-tools
-          key: spec-tools-${{ hashFiles('scripts/spec/tools.lock') }}
-      - name: checker self-test
-        run: scripts/spec/check.sh --self-test
-      - name: specs (PR bounds)
-        if: ${{ inputs.nightly != true }}
-        run: scripts/spec/check.sh --all
-      - name: specs (nightly bounds)
-        if: ${{ inputs.nightly == true }}
-        run: scripts/spec/check.sh --all --nightly
-      - name: PgDog provenance
-        run: scripts/spec/provenance.sh
-
-  # RT0 Task 8 (D312): build the Lean proofs (building checks every theorem),
-  # run the randomised properties, then run loams-sqlrouter's ranges against
-  # the Lean oracle on 10 000 random cases.
-  lean:
-    name: "Spec: Lean proofs"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.outputs.full == 'true' && (needs.changes.outputs.lean == 'true'))) }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    defaults:
-      run:
-        working-directory: spec/lean
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          # The job runs downloaded tooling (elan, lake); keep the token out of .git/config.
-          persist-credentials: false
-      - name: elan
-        run: |
-          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o /tmp/elan-init.sh
-          sh /tmp/elan-init.sh -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - uses: actions/cache@v6
-        with:
-          path: |
-            ~/.elan/toolchains
-            spec/lean/.lake
-          key: lean-${{ hashFiles('spec/lean/lean-toolchain') }}-${{ hashFiles('spec/lean/lake-manifest.json', 'spec/lean/**/*.lean') }}
-          restore-keys: lean-${{ hashFiles('spec/lean/lean-toolchain') }}-
-      - name: build (checks the theorems)
-        run: lake build
-      - name: properties
-        run: lake test
-      - name: no sorry
-        run: '! grep -rn --include=*.lean -w sorry LoamsRouter Main.lean PropTest.lean'
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        if: runner.environment == 'github-hosted'
-        with:
-          save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - name: Rust against the Lean oracle (10 000 cases)
-        working-directory: .
-        run: cargo test -p loams-sqlrouter --locked --test it lean_oracle -- --nocapture
-
-  # loams-specview (dev tool): the server and its tests, including the live
-  # SSE test that runs TLC on the Selftest spec, then the Leptos frontend built
-  # with trunk. trunk is a prebuilt release (Apache-2.0/MIT) pinned by checksum;
-  # it fetches the wasm-bindgen CLI that matches Cargo.lock.
-  specview:
-    name: "Spec: specview"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.outputs.full == 'true' && (needs.changes.outputs.specview == 'true'))) }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: actions/cache@v6
-        with:
-          path: ~/.cache/loam/spec-tools
-          key: spec-tools-${{ hashFiles('scripts/spec/tools.lock') }}
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        if: runner.environment == 'github-hosted'
-        with:
-          save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - name: clippy (server)
-        run: cargo clippy -p loams-specview --all-targets --locked -- -D warnings
-      - name: tests (the live ones need Java and the pinned tools)
-        run: cargo test -p loams-specview --locked -- --include-ignored
-      - name: wasm target
-        run: rustup target add wasm32-unknown-unknown
-      - name: clippy (frontend)
-        run: cargo clippy -p loams-specview --no-default-features --features web --target wasm32-unknown-unknown --bin loams-specview-web --locked -- -D warnings
-      - name: trunk
-        run: |
-          curl -sSfL -o trunk.tar.gz https://github.com/trunk-rs/trunk/releases/download/v0.21.14/trunk-x86_64-unknown-linux-gnu.tar.gz
-          echo "f2b4680cd239693a646a2795e4633c625328d7b2a044fbe749fa3a2fe9e7036b  trunk.tar.gz" | sha256sum -c -
-          tar xzf trunk.tar.gz -C "$HOME/.cargo/bin" trunk
-      - name: build the frontend
-        working-directory: crates/loams-specview
-        run: trunk build --release --locked
-
   sim:
     name: "Engine: simulation"
     needs: changes
@@ -1087,7 +732,7 @@ jobs:
 
   # R1 plan Task 1: the TiKV-backed suites against a tiup playground (PD and
   # TiKV v8.5.8 on API v2, port offset 17000). Promotion PRs run it only when
-  # they touch the TiKV crates, their cluster config or scripts, or the Live
+  # they touch the TiKV crates, their cluster config or scripts, or the
   # protos (the `tikv` filter in the changes job). A pull request into dev
   # with the `ci:tikv` label runs it too, on the same filter (label, then a
   # push). Nightly has its own job.
@@ -1109,7 +754,7 @@ jobs:
         # The TiKV crates that exist so far (later R1 tasks add the rest).
         run: |
           args=
-          for c in loams-tikv loams-kv loams-meta-tikv loams-live loams-live-js; do
+          for c in loams-tikv loams-meta-tikv; do
             if [ -d "crates/$c" ]; then args="$args -p $c"; fi
           done
           echo "args=$args" >> "$GITHUB_OUTPUT"
@@ -1117,11 +762,6 @@ jobs:
         run: |
           cargo test ${{ steps.packages.outputs.args }} --locked --no-run
           cargo test -p loams --features tikv --test meta_tikv --locked --no-run
-          cargo test -p loams --features live-tikv --test live --locked --no-run
-          cargo test -p loams --features live-tikv --bin loams live --locked --no-run
-          cargo test -p loams-durable --features tikv --lib --test tikv --locked --no-run
-          cargo test -p loams-safekeeper --features tikv --test tikv --locked --no-run
-          cargo test -p loams-pg-control --features tikv --test store_tikv --test service_tikv --test reconcile_tikv --test endpoints_tikv --locked --no-run
       - uses: actions/cache@v6
         with:
           path: ~/.tiup/components
@@ -1136,20 +776,9 @@ jobs:
       - name: TiKV suites
         env:
           LOAMS_TEST_PD: 127.0.0.1:19379
-          # LV1 plan Task 1 (row T1-4): the reactive checker's seeded run is
-          # 2 seeds x 2 000 ops here; live-embedded runs the embedded case at
-          # 10 x 2 000, and the nightly job runs TiKV at 10. The transaction
-          # checker reads the same variables (row T2-4).
-          LOAMS_CHECKER_SEEDS: "2"
-          LOAMS_CHECKER_OPS: "2000"
         run: |
           cargo test ${{ steps.packages.outputs.args }} --locked
           cargo test -p loams --features tikv --test meta_tikv --locked
-          cargo test -p loams --features live-tikv --test live --locked
-          cargo test -p loams --features live-tikv --bin loams live --locked
-          cargo test -p loams-durable --features tikv --lib --test tikv --locked
-          cargo test -p loams-safekeeper --features tikv --test tikv --locked
-          cargo test -p loams-pg-control --features tikv --test store_tikv --test service_tikv --test reconcile_tikv --test endpoints_tikv --locked
           cargo test -p loams-migrate --test adopt preview2_tikv_dump_is_recognised --locked
       - name: playground logs
         if: failure()
@@ -1164,40 +793,6 @@ jobs:
         if: always()
         run: scripts/tikv/playground.sh stop --tag loams-ci
 
-  # LV1 plan Task 22: the store seam's and Live's suites with no cluster, so
-  # every `live_test!` runs its `::embedded` case (the `::tikv` cases skip;
-  # the TiKV job runs them). `parity::every_live_suite_runs_on_embedded`
-  # fails a suite that opens a store outside `live_test!`.
-  live-embedded:
-    name: "Live: embedded store"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.outputs.full == 'true' && (needs.changes.outputs.live-embedded == 'true'))) && needs.changes.outputs.heavy != 'false' }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || (vars.RUNNER_HEAVY || 'ubuntu-latest') }}
-    steps:
-      - name: Free disk space (GitHub-hosted runners have about 14 GB free)
-        if: runner.environment == 'github-hosted'
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
-          df -h /
-      - uses: actions/checkout@v7
-      - name: protoc
-        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        if: runner.environment == 'github-hosted'
-        with:
-          save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - name: the suites, embedded only
-        env:
-          LOAMS_TEST_PD: ""
-          LOAMS_TEST_TMPDIR: ${{ runner.temp }}
-          # The reactive checker's seeded run at full size (row T1-4).
-          LOAMS_CHECKER_SEEDS: "10"
-          LOAMS_CHECKER_OPS: "2000"
-        run: cargo test -p loams-kv -p loams-live -p loams-live-js -p loams-live-js-alloc --locked
-
-  # loams_sink (FL1 Task 10, design 32 5.10): its tests against the Iggy
-  # fork's image the `kafka` profile pins, with kcat records through the Kafka
-  # gateway and a restart of the Iggy container (deploy/release/ci/iggy-sink-it.sh).
   iggy-sink:
     name: "loams_sink: Iggy integration"
     needs: changes
@@ -1240,7 +835,7 @@ jobs:
         # The TiKV crates that exist so far (later R1 tasks add the rest).
         run: |
           args=
-          for c in loams-tikv loams-kv loams-meta-tikv loams-live loams-live-js; do
+          for c in loams-tikv loams-meta-tikv; do
             if [ -d "crates/$c" ]; then args="$args -p $c"; fi
           done
           echo "args=$args" >> "$GITHUB_OUTPUT"
@@ -1264,15 +859,6 @@ jobs:
       - name: start the playground
         if: steps.paths.outputs.run == 'true'
         run: scripts/tikv/playground.sh start --tag loams-ci --timeout 120
-      # LV1 plan Task 1 (row T1-4): the reactive checker runs 10 seeds x
-      # 2 000 ops on TiKV, from a seed offset that moves with the date (days
-      # since the epoch x 10), so each night covers new seeds.
-      - name: the reactive checker's seed offset
-        if: steps.paths.outputs.run == 'true'
-        run: |
-          offset=$(( $(date -u +%s) / 86400 * 10 ))
-          echo "LOAMS_CHECKER_SEED_OFFSET=$offset" >> "$GITHUB_ENV"
-          echo "reactive checker seeds: $offset..$(( offset + 9 ))"
       - name: TiKV suites
         if: steps.paths.outputs.run == 'true'
         env:
@@ -1280,8 +866,6 @@ jobs:
           # Nightly-only cases (loams_tikv::testing::nightly), such as
           # old_versions_dropped_after_gc.
           LOAMS_TEST_NIGHTLY: "1"
-          LOAMS_CHECKER_SEEDS: "10"
-          LOAMS_CHECKER_OPS: "2000"
         run: |
           cargo test ${{ steps.packages.outputs.args }} --locked
           cargo test -p loams --features tikv --test meta_tikv --locked
@@ -1295,14 +879,6 @@ jobs:
           LOAMS_TEST_PD: 127.0.0.1:19379
           LOAMS_GATE_META: tikv://127.0.0.1:19379/loams_test_meta
         run: cargo test -p loams --features failpoints,tikv --test crash --locked
-      - name: the reactive checker's seeds
-        if: failure() && steps.paths.outputs.run == 'true'
-        run: |
-          echo "The reactive and transaction checkers ran seeds $LOAMS_CHECKER_SEED_OFFSET..$(( LOAMS_CHECKER_SEED_OFFSET + 9 )) x 2000 ops."
-          echo "A failing seed is named in its assertion; rerun it with"
-          echo "LOAMS_CHECKER_SEED_OFFSET=<seed> LOAMS_CHECKER_SEEDS=1 LOAMS_CHECKER_OPS=2000 cargo test -p loams-live --test reactive_checker passes_seeded"
-          echo "or, for the transaction checker (LV1 plan Task 2), with"
-          echo "LOAMS_CHECKER_SEED_OFFSET=<seed> LOAMS_CHECKER_SEEDS=1 LOAMS_CHECKER_OPS=2000 cargo test -p loams-live --test txn_checker snapshot_isolated"
       - name: playground logs
         if: failure() && steps.paths.outputs.run == 'true'
         uses: actions/upload-artifact@v7.0.2
@@ -1316,200 +892,6 @@ jobs:
         if: always() && steps.paths.outputs.run == 'true'
         run: scripts/tikv/playground.sh stop --tag loams-ci
 
-  # D1 plan Task 5: the embedded durable server's tests and Resonate's
-  # linearizability check (porcupine) against `loams dev` on SQLite. Pull
-  # requests run it only when they touch the durable crate, its routes or
-  # scripts, the workflows, or the workspace manifests (the `durable` filter
-  # in the changes job). `durable` is an opt-in feature (O1).
-  durable:
-    name: "Durable: SQLite linearizability"
-    needs: changes
-    if: ${{ !cancelled() && (inputs.nightly != true && (needs.changes.result == 'skipped' || (needs.changes.outputs.full == 'true' && (needs.changes.outputs.durable == 'true')))) && needs.changes.outputs.heavy != 'false' }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || (vars.RUNNER_HEAVY || 'ubuntu-latest') }}
-    timeout-minutes: 120
-    env:
-      DURABLE_FORK_TARGET_DIR: ${{ github.workspace }}/target/durable-fork-build
-    steps:
-      - name: Free disk space (GitHub-hosted runners have about 14 GB free)
-        if: runner.environment == 'github-hosted'
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
-          df -h /
-      - uses: actions/checkout@v7
-      - name: protoc
-        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        if: runner.environment == 'github-hosted'
-        with:
-          save-if: ${{ github.ref == 'refs/heads/dev' }}
-          key: durable
-      - uses: actions/setup-go@v7
-        with:
-          go-version: "1.24"
-          cache: false
-      - name: loams-durable tests
-        run: cargo test -p loams-durable --locked
-      - name: loams durable tests
-        # The binary's tests also cover the optional listener flags (the
-        # extra feature reuses this build).
-        run: cargo test -p loams --features durable,stream-grpc --test durable --bin loams --locked
-      - name: checker self-test
-        run: scripts/durable/conformance.sh --self-test
-      - name: linearizability on SQLite (8 clients x 600 ops)
-        run: scripts/durable/conformance.sh --store sqlite --clients 8 --ops 600
-      - name: conformance output
-        if: failure()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: durable-conformance-sqlite
-          path: target/durable-conformance/
-          if-no-files-found: ignore
-
-  # D1 plan Task 5, nightly: the TiDB backend's suite and the linearizability
-  # check against `loams dev --durable-store mysql://…` on a throwaway TiDB
-  # v8.5.8 (the optimistic-mode test flips a global variable). The TiDB leg
-  # drops 503 answers as not applied (porc-503.sh) until upstream PR 0b; the
-  # job summary shows how many there were.
-  durable-tidb:
-    name: "Durable: TiDB (nightly)"
-    if: ${{ inputs.nightly == true }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 180
-    env:
-      DURABLE_FORK_TARGET_DIR: ${{ github.workspace }}/target/durable-fork-build
-    steps:
-      - uses: actions/checkout@v7
-      - name: protoc and the mysql client
-        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler mysql-client
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        if: runner.environment == 'github-hosted'
-        with:
-          save-if: ${{ github.ref == 'refs/heads/dev' }}
-          key: durable
-      - uses: actions/setup-go@v7
-        with:
-          go-version: "1.24"
-          cache: false
-      # Everything is built before TiDB starts.
-      - name: build the TiDB suite and loams
-        run: |
-          cargo test -p loams-durable --features mysql --test tidb --locked --no-run
-          cargo build --release --locked -p loams --features durable-mysql
-      - uses: actions/cache@v6
-        with:
-          path: ~/.tiup/components
-          key: tiup-components-tidb-v8.5.8-${{ runner.os }}
-      - name: install tiup and the v8.5.8 components
-        run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://tiup-mirrors.pingcap.com/install.sh | sh
-          echo "$HOME/.tiup/bin" >> "$GITHUB_PATH"
-          "$HOME/.tiup/bin/tiup" install playground pd:v8.5.8 tikv:v8.5.8 tidb:v8.5.8
-      - name: start TiDB
-        run: |
-          scripts/durable/tidb.sh up --tag loams-ci-durable --port-offset 27000 --timeout 180 | tee "$RUNNER_TEMP/tidb.out"
-          sed -n 's/^export \(LOAMS_TEST_TIDB=.*\)$/\1/p' "$RUNNER_TEMP/tidb.out" >> "$GITHUB_ENV"
-      - name: TiDB suite
-        run: cargo test -p loams-durable --features mysql --test tidb --locked
-      - name: linearizability on TiDB (8 clients x 600 ops)
-        run: scripts/durable/conformance.sh --store tidb --clients 8 --ops 600 --loams-bin target/release/loams
-      - name: linearizability on TiDB (16 clients x 400 ops, seeds 11, 12, 13)
-        run: |
-          for seed in 11 12 13; do
-            scripts/durable/conformance.sh --store tidb --clients 16 --ops 400 --seed "$seed" \
-              --loams-bin target/release/loams
-          done
-      - name: conformance output and TiDB logs
-        if: failure()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: durable-tidb-logs
-          path: |
-            target/durable-conformance/
-            target/durable-tidb/*.log
-            ~/.tiup/data/loams-ci-durable/**/*.log
-          if-no-files-found: ignore
-      - name: stop TiDB
-        if: always()
-        run: scripts/durable/tidb.sh down --tag loams-ci-durable
-
-  # R1 plan Task 7: the loams.live.v1 protos pass `buf lint` (STANDARD), and
-  # the checked-in TypeScript in sdks/typescript/packages/live/src/gen is what
-  # `buf generate` writes from them. buf and protoc-gen-es are pinned in
-  # sdks/typescript/packages/live/package.json. The Rust code is generated at build
-  # time (loams-live-proto's build.rs), so the check job covers it.
-  # DX1 Task 5: loams-temporal-store's contract tests on stock Postgres 17
-  # (the PgStore leg; the MemStore leg runs in Rust: tests). Each test makes
-  # and drops its own database. Same image as conformance/compute's psql pin.
-  # Fast tier: it runs on every pull request into dev that changes the store
-  # or the frontend (coordinator, 2026-10-28, under the owner's defaults rule).
-  temporal-store:
-    name: "Temporal store: Postgres 17"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.temporal-store == 'true') }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 30
-    services:
-      postgres:
-        image: docker.io/library/postgres:17.10@sha256:7958605b474b3d264a969cb3a123d6aa00ad1e1fe9da8a69984dabb704d93317
-        env:
-          POSTGRES_PASSWORD: pg
-        ports:
-          # A free host port, so a self-hosted runner never collides.
-          - 5432
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 2s --health-timeout 5s --health-retries 30
-    steps:
-      - uses: actions/checkout@v7
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        if: runner.environment == 'github-hosted'
-        with:
-          save-if: ${{ github.ref == 'refs/heads/dev' }}
-          key: temporal-store
-      - name: loams-temporal-store on Postgres 17
-        env:
-          LOAMS_TEMPORAL_TEST_PG_URL: postgres://postgres:pg@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/postgres
-        run: cargo test -p loams-temporal-store --locked
-
-  live-protos:
-    name: "Protos: Live"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.protos == 'true') }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 11.27.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          # The TypeScript SDK is a root workspace package (design §44
-          # §10.2), so its pinned buf and protoc-gen-es install with the root
-          # lockfile rather than one of their own.
-          cache-dependency-path: pnpm-lock.yaml
-      - name: install
-        working-directory: .
-        run: pnpm install --frozen-lockfile
-      - name: buf lint
-        run: web/packages/proto/node_modules/.bin/buf lint
-      - name: regenerate the TypeScript
-        run: ./scripts/sdk/gen.sh typescript-live
-      - name: the generated code is up to date
-        run: |
-          git add -N sdks/typescript/packages/live/src/gen
-          git diff --exit-code -- sdks/typescript/packages/live/src/gen || {
-            echo "sdks/typescript/packages/live/src/gen is stale: run 'scripts/sdk/gen.sh typescript-live' and commit the result"; exit 1;
-          }
-
-  # AP0 Task 6: the app protos (loams.instance, devices, approvals,
-  # operations, notifications and errors v1) pass `buf lint`, make no
-  # breaking change against main, and the checked-in TypeScript in
-  # web/packages/proto/src/gen (@loams/proto) is what `buf generate` writes.
-  # The Swift and Kotlin templates that ostrium-labs/loams-mobile runs are
-  # smoke-generated into the runner's temp directory (nothing is compiled
-  # here). The Rust side is loams-apps-mock's build.rs, covered by `check`.
   app-protos:
     name: "Protos: apps"
     needs: changes
@@ -1562,17 +944,6 @@ jobs:
       - name: typecheck and test @loams/proto
         working-directory: web
         run: pnpm --filter @loams/proto typecheck && pnpm --filter @loams/proto test
-      # Remote plugins on buf.build are rate-limited without a token, so a
-      # transient BSR failure does not fail the job; a template error shows
-      # in the step log.
-      - name: the Swift and Kotlin templates generate
-        continue-on-error: true
-        run: |
-          out="$RUNNER_TEMP/mobile-gen"
-          mkdir -p "$out" && cp buf.gen.swift.yaml buf.gen.kotlin.yaml "$out/"
-          web/packages/proto/node_modules/.bin/buf generate --template buf.gen.swift.yaml -o "$out"
-          web/packages/proto/node_modules/.bin/buf generate --template buf.gen.kotlin.yaml -o "$out"
-          find "$out/gen" -type f | sort
 
   # SDK2 Task 0: the TypeScript SDK. The facade is generated from the
   # loams.options.v1 annotations by crates/loams-facade-gen and committed, so
@@ -1613,15 +984,13 @@ jobs:
           git diff --exit-code -- sdks/typescript/packages/client/src/gen || {
             echo "sdks/typescript/packages/client/src/gen is stale: run 'scripts/sdk/gen.sh typescript' and commit the result"; exit 1;
           }
-      # SDKP P0a: the facade index the hand-written SDKs check themselves
-      # against, and the descriptor sets Ruby and Kotlin read at runtime, are
-      # generated from the same protos and must not drift either.
-      - name: the facade index and the descriptor sets are up to date
+      # SDKP P0a: the facade index the conformance suite checks the SDKs
+      # against is generated from the same protos and must not drift either.
+      - name: the facade index is up to date
         run: |
           ./scripts/sdk/gen.sh index
-          ./scripts/sdk/gen.sh descriptors
-          git diff --exit-code -- sdks/fixtures/facade-index.json sdks/ruby/gen sdks/kotlin/gen || {
-            echo "facade-index.json or a descriptor set is stale: run 'scripts/sdk/gen.sh index' and 'scripts/sdk/gen.sh descriptors' and commit the result"; exit 1;
+          git diff --exit-code -- sdks/fixtures/facade-index.json || {
+            echo "facade-index.json is stale: run 'scripts/sdk/gen.sh index' and commit the result"; exit 1;
           }
       # The golden test compares the committed facade against the generator's
       # output over the real proto/ tree, so a proto edit that changed the SDK
@@ -1690,102 +1059,6 @@ jobs:
           node --version
           pnpm --filter @loams/client test
 
-  # rustfmt on the Rust SDK (its own workspace, so the `check` job's
-  # `cargo fmt --all` never sees it), as its own job: no build, done in a
-  # minute. In "SDK: Rust" the same check ran only after the tests, and
-  # v0.1.3's tagged tree carried an unformatted binding.rs from a pull request
-  # whose SDK job was cancelled before it got there (#1528).
-  rust-sdk-fmt:  # not sdk-<lang>: check-sdk-jobs.py reads sdk-* as language SDK jobs
-    name: "SDK: Rust fmt"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.sdk-rust == 'true') }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - name: rustfmt (sdks/rust)
-        working-directory: sdks/rust
-        run: cargo fmt -- --check
-
-  # SDK2 Task 3: the Rust SDK (design section 44 row 4). sdks/rust is its own
-  # cargo workspace, so the server's Rust jobs never touch it -- PR #340 merged
-  # with four failing tests because nothing ran them. This job is what makes a
-  # green board mean something for a language SDK.
-  #
-  # sdk-rust, sdk-python, sdk-go and sdk-swift are required as of 2026-10-05,
-  # which is the condition the earlier note set out: they were left out only
-  # because they were red, and #361 (Swift) and #356 (Python) made them green.
-  # All five language SDK jobs now gate `dev`, which is what makes a green board
-  # mean something for a language SDK.
-  sdk-rust:
-    name: "SDK: Rust"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.sdk-rust == 'true') }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    steps:
-      - uses: actions/checkout@v7
-      # crates/loams-live-proto/build.rs shells out to the system protoc
-      # (connectrpc_build), so without this the SDK build dies in the build
-      # script before a single test runs. The other 13 jobs that build the
-      # workspace install it here; sdk-rust was missed.
-      - name: protoc
-        run: sudo apt-get update && sudo apt-get install -y protobuf-compiler libprotobuf-dev
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        if: runner.environment == 'github-hosted'
-        with:
-          save-if: ${{ github.ref == 'refs/heads/dev' }}
-      # -j 4: the SDK path-depends on loams-proto and loams-live-proto, and the
-      # runners are 4 vCPU.
-      - name: the Rust SDK's tests
-        working-directory: sdks/rust
-        run: |
-          cargo test -j 4 --locked
-          cargo test -j 4 --locked --features machine-key machine_key
-      - name: lint the Rust SDK
-        working-directory: sdks/rust
-        run: |
-          cargo clippy -j 4 --all-targets -- -D warnings
-          cargo clippy -j 4 --all-targets --features machine-key -- -D warnings
-      # `scripts/sdk/gen.sh` resolves buf from web's node_modules, so the
-      # drift check below cannot run without this. sdk-rust had no pnpm setup at
-      # all, so the step died before checking anything:
-      #   sdks/typescript/packages/client/node_modules/.bin/buf is missing:
-      #   run 'pnpm install' in web/ first
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 11.27.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - name: install
-        working-directory: .
-        run: pnpm install --frozen-lockfile
-      # The generated facade is protoc-gen-loams-facade's output verbatim and is
-      # committed, so a proto edit that moved the SDK surface cannot pass with a
-      # stale file.
-      #
-      # `scripts/sdk/drift.sh` rather than a hand-written `git diff` on a path:
-      # the path is read out of `sdks/templates/rust/template.env` (FACADE_OUT),
-      # so this step cannot go stale the way the one it replaces did. That step
-      # checked `sdks/rust/gen`, a directory that does not exist, and
-      # `git diff --exit-code` against a path matching no tracked file exits 0 —
-      # so the gate passed unconditionally and the facade was in fact stale
-      # (issue #374).
-      - name: the Rust SDK's generated code is not stale
-        run: ./scripts/sdk/drift.sh rust
-      # SDKP: the app suite. `cargo test` above replayed the app scenario
-      # through the facade (tests/app_scenario.rs) and wrote
-      # sdks/fixtures/results/rust.json; this checks it ran every app fixture
-      # and names every app test.
-      - name: the app suite
-        run: node sdks/conformance/check-languages.mjs --check rust --suite app
-
-  # SDK2 Task 1: the Python SDK. CI's existing Python jobs are the qdrant
-  # smoke and static analysis, neither of which imports this package.
   sdk-python:
     name: "SDK: Python"
     needs: changes
@@ -1824,497 +1097,6 @@ jobs:
             }
           done
 
-  # The Swift SDK (issue #288). Report-only like the other SDK gates: it must
-  # build and test on a runner that actually has a Swift toolchain, because no
-  # machine that develops this repo does. `Package.swift` declares no package
-  # dependencies, so this needs no resolution step and no cache.
-  sdk-swift:
-    name: "SDK: Swift"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.sdk-swift == 'true') && needs.changes.outputs.heavy != 'false' }}
-    # macOS, not the Linux runner: the SDK is written against Foundation's
-    # async URLSession, and macos-latest ships a Swift toolchain preinstalled.
-    runs-on: macos-latest
-    # issues: write is for the nightly-failure issue step only (schedule only).
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v7
-      - name: the Swift toolchain's version
-        run: swift --version
-      # The filter also matches `.github/workflows/**`, so this job runs on the
-      # PR that adds it, when sdks/swift may not be on the base yet. `hashFiles`
-      # rather than a `test -f` step, because a failing step fails the job.
-      - name: the Swift SDK builds
-        if: ${{ hashFiles('sdks/swift/Package.swift') != '' }}
-        working-directory: sdks/swift
-        run: swift build
-      - name: the Swift SDK's tests
-        if: ${{ hashFiles('sdks/swift/Package.swift') != '' }}
-        working-directory: sdks/swift
-        run: swift test
-      # SDKP: the app suite. The tests above replayed the recorded app scenario
-      # against the fixture server and wrote sdks/fixtures/results/swift.json;
-      # this fails the job unless every app fixture was replayed and every SDKP
-      # test is named.
-      - name: the Swift SDK passes the app suite
-        if: ${{ hashFiles('sdks/swift/Package.swift') != '' }}
-        run: node sdks/conformance/check-languages.mjs --check swift --suite app
-      # API2 Task 19: a nightly failure opens or updates one issue per language.
-      - name: open or update the nightly-failure issue
-        if: ${{ failure() && inputs.nightly == true }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci/sdk-nightly-issue.sh swift
-
-  # SDK2 Task 2: the Go SDK, whose module sits outside the web workspace.
-  sdk-go:
-    name: "SDK: Go"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.sdk-go == 'true') }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          # Must be >= sdks/go/go.mod's `go 1.25.0`. This job also sets
-          # GOTOOLCHAIN=local, so Go cannot self-upgrade past what setup-go
-          # installed and the mismatch is a hard failure:
-          #   go: go.mod requires go >= 1.25.0 (running go 1.24.0;
-          #       GOTOOLCHAIN=local)
-          # It was the only job pinning an exact 1.24.0; the others use "1.24".
-          go-version: '1.25.0'
-          cache-dependency-path: sdks/go/go.sum
-      - name: the Go SDK's tests
-        working-directory: sdks/go
-        run: go test -count=1 ./...
-      - name: vet the Go SDK
-        working-directory: sdks/go
-        run: go vet ./...
-      # The drift check below, as in sdk-rust: scripts/sdk/drift.sh builds
-      # protoc-gen-loams-facade with cargo (the toolchain comes from
-      # rust-toolchain.toml) and runs the buf CLI pinned in web's
-      # node_modules, so it needs both.
-      - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
-        if: runner.environment == 'github-hosted'
-        with:
-          save-if: ${{ github.ref == 'refs/heads/dev' }}
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 11.27.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - name: install
-        working-directory: .
-        run: pnpm install --frozen-lockfile
-      # The stubs under sdks/go/gen/loams are committed (the mirror repository
-      # builds from a tag), so a proto edit that moved them cannot pass with a
-      # stale tree. drift.sh regenerates with the template
-      # sdks/templates/go/template.env names, sdks/go/buf.gen.go.yaml, and
-      # fails on a diff or on a new, uncommitted stub. The hand-written
-      # gen/facade (Q604) is neither regenerated nor cleaned.
-      - name: the Go SDK's generated code is not stale
-        run: ./scripts/sdk/drift.sh go
-      # SDKP: the app suite. `go test` above replayed the app scenario through
-      # the facade and wrote sdks/fixtures/results/go.json; this checks it ran
-      # every app fixture and names every app test.
-      - name: the app suite
-        run: node sdks/conformance/check-languages.mjs --check go --suite app
-
-  # SDK2 Task 11 (#295): the C++ SDK. protobuf 36.1.0 and libcurl 8.x are
-  # preinstalled on the runner, and the pinned `buf.build/protocolbuffers/cpp`
-  # release **must** match the installed protobuf: the committed gencode carries
-  # `#if PROTOBUF_VERSION != <gencode>`, which is protobuf's own cross-version
-  # guarantee rather than a choice. A protobuf bump and a buf.gen.yaml bump are
-  # therefore one commit (D643).
-  sdk-cpp:
-    name: "SDK: C++"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.sdk-cpp == 'true') }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    # issues: write is for the nightly-failure issue step only (schedule only).
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v7
-      # `pkg-config` is what protobuf's link line comes from: the SDK parses
-      # Connect error bodies with protobuf's JSON helpers, which return an
-      # absl::Status, so Abseil's libraries are only on the link line via
-      # protobuf's own .pc (D643).
-      - name: the C++ SDK's toolchain and dependencies
-        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build clang libcurl4-openssl-dev pkg-config
-      # The stubs are protobuf 36.1 gencode (sdks/cpp/buf.gen.yaml's pin), and
-      # gencode only compiles against the same release's runtime. Ubuntu 24.04's
-      # libprotobuf-dev is 3.21, so the runtime is built from the pinned tag
-      # (with the Abseil it vendors) and cached; bump PROTOBUF_TAG with the pin.
-      - name: protobuf runtime (cache)
-        id: protobuf-cache
-        uses: actions/cache@v6
-        with:
-          path: ~/.local/protobuf
-          key: protobuf-v36.1-shared-${{ runner.os }}-${{ runner.arch }}
-      - name: protobuf runtime (build v36.1)
-        if: steps.protobuf-cache.outputs.cache-hit != 'true'
-        env:
-          PROTOBUF_TAG: v36.1
-        run: |
-          set -euo pipefail
-          src="$RUNNER_TEMP/protobuf"
-          git clone -q --depth 1 --branch "$PROTOBUF_TAG" --recurse-submodules --shallow-submodules \
-            https://github.com/protocolbuffers/protobuf.git "$src"
-          cmake -S "$src" -B "$src/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_INSTALL_PREFIX="$HOME/.local/protobuf" -DBUILD_SHARED_LIBS=ON \
-            -Dprotobuf_BUILD_TESTS=OFF -Dprotobuf_BUILD_PROTOC_BINARIES=OFF \
-            -Dprotobuf_ABSL_PROVIDER=module -DABSL_PROPAGATE_CXX_STD=ON -DCMAKE_CXX_STANDARD=17
-          cmake --build "$src/build" -j 4
-          cmake --install "$src/build"
-      - name: protobuf runtime (environment)
-        run: |
-          prefix="$HOME/.local/protobuf"
-          pc=$(dirname "$(find "$prefix" -name protobuf.pc | head -1)")
-          libdir=$(dirname "$pc")
-          {
-            echo "PKG_CONFIG_PATH=$pc"
-            echo "CMAKE_PREFIX_PATH=$prefix"
-            echo "LD_LIBRARY_PATH=$libdir"
-          } >> "$GITHUB_ENV"
-      - name: the protobuf release the stubs were generated from
-        run: |
-          installed=$(pkg-config --modversion protobuf)
-          echo "libprotobuf $installed"
-          case "$installed" in
-            36.1|36.1.*) ;;
-            *) echo "libprotobuf $installed is installed; sdks/cpp/gen needs 36.1"; exit 1 ;;
-          esac
-          grep -q "PROTOBUF_VERSION != 7036001" sdks/cpp/gen/loams/errors/v1/errors.pb.h || {
-            echo "sdks/cpp/gen was generated for a different protobuf release than the"; \
-            echo "one installed here. Regenerate with buf.gen.yaml's pin, or bump the"; \
-            echo "pin and the stubs together."; exit 1;
-          }
-      - name: the C++ SDK's conformance suite
-        working-directory: sdks/cpp
-        run: |
-          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -G Ninja
-          cmake --build build -j 4
-          ctest --test-dir build --output-on-failure
-      # SDKP: the app suite. ctest replayed the recorded app scenario (cpp_app_*)
-      # and wrote sdks/fixtures/results/cpp.json; this fails the job unless every
-      # app fixture was replayed and every SDKP test is named.
-      - name: the C++ SDK passes the app suite
-        run: node sdks/conformance/check-languages.mjs --check cpp --suite app
-      # A proto edit that moved the SDK surface must not pass with stale stubs.
-      # `scripts/sdk/drift.sh` has no C++ case yet -- it would ask the Rust
-      # `protoc-gen-loams-facade` for a facade it cannot render (D644) -- so the
-      # equivalent is buf here, resolved from the same pinned devDependency the
-      # sdk-rust job uses rather than from whatever the runner happens to have.
-      # `ubuntu-latest` ships no buf at all, so without this the step would fail
-      # on a missing binary rather than on drift.
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 11.27.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - name: install
-        working-directory: .
-        run: pnpm install --frozen-lockfile
-      - name: the C++ SDK's generated code is not stale
-        run: |
-          sdks/typescript/packages/client/node_modules/.bin/buf generate --template sdks/cpp/buf.gen.yaml
-          git diff --exit-code -- sdks/cpp/gen || {
-            echo "sdks/cpp/gen is stale: regenerate with sdks/cpp/buf.gen.yaml and commit"; exit 1;
-          }
-      # API2 Task 19: a nightly failure opens or updates one issue per language.
-      - name: open or update the nightly-failure issue
-        if: ${{ failure() && inputs.nightly == true }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci/sdk-nightly-issue.sh cpp
-
-  # SDK2 Task 7 (#297): the C# SDK. `setup-dotnet` installs the channel, not the
-  # patch, so `global.json` pins the exact SDK: `TreatWarningsAsErrors` is on, and
-  # a runner that rolled the 8.0.4xx band forward would change the compiler every
-  # warning is judged by. `rollForward: latestPatch` keeps that from becoming a
-  # hard pin, so a retired patch does not fail the job outright.
-  #
-  # No `cache:` on setup-dotnet: NuGet's cache keys on a `packages.lock.json` and
-  # this SDK does not set `RestorePackagesWithLockFile`, so a cache declaration
-  # would reference a path that does not exist. Closing that is its own commit
-  # rather than something to fake here.
-  sdk-csharp:
-    name: "SDK: C#"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.sdk-csharp == 'true') }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    # issues: write is for the nightly-failure issue step only (schedule only).
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: sdks/csharp/global.json
-      - name: the C# SDK's build
-        working-directory: sdks/csharp
-        # Warnings are errors here (`TreatWarningsAsErrors` in Directory.Build.props),
-        # so a nullable-annotation warning fails the job rather than scrolling past.
-        run: dotnet build Loams.sln -c Release
-      - name: the C# SDK's conformance suite
-        working-directory: sdks/csharp
-        run: dotnet test Loams.sln -c Release
-      - name: the C# SDK passes the app suite
-        run: node sdks/conformance/check-languages.mjs --check csharp --suite app
-      # A proto edit that moved the SDK surface must not pass with stale stubs.
-      # `scripts/sdk/drift.sh` has no C# case -- there is no `protoc-gen-loams-facade`
-      # template for C#, since the facade is hand-written (D650) -- so the check is
-      # buf here, resolving the same pinned devDependency the sdk-rust job installs.
-      # The runner ships no buf, so without this the step fails on a missing binary
-      # rather than on drift.
-      - uses: pnpm/action-setup@v6
-        with:
-          version: 11.27.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - name: install
-        working-directory: .
-        run: pnpm install --frozen-lockfile
-      - name: the C# SDK's generated code is not stale
-        run: |
-          sdks/typescript/packages/client/node_modules/.bin/buf generate --template sdks/csharp/buf.gen.proto.yaml
-          git diff --exit-code -- sdks/csharp/src/Loams/Gen || {
-            echo "the committed stubs are stale: regenerate with sdks/csharp/buf.gen.proto.yaml"; exit 1;
-          }
-      # API2 Task 19: a nightly failure opens or updates one issue per language.
-      - name: open or update the nightly-failure issue
-        if: ${{ failure() && inputs.nightly == true }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci/sdk-nightly-issue.sh csharp
-
-  # API2 Task 19: a job for each SDK that had none (Java, Kotlin, Ruby, PHP,
-  # Dart, Objective-C). They run on a PR that touches their paths, on pushes to
-  # dev and main, and nightly. None is in `required.needs` (API2-Q2): promoting
-  # a language to PR-blocking is a separate ruling.
-  sdk-java:
-    name: "SDK: Java"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.outputs.full == 'true' && (needs.changes.outputs.sdk-java == 'true'))) }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    # issues: write is for the nightly-failure issue step only (schedule only).
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-      - name: the Java SDK's tests
-        working-directory: sdks/java
-        run: ./build.sh test
-      # SDKP: the app suite. The tests above replayed the recorded app scenario
-      # and wrote sdks/fixtures/results/java.json; this fails the job unless every
-      # app fixture was replayed and every SDKP test is named.
-      - name: the Java SDK passes the app suite
-        run: node sdks/conformance/check-languages.mjs --check java --suite app
-      # API2 Task 19: a nightly failure opens or updates one issue per language.
-      - name: open or update the nightly-failure issue
-        if: ${{ failure() && inputs.nightly == true }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci/sdk-nightly-issue.sh java
-
-  sdk-kotlin:
-    name: "SDK: Kotlin"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.outputs.full == 'true' && (needs.changes.outputs.sdk-kotlin == 'true'))) }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    # issues: write is for the nightly-failure issue step only (schedule only).
-    permissions:
-      contents: read
-      issues: write
-    env:
-      KOTLIN_VERSION: '2.2.20'
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: '21'
-      # build.sh looks for kotlinc on PATH. The runner has none.
-      - name: kotlinc
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/kotlinc.zip" \
-            "https://github.com/JetBrains/kotlin/releases/download/v${KOTLIN_VERSION}/kotlin-compiler-${KOTLIN_VERSION}.zip"
-          unzip -q "$RUNNER_TEMP/kotlinc.zip" -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
-      - name: the Kotlin SDK's tests
-        working-directory: sdks/kotlin
-        run: ./build.sh test
-      # SDKP: the app suite. The tests above replayed the recorded app scenario
-      # and wrote sdks/fixtures/results/kotlin.json; this fails the job unless every
-      # app fixture was replayed and every SDKP test is named.
-      - name: the Kotlin SDK passes the app suite
-        run: node sdks/conformance/check-languages.mjs --check kotlin --suite app
-      # API2 Task 19: a nightly failure opens or updates one issue per language.
-      - name: open or update the nightly-failure issue
-        if: ${{ failure() && inputs.nightly == true }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci/sdk-nightly-issue.sh kotlin
-
-  sdk-ruby:
-    name: "SDK: Ruby"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.outputs.full == 'true' && (needs.changes.outputs.sdk-ruby == 'true'))) }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    # issues: write is for the nightly-failure issue step only (schedule only).
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: '3.4'
-          bundler-cache: true
-          working-directory: sdks/ruby
-      - name: the Ruby SDK's tests
-        working-directory: sdks/ruby
-        run: bundle exec rake test
-      # SDKP: the app suite. The tests above replayed the recorded app scenario
-      # and wrote sdks/fixtures/results/ruby.json; this fails the job unless every
-      # app fixture was replayed and every SDKP test is named.
-      - name: the Ruby SDK passes the app suite
-        run: node sdks/conformance/check-languages.mjs --check ruby --suite app
-      # API2 Task 19: a nightly failure opens or updates one issue per language.
-      - name: open or update the nightly-failure issue
-        if: ${{ failure() && inputs.nightly == true }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci/sdk-nightly-issue.sh ruby
-
-  sdk-php:
-    name: "SDK: PHP"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.outputs.full == 'true' && (needs.changes.outputs.sdk-php == 'true'))) }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    # issues: write is for the nightly-failure issue step only (schedule only).
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: '8.3'
-          tools: composer:v2
-      # vendor/ is not tracked; Composer builds it from composer.lock.
-      - name: install
-        working-directory: sdks/php
-        run: composer install --no-interaction --no-progress
-      - name: the PHP SDK's tests
-        working-directory: sdks/php
-        run: vendor/bin/phpunit
-      # SDKP: the app suite. The tests above replayed the recorded app scenario
-      # and wrote sdks/fixtures/results/php.json; this fails the job unless every
-      # app fixture was replayed and every SDKP test is named.
-      - name: the PHP SDK passes the app suite
-        run: node sdks/conformance/check-languages.mjs --check php --suite app
-      - name: the PHP examples parse
-        working-directory: sdks/php
-        run: for f in examples/*.php examples/*/main.php; do php -l "$f"; done
-      # API2 Task 19: a nightly failure opens or updates one issue per language.
-      - name: open or update the nightly-failure issue
-        if: ${{ failure() && inputs.nightly == true }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci/sdk-nightly-issue.sh php
-
-  sdk-dart:
-    name: "SDK: Dart"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.outputs.full == 'true' && (needs.changes.outputs.sdk-dart == 'true'))) }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    # issues: write is for the nightly-failure issue step only (schedule only).
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: stable
-      - name: install
-        working-directory: sdks/dart
-        run: dart pub get
-      - name: analyze
-        working-directory: sdks/dart
-        run: dart analyze
-      - name: the Dart SDK's tests
-        working-directory: sdks/dart
-        run: dart test
-      # SDKP: the app suite. The tests above replayed the recorded app scenario
-      # and wrote sdks/fixtures/results/dart.json; this fails the job unless every
-      # app fixture was replayed and every SDKP test is named.
-      - name: the Dart SDK passes the app suite
-        run: node sdks/conformance/check-languages.mjs --check dart --suite app
-      # API2 Task 19: a nightly failure opens or updates one issue per language.
-      - name: open or update the nightly-failure issue
-        if: ${{ failure() && inputs.nightly == true }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci/sdk-nightly-issue.sh dart
-
-  # Objective-C builds through SwiftPM (D614: no CocoaPods), so macOS.
-  sdk-objc:
-    name: "SDK: Objective-C"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.outputs.full == 'true' && (needs.changes.outputs.sdk-objc == 'true'))) && needs.changes.outputs.heavy != 'false' }}
-    runs-on: macos-latest
-    # A hung suite once held the runner for the 6 h job limit.
-    timeout-minutes: 30
-    # issues: write is for the nightly-failure issue step only (schedule only).
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v7
-      - name: the Objective-C SDK builds
-        working-directory: sdks/objc
-        run: swift build
-      - name: the Objective-C SDK's tests
-        working-directory: sdks/objc
-        run: swift test --disable-swift-testing
-      # SDKP: the app suite. The tests above replayed the recorded app scenario
-      # and wrote sdks/fixtures/results/objc.json; this fails the job unless every
-      # app fixture was replayed and every SDKP test is named.
-      - name: the Objective-C SDK passes the app suite
-        run: node sdks/conformance/check-languages.mjs --check objc --suite app
-      # API2 Task 19: a nightly failure opens or updates one issue per language.
-      - name: open or update the nightly-failure issue
-        if: ${{ failure() && inputs.nightly == true }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/ci/sdk-nightly-issue.sh objc
-
-  # GR1 Task 1 (design §48, D741): Loams Graph's engine crate, and the rule
-  # that `loams` links Grafeo only with the `graph` feature (GR1 Global
-  # Constraints). `cargo test -p loams-graph` includes
-  # `licences_cover_every_grafeo_crate`, which fails when a grafeo* crate in a
-  # Cargo.lock has no connectors/licences.toml stanza.
   graph:
     name: "Graph: tests"
     needs: changes
@@ -2389,51 +1171,6 @@ jobs:
         if: failure()
         run: tail -n 200 "$RUNNER_TEMP/loams-graphrag.log" || true
 
-  # SQ1 Task 3: the gate's sans-I/O MySQL codec parses untrusted client
-  # packets. Each cargo-fuzz target runs 60 s from its seed corpus; the same
-  # invariants run under proptest in `cargo test`.
-  sqlgate-fuzz:
-    name: "SQL gate: fuzzing"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || (needs.changes.outputs.full == 'true' && (needs.changes.outputs.sqlgate == 'true'))) }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    # Five targets x 60 s plus the build.
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      # A dated nightly (14+ days old when pinned, 2026-10-09), not a floating one.
-      - name: nightly toolchain (libFuzzer instrumentation)
-        run: rustup toolchain install nightly-2026-09-24 --profile minimal
-      - uses: taiki-e/install-action@badb8c3638e0b773c6c17a6025c2306a8f1c4303 # nextest, 2026-10-02
-        with:
-          tool: cargo-fuzz@0.13.2
-      # cargo-fuzz has no --locked: check fuzz/Cargo.lock is current first.
-      - name: fuzz lock file is current (--locked)
-        working-directory: crates/loams-sqlgate
-        run: cargo +nightly-2026-09-24 metadata --locked --format-version 1 --manifest-path fuzz/Cargo.toml > /dev/null
-      # Keep in sync with fuzz/Cargo.toml (tests/it/ci.rs checks it).
-      - name: fuzz every target for 60 s
-        working-directory: crates/loams-sqlgate
-        run: |
-          set -euo pipefail
-          # install-action's cargo-fuzz is a static musl build, and cargo-fuzz
-          # defaults --target to the triple it was built for: name the host's.
-          host=$(rustc +nightly-2026-09-24 -vV | sed -n 's/^host: //p')
-          for t in handshake_response packet_framing connection_phase auth_server decoders; do
-            mkdir -p "fuzz/corpus/$t"
-            cargo +nightly-2026-09-24 fuzz run --target "$host" "$t" "fuzz/corpus/$t" -- -max_total_time=60 -rss_limit_mb=2048
-          done
-      - name: upload crashing inputs
-        if: failure()
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: sqlgate-fuzz-artifacts
-          path: crates/loams-sqlgate/fuzz/artifacts
-          if-no-files-found: ignore
-
-  # DD1 Task 7: the agent daemon's RPC server parses untrusted ndjson frames
-  # and WebSocket upgrade heads. Each cargo-fuzz target runs 60 s from its
-  # seed corpus; the same invariants run on the seeds in `cargo test`.
   agentd-fuzz:
     name: "Agentd: RPC fuzzing"
     needs: changes
@@ -2459,7 +1196,7 @@ jobs:
         working-directory: crates/loams-agentd-rpc
         run: |
           set -euo pipefail
-          host=$(rustc +nightly-2026-09-24 -vV | sed -n 's/^host: //p')  # cargo-fuzz is a musl build; see sqlgate-fuzz
+          host=$(rustc +nightly-2026-09-24 -vV | sed -n 's/^host: //p')  # cargo-fuzz is a musl build
           for t in frame handshake; do
             mkdir -p "fuzz/corpus/$t"
             cargo +nightly-2026-09-24 fuzz run --target "$host" "$t" "fuzz/corpus/$t" -- -max_total_time=60 -rss_limit_mb=2048
@@ -2505,7 +1242,7 @@ jobs:
         working-directory: crates/loams-agentd-connect
         run: |
           set -euo pipefail
-          host=$(rustc +nightly-2026-09-24 -vV | sed -n 's/^host: //p')  # cargo-fuzz is a musl build; see sqlgate-fuzz
+          host=$(rustc +nightly-2026-09-24 -vV | sed -n 's/^host: //p')  # cargo-fuzz is a musl build
           for t in connect_decode jwt ndjson_params path_jail; do
             mkdir -p "fuzz/corpus/$t"
             cargo +nightly-2026-09-24 fuzz run --target "$host" "$t" "fuzz/corpus/$t" -- -max_total_time=60 -rss_limit_mb=2048 -timeout=20
@@ -2540,34 +1277,6 @@ jobs:
           scripts/licences/check-ported-headers.sh --self-test
           scripts/licences/check-ported-headers.sh
 
-  # The Software Factory host (plan FT1, FT0 Task 1; design §72, D1428): typecheck and
-  # unit tests. No job needs a model key: tests use Mastra's createMockModel.
-  factory:
-    name: "Factory: host"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.factory == 'true') }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    defaults:
-      run:
-        working-directory: agents/factory
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-        with:
-          package_json_file: package.json
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile --filter @loams/factory...
-        working-directory: .
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
-
   web:
     name: "Console: build and tests"
     needs: changes
@@ -2600,83 +1309,6 @@ jobs:
       - name: the build stages for Workers static assets
         run: node apps/console/deploy/stage.mjs
 
-  # The Loams Cloud control plane Worker (design 78 §25, plan LC1 LC2a): its
-  # suites on Node, and the control-DB suites on TiDB v8.5.8 (unistore). No npm
-  # dependencies; tsc comes from the root package.
-  loams-cloud:
-    name: "Loams Cloud: control plane"
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result == 'skipped' || needs.changes.outputs.loams-cloud == 'true') }}
-    runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.0
-        with:
-          version: 11.27.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .nvmrc
-      - name: typecheck
-        run: |
-          pnpm install --frozen-lockfile --filter loams-monorepo
-          pnpm exec tsc -p deploy/loams-cloud
-      - uses: actions/cache@v6
-        with:
-          path: ~/.tiup/components
-          key: tiup-components-tidb-v8.5.8-${{ runner.os }}
-      - name: install tiup and tidb v8.5.8
-        run: |
-          curl --proto '=https' --tlsv1.2 -sSf https://tiup-mirrors.pingcap.com/install.sh | sh
-          "$HOME/.tiup/bin/tiup" install tidb:v8.5.8
-      - name: tests, with the control DB on TiDB
-        working-directory: deploy/loams-cloud
-        run: scripts/test-tidb.sh
-      # src/worker.ts against @cloudflare/workers-types, and wrangler's bundle
-      # (--dry-run: nothing is deployed, and no Cloudflare credential exists here).
-      - name: the Worker typechecks and bundles
-        working-directory: deploy/loams-cloud
-        run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run check:worker
-
-  # The console's WebMCP feature detection in a real browser (AP1d Task 4;
-  # design §42 §5, D635, D638).
-  #
-  # Separate from `web:` on purpose. This is the repository's first browser
-  # harness, it needs a Chrome binary that the other jobs never ask for, and it
-  # must not be able to hold up a lint, typecheck or build. Same path filter, so
-  # a change to the console runs both.
-  #
-  # What it asserts, and what it deliberately does not: `document.modelContext`
-  # is `[SecureContext]`, so it does not exist under jsdom and the vitest suite
-  # can only ever compare the module against an object the test built.
-  #
-  # The API's availability **moves with the Chrome channel**, which is the whole
-  # reason this job asserts an invariant rather than one browser's answer.
-  # Measured 2026-10-05 under the same flags: on Chrome 149.0.7827.155
-  # `document.modelContext` is absent and the decoy spellings
-  # `navigator.modelContext` / `navigator.modelContextTesting` are present; on
-  # Chrome 154.0.8037.57 it is the other way round — the real attribute is
-  # present, as a real `ModelContext`, and both decoys are gone. So what is
-  # asserted is that **the console agrees with whatever the browser reports**,
-  # in both directions: absent → `not-exposed` and a `register` that resolves
-  # `undefined` (D568's path, and per D635 the production one, since WebKit's
-  # standards position is closed and `oppose`); present → detection available, a
-  # handle returned, and `exposedTo` carrying only potentially-trustworthy
-  # origins.
-  #
-  # Unconditionally, on every channel: the `navigator` decoys are never mistaken
-  # for `document.modelContext`; a plaintext `http://` origin never reaches
-  # `registerTool`; `clear()` is idempotent and unregisters one abort per tool;
-  # and a partial registration failure keeps the working tools.
-  #
-  # Every assertion holds whether or not the flags still work, so a Chrome that
-  # renames or drops them cannot turn this job red — the browser's real answer
-  # is logged as diagnostics instead, so a channel change is visible in this job's
-  # log rather than only as a red build.
   web-browser:
     name: "Console: Chrome (WebMCP)"
     needs: changes
@@ -2781,7 +1413,7 @@ jobs:
       # aws-lc-sys's prebuilt NASM objects: no NASM install needed for a check.
       AWS_LC_SYS_PREBUILT_NASM: "1"
       # release-package.yml's LOAMS_PACKAGE_FEATURES; keep the two in step.
-      LOAMS_PACKAGE_FEATURES: live,live-tikv,durable,durable-tikv,graph,git,tikv,pgwire,mysql-wire,stream-grpc
+      LOAMS_PACKAGE_FEATURES: graph,git,tikv,pgwire,mysql-wire,stream-grpc
     steps:
       - uses: actions/checkout@v7
         with:
@@ -2806,7 +1438,7 @@ jobs:
   # the org's concurrent-job limit, not minutes, is what queues pull requests).
   # Each has no path filter on purpose; see the comment on each step group.
   # - decision log IDs: unique decision and question declarations.
-  # - every SDK has a CI job, and only wave 1 is required.
+  # - every SDK has a CI job, and each one is required.
   # - Linux signing scope (issue #253): scripts/ci/signpath-artifacts.py refuses
   #   to submit a Windows or macOS artifact to SignPath (owner ruling 2026-10-03).
   # - Linux packaging definitions: nFPM and the apt repository layout are only
@@ -2850,13 +1482,6 @@ jobs:
       # IA1 Task 1 (design §76 §13, D1600): the former IdP is removed; only
       # the historical records in scripts/docs/no-authentik-allowlist.txt
       # name it.
-      # NF2 Task 12 (§51 §12.4, §62 §7.2 condition 5): the committed PgDog
-      # inventories per Postgres major; a supported major has no error or
-      # differs row in a component Loams uses. scripts/nf1/pgdog-majors.sh
-      # writes them locally (podman); this reads only the files.
-      - if: ${{ !cancelled() }} # report every check, not only the first failure
-        name: PgDog per major (pgdog_major_has_no_error_rows_in_used_components)
-        run: python3 -I scripts/nf1/tests/test_pgdog_majors.py
       - if: ${{ !cancelled() }} # report every check, not only the first failure
         name: Former-IdP checker self-test
         run: scripts/docs/check-no-authentik.sh --self-test
@@ -2902,7 +1527,7 @@ jobs:
       # because this job is unconditional and light, so a new sdks/<lang>
       # without a job fails every pull request that adds it.
       - if: ${{ !cancelled() }} # report every check, not only the first failure
-        name: every SDK has a CI job; only wave 1 is required
+        name: every SDK has a CI job, and each one is required
         run: |
           python3 scripts/ci/check-sdk-jobs.py --self-test
           python3 scripts/ci/check-sdk-jobs.py
@@ -2916,25 +1541,6 @@ jobs:
       - if: ${{ !cancelled() }} # report every check, not only the first failure
         name: the SignPath artifact guard self-test
         run: python3 scripts/ci/signpath-artifacts.py --self-test
-      - if: ${{ !cancelled() }} # report every check, not only the first failure
-        name: the cold-start statistics self-test (PG2 Task 17)
-        run: python3 scripts/pg2/coldstart_stats.py --self-test
-      - if: ${{ !cancelled() }} # report every check, not only the first failure
-        name: the Postgres header extraction self-test (NF2 Task 4)
-        run: scripts/pg2/pg-headers.sh --self-test
-      - if: ${{ !cancelled() }} # report every check, not only the first failure
-        name: PgDog's licence boundary (PG2 Task 19, design §46 §8.3)
-        run: |
-          scripts/ci/pgdog-licence.sh --self-test
-          scripts/ci/pgdog-licence.sh
-      # OC1 OC0 Task 1 and DX1 DX0 Task 1: the compute conformance harness
-      # (expected-failure and licence gates on fixtures, the pins' licences
-      # offline, and the shape of deploy/release/compose.compute.yaml through
-      # `compose config`). No product runs and no image is pulled here; the
-      # suites run nightly.
-      - if: ${{ !cancelled() }} # report every check, not only the first failure
-        name: the compute conformance harness self-test (OC0, DX0)
-        run: conformance/compute/selftest.sh
       - if: ${{ !cancelled() }} # report every check, not only the first failure
         name: PyYAML
         # The local runners' Ubuntu Python is externally managed (PEP 668), so a
@@ -3016,36 +1622,19 @@ jobs:
       - cluster
       - qdrant-client
       - es-client
-      - tla
-      - lean
-      - specview
       - sim
       - tikv
       - tikv-nightly
-      - live-embedded
       - iggy-sink
-      - durable
-      - durable-tidb
-      - temporal-store
-      - live-protos
       - app-protos
       - sdk-typescript
-      - sdk-rust
-      - rust-sdk-fmt
       - sdk-python
-      - sdk-go
-      - sdk-cpp
-      - sdk-csharp
-      - sdk-swift
       - graph
-      - sqlgate-fuzz
       - agentd-fuzz
       - agentd-connect-fuzz
       - deny
       - web
-      - factory
       - dapr-edge
-      - loams-cloud
       - upgrade-gate
     runs-on: ${{ (vars.CI_RUNNER == 'local' && ((github.event_name == 'push' && github.ref == 'refs/heads/dev') || (github.event_name == 'pull_request' && github.base_ref == 'dev' && (github.event.pull_request.head.repo.full_name == github.repository || github.event.pull_request.author_association == 'MEMBER' || github.event.pull_request.author_association == 'OWNER')))) && fromJSON('["self-hosted","loams-local"]') || 'ubuntu-24.04' }}
     steps:

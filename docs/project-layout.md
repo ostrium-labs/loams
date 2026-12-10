@@ -12,7 +12,7 @@
 | [`loams-meta-tikv`](../crates/loams-meta-tikv) | The metastore on TiKV |
 | [`loams-meta-conformance`](../crates/loams-meta-conformance) | A backend-agnostic conformance suite for the metastore (test only) |
 | [`loams-tikv`](../crates/loams-tikv) | The TiKV client layer: transactions, the timestamp oracle, keyspace bootstrap and the cluster GC loop |
-| [`loams-tuple`](../crates/loams-tuple) | The order-preserving tuple codec of index keys, shared by `loams-kv` and `loams-tikv` |
+| [`loams-tuple`](../crates/loams-tuple) | The order-preserving tuple codec of index keys, used by `loams-tikv` |
 | [`loams-log`](../crates/loams-log) | The internal log: WAL objects, segments, the write and fetch paths, and retention |
 | [`loams-worker`](../crates/loams-worker) | Lease-fenced background tasks with priorities and fair share |
 | [`loams-link`](../crates/loams-link) | Links: exactly-once apply of streams into targets |
@@ -47,7 +47,7 @@
 
 This repository also contains [Loams Desktop](../apps/desktop-electron/README.md) with its agent daemon ([`crates/loams-agentd`](design/50-loams-desktop-daemon.md)),
 and [plugin services and dashboard](../plugins/README.md).
-Nx coordinates Cargo, Gradle, Xcode/SwiftPM, Go, and the root pnpm workspace; it does not replace those build tools.
+Nx coordinates Cargo and the root pnpm workspace.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -57,6 +57,6 @@ pnpm test
 ```
 
 The default JavaScript checks do not require native toolchains. Build native apps separately with
-`pnpm build:desktop`, `pnpm build:android`, or `pnpm build:ios` on a supported host.
+`pnpm build:desktop` on a supported host.
 See [the monorepo guide](monorepo.md) for prerequisites, commands, migration provenance,
 contract ownership, and current validation limits. Scoped licenses remain beside imported components.

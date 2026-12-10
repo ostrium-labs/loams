@@ -8,7 +8,7 @@ cargo_package(
     manifest_dir = "crates/loams-agentd-cli",
     env = {
         "CARGO_PKG_AUTHORS": "The Loams Authors",
-        "CARGO_PKG_DESCRIPTION": "The loams binary's client of the local agentd: discovery, Hello and `loams marketplace` (design 73 \u00a77.1\u2013\u00a77.2, plan MK1 Task 10).",
+        "CARGO_PKG_DESCRIPTION": "A client of the local agentd: discovery and Hello (design \u00a750 \u00a75.4).",
         "CARGO_PKG_HOMEPAGE": "",
         "CARGO_PKG_LICENSE": "Apache-2.0",
         "CARGO_PKG_LICENSE_FILE": "",
@@ -22,27 +22,15 @@ cargo_package(
         "proc_macro": False,
         "test": True,
     },
-    tests = [
-        {
-            "name": "marketplace",
-            "crate": "marketplace",
-            "root": "tests/marketplace.rs",
-        },
-    ],
     deps = [
         "//crates/loams-agentd-proto:loams-agentd-proto",
         "//crates/loams-agentd-rpc:loams-agentd-rpc",
         "//third-party/rust:anyhow",
-        "//third-party/rust:clap",
         "//third-party/rust:rpassword",
-        "//third-party/rust:serde",
         "//third-party/rust:serde_json",
         "//third-party/rust:tokio",
     ],
     dev_deps = [
-        "//crates/loams-agentd-marketplace:loams-agentd-marketplace",
-        "//crates/loams-agentd-sessions:loams-agentd-sessions",
-        "//third-party/rust:async-trait",
         "//third-party/rust:tempfile",
     ],
     rustc_flags = [

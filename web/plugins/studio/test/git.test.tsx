@@ -28,8 +28,7 @@ import {
 import { ErrorInfoSchema } from '@loams/proto/errors';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import type { StudioFactory } from '../src/factory.js';
+import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { GitActionBus, withGitActions } from '../src/git/bus.js';
 import { ProjectGitTools, ThreadGitTools } from '../src/git/GitToolbar.js';
 import { pendingPaletteSource } from '../src/palette/source.js';
@@ -531,28 +530,10 @@ describe('the palette (T24-6)', () => {
 });
 
 describe('the thread toolbar', () => {
-  it("shows the branch's Forgejo PR from the factory (T27-5)", async () => {
-    const d = gitDaemon({
-      dirty: false,
-      pr: { number: 12, url: 'https://git.example.test/acme/site/pulls/12', provider: 'forgejo' },
-    });
-    const pulls = vi.fn(async () => [
-      {
-        id: '12',
-        title: 'Fix login',
-        head: 'feature/login',
-        url: 'https://git.example.test/acme/site/pulls/12',
-      },
-    ]);
-    const factory: StudioFactory = { kind: 'pages', list: async () => [], pulls };
-    mount(d.transport, <ThreadGitTools threadId="c_1" factory={factory} />);
+  it("fixes the thread's checkout and branch", async () => {
+    const d = gitDaemon({ dirty: false });
+    mount(d.transport, <ThreadGitTools threadId="c_1" />);
     const toolbar = await screen.findByRole('toolbar', { name: 'Branch and git' });
-    await waitFor(() => expect(pulls).toHaveBeenCalledWith('acme', 'site'));
-    const links = await within(toolbar).findAllByRole('link', { name: /PR #12/ });
-    expect(links.map((l) => l.getAttribute('href'))).toContain(
-      'https://git.example.test/acme/site/pulls/12',
-    );
-    // The thread's checkout and branch are fixed.
     expect(
       within(toolbar)
         .getByRole('button', { name: 'Branch: feature/login' })

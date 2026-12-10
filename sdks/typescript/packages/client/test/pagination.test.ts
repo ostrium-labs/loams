@@ -6,9 +6,8 @@
 // which two fields page (the generated `pagination` comes from
 // `FacadeOptions.pagination`).
 //
-// The first generated paged RPC is `loams.live.v1.LiveAdminService/
-// ListDeployments` (LV1 Task 10): `a_paged_call_from_the_corpus_yields_every_item`
-// drives the iterator with its generated binding. The rest pins the SDK's half
+// `a_paged_call_from_the_corpus_yields_every_item` drives the iterator with
+// the generated binding of `loams.graph.v1.GraphAdminService/ListGraphs`. The rest pins the SDK's half
 // — the token threading, the stop condition, and what happens when a binding is
 // not paged — against a stub fetch shaped exactly like a paged response.
 
@@ -154,45 +153,44 @@ describe('typescript_pagination_iterator', () => {
   });
 
   it('a_paged_call_from_the_corpus_yields_every_item', async () => {
-    // The first generated paged call was `live.admin.listDeployments` (LV1
-    // Task 10); `loams.admin.v1`'s lists (API2 Task 7) sort before it now, so
-    // it is found by its RPC. Its binding, as the generator wrote it, drives
-    // the same iterator over a stub shaped like `ListDeploymentsResponse`.
+    // `graph.list` is found by its RPC. Its binding, as the generator wrote
+    // it, drives the same iterator over a stub shaped like
+    // `ListGraphsResponse`.
     const pagedCalls = MODULES.flatMap((module) => module.calls).filter(
       (call) => call.pagination !== null,
     );
     expect(pagedCalls.length).toBeGreaterThan(1);
     const paged = pagedCalls.find(
-      (call) => call.rpc === 'loams.live.v1.LiveAdminService/ListDeployments',
+      (call) => call.rpc === 'loams.graph.v1.GraphAdminService/ListGraphs',
     );
-    expect(paged?.rpc).toBe('loams.live.v1.LiveAdminService/ListDeployments');
+    expect(paged?.rpc).toBe('loams.graph.v1.GraphAdminService/ListGraphs');
     expect(paged?.pagination).toEqual({
-      items: 'deployments',
+      items: 'graphs',
       nextPageToken: 'nextPageToken',
     });
     const loams = new Loams({ endpoint: 'http://127.0.0.1:1' });
-    const binding = loams.binding('live.admin', 'listDeployments');
+    const binding = loams.binding('graph', 'list');
     expect(binding).toEqual(paged);
-    type Deployments = { deployments: { id: string }[]; nextPageToken: string };
-    const pages: Deployments[] = [
-      { deployments: [{ id: 'd3' }, { id: 'd2' }], nextPageToken: 'd2' },
-      { deployments: [{ id: 'd1' }], nextPageToken: '' },
+    type Graphs = { graphs: { id: string }[]; nextPageToken: string };
+    const pages: Graphs[] = [
+      { graphs: [{ id: 'g3' }, { id: 'g2' }], nextPageToken: 'g2' },
+      { graphs: [{ id: 'g1' }], nextPageToken: '' },
     ];
     const tokens: unknown[] = [];
     const fetch = async (request: Record<string, unknown>) => {
       tokens.push(request.pageToken);
-      return pages[tokens.length - 1] as Deployments;
+      return pages[tokens.length - 1] as Graphs;
     };
     const ids: string[] = [];
-    for await (const d of paginate<Record<string, unknown>, Deployments, { id: string }>(
+    for await (const g of paginate<Record<string, unknown>, Graphs, { id: string }>(
       binding,
       fetch,
       {},
     )) {
-      ids.push(d.id);
+      ids.push(g.id);
     }
-    expect(ids).toEqual(['d3', 'd2', 'd1']);
-    expect(tokens).toEqual([undefined, 'd2']);
+    expect(ids).toEqual(['g3', 'g2', 'g1']);
+    expect(tokens).toEqual([undefined, 'g2']);
 
     // A call that is not generated is refused by name.
     expect(() => loams.binding('collections', 'listCollections')).toThrow(/no generated call/);

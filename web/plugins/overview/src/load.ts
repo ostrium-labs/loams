@@ -3,14 +3,11 @@
 
 import { Code, ConnectError, createClient, type Transport } from '@connectrpc/connect';
 import type { LoamsDesktopApi } from '@loams/desktop/contracts';
-import { createDurableApi, EnvelopeError, envelope } from '@loams/durable-client';
 import { collection } from '@loams/proto';
 import { useEffect, useRef, useState } from 'react';
 
 /** The namespace the cards read: the engine's default (Data Studio's default too). */
 export const NAMESPACE = 'default';
-/** Promises counted per page; more than this reads as "100+". */
-export const PENDING_LIMIT = 100;
 /** Links described for their lag; the rest are counted only. */
 export const LAG_LINKS = 25;
 
@@ -83,23 +80,6 @@ type Fetch = (url: string, init?: RequestInit) => Promise<Response>;
 export interface Net {
   fetch: Fetch;
   baseUrl: string;
-}
-
-export interface DurableSummary {
-  pending: number;
-  /** True when the first page was full: there may be more. */
-  more: boolean;
-}
-
-export async function loadDurable(net: Net): Promise<DurableSummary> {
-  const api = createDurableApi(envelope((...a) => net.fetch(...(a as [string])), net.baseUrl));
-  // A server without the durable API (an engine before B12, or one that does not place it
-  // on this port) answers 404, with or without an envelope: not served, not an error.
-  const page = await api.searchPromises({ state: 'pending', limit: PENDING_LIMIT }).catch((e) => {
-    if (e instanceof EnvelopeError && e.status === 404) throw new NotServedError(e.message);
-    throw e;
-  });
-  return { pending: page.items.length, more: page.items.length >= PENDING_LIMIT };
 }
 
 export interface StreamsSummary {

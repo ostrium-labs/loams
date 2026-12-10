@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-// Builds the npm packages `@loams/live` and `@loams/client` the registry gets.
+// Builds the npm package `@loams/client` the registry gets.
 //
 //   node sdks/typescript/tools/pack.mjs [--version <semver>] [--smoke]
 //
-// In the workspace both packages export their TypeScript sources directly
+// In the workspace the package exports its TypeScript sources directly
 // (`./src/index.ts`), which is right for the console and the conformance suite
 // and wrong for npm: Node does not strip types inside node_modules, and a
 // consumer's bundler should not have to compile someone else's package. So the
-// release stages each package into `packages/<name>/build/npm/` (a `build`
-// directory, so neither git nor the monorepo check sees the staged package.json):
+// release stages it into `packages/client/build/npm/` (a `build` directory, so
+// neither git nor the monorepo check sees the staged package.json):
 //
 //   * `src/` copied, then compiled by the package's own pinned `tsc` into
 //     `dist/` (ES2022 JavaScript plus `.d.ts`), with NodeNext resolution so the
@@ -22,10 +22,10 @@
 //     replaced by the exact release version, and no dev-only fields;
 //   * README.md with repository-relative links made absolute, and the LICENSE.
 //
-// `--smoke` then packs both, installs the tarballs into a scratch project next
-// to the stage, imports both entry points in Node, and type-checks a consumer
+// `--smoke` then packs it, installs the tarball into a scratch project next to
+// the stage, imports both entry points in Node, and type-checks a consumer
 // under NodeNext. Nothing here publishes; sdk-release.yml runs `npm publish` on
-// the staged directories.
+// the staged directory.
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve } from 'node:path';
@@ -150,7 +150,7 @@ function vendorProto(stageSrc) {
   return [...copied].sort();
 }
 
-function compile(pkgDir, stage, extraPaths) {
+function compile(pkgDir, stage) {
   const tsconfig = {
     compilerOptions: {
       target: 'ES2022',
@@ -165,7 +165,6 @@ function compile(pkgDir, stage, extraPaths) {
       rootDir: 'src',
       outDir: 'dist',
       types: [],
-      ...(extraPaths ? { paths: extraPaths } : {}),
     },
     include: ['src'],
   };
@@ -175,14 +174,14 @@ function compile(pkgDir, stage, extraPaths) {
   rmSync(join(stage, 'tsconfig.json'));
 }
 
-function stagePackage(name, version, { vendor = false, paths = null } = {}) {
+function stagePackage(name, version, { vendor = false } = {}) {
   const pkgDir = join(sdk, 'packages', name);
   const stage = join(pkgDir, 'build/npm');
   rmSync(stage, { recursive: true, force: true });
   mkdirSync(stage, { recursive: true });
   cpSync(join(pkgDir, 'src'), join(stage, 'src'), { recursive: true });
   const vendored = vendor ? vendorProto(join(stage, 'src')) : [];
-  compile(pkgDir, stage, paths);
+  compile(pkgDir, stage);
   rmSync(join(stage, 'src'), { recursive: true });
 
   const source = readJson(join(pkgDir, 'package.json'));
@@ -240,18 +239,14 @@ function smoke(stages, version) {
     [
       "import * as client from '@loams/client';",
       "import * as node from '@loams/client/node';",
-      "import * as live from '@loams/live';",
       "import { createRequire } from 'node:module';",
       "const require = createRequire(import.meta.url);",
       "if (typeof client.Loams !== 'function') throw new Error('@loams/client has no Loams export');",
       "if (typeof node.createNodeTransport !== 'function') throw new Error('@loams/client/node has no createNodeTransport');",
-      "if (Object.keys(live).length === 0) throw new Error('@loams/live exports nothing');",
       `const want = ${JSON.stringify(version)};`,
-      "for (const name of ['@loams/client', '@loams/live']) {",
-      "  const { version } = JSON.parse(require('node:fs').readFileSync(`node_modules/${name}/package.json`, 'utf8'));",
-      "  if (version !== want) throw new Error(`${name} installed as ${version}, want ${want}`);",
-      "}",
-      "console.log('loaded @loams/client and @loams/live in node', process.version);",
+      "const { version } = JSON.parse(require('node:fs').readFileSync('node_modules/@loams/client/package.json', 'utf8'));",
+      "if (version !== want) throw new Error(`@loams/client installed as ${version}, want ${want}`);",
+      "console.log('loaded @loams/client in node', process.version);",
       '',
     ].join('\n'),
   );
@@ -277,16 +272,5 @@ function smoke(stages, version) {
 
 const { version: requested, smoke: runSmoke } = args();
 const version = requested?.replace(/^v/, '') ?? readJson(join(sdk, 'packages/client/package.json')).version;
-const live = stagePackage('live', version);
-const client = stagePackage('client', version, {
-  vendor: true,
-  // Type-check against the staged @loams/live, which is what the client will
-  // install; the emitted import stays `@loams/live/live`.
-  paths: {
-    '@loams/live': ['../../../live/build/npm/dist/index.d.ts'],
-    '@loams/live/live': ['../../../live/build/npm/dist/live.d.ts'],
-    '@loams/live/options': ['../../../live/build/npm/dist/gen/loams/options/v1/options_pb.d.ts'],
-    '@loams/live/value': ['../../../live/build/npm/dist/gen/loams/live/v1/value_pb.d.ts'],
-  },
-});
-if (runSmoke) smoke([live, client], version);
+const client = stagePackage('client', version, { vendor: true });
+if (runSmoke) smoke([client], version);

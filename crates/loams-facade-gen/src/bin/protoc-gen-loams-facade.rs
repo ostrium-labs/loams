@@ -23,9 +23,7 @@
 use std::io::{Read, Write};
 use std::path::Path;
 
-use loams_facade_gen::{
-    Options, index, model_from_request, python, reasons, typescript, wire,
-};
+use loams_facade_gen::{Options, index, model_from_request, python, reasons, typescript, wire};
 
 /// Where the generated file lands inside the template's `out` directory, per
 /// language. Each renderer writes one aggregate file over the whole proto

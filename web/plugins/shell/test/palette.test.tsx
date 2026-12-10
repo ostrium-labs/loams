@@ -106,7 +106,7 @@ describe('the shell palette', () => {
   it('palette_scopes_by_mode', async () => {
     const { slots, mode } = setup('console');
     act(() => {
-      nav(slots, 'pages', 'Jobs', '/jobs', 'Compute');
+      nav(slots, 'pages', 'Pipelines', '/pipelines', 'Compute');
       slots.register(
         {
           name: 'shell.nav.section',
@@ -142,7 +142,7 @@ describe('the shell palette', () => {
       // Every page is the current mode's (D1080), a Studio page too.
       '# Pages',
       'Go to Tasks',
-      'Go to Jobs',
+      'Go to Pipelines',
       '# General',
       'Switch to Studio',
       '# Appearance',
@@ -168,7 +168,7 @@ describe('the shell palette', () => {
       'Fix login',
       '# Pages',
       'Go to Tasks',
-      'Go to Jobs',
+      'Go to Pipelines',
       '# General',
       'Switch to Console',
       '# Appearance',
@@ -185,15 +185,15 @@ describe('the shell palette', () => {
     const { slots, router } = setup('console');
     const run = vi.fn();
     act(() => {
-      nav(slots, 'pages', 'Jobs', '/jobs', 'Compute');
+      nav(slots, 'pages', 'Pipelines', '/pipelines', 'Compute');
       contribute(slots, { plugin: 'pages' }, [
-        { id: 'restart', title: 'Restart job', group: 'Jobs', keywords: ['rerun'], run },
+        { id: 'restart', title: 'Restart pipeline', group: 'Pipelines', keywords: ['rerun'], run },
       ]);
     });
     await openPalette();
     const input = await screen.findByRole('combobox', { name: 'Command palette' });
     fireEvent.change(input, { target: { value: 'rerun' } });
-    await waitFor(() => expect(listed()).toEqual(['# Jobs', 'Restart job']));
+    await waitFor(() => expect(listed()).toEqual(['# Pipelines', 'Restart pipeline']));
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() => expect(run).toHaveBeenCalledTimes(1));
     await waitFor(() =>
@@ -204,10 +204,10 @@ describe('the shell palette', () => {
     const again = await screen.findByRole('combobox', { name: 'Command palette' });
     // The query starts empty each time the palette opens.
     expect((again as HTMLInputElement).value).toBe('');
-    fireEvent.change(again, { target: { value: 'go jobs' } });
-    await waitFor(() => expect(listed()).toEqual(['# Pages', 'Go to Jobs']));
+    fireEvent.change(again, { target: { value: 'go pipelines' } });
+    await waitFor(() => expect(listed()).toEqual(['# Pages', 'Go to Pipelines']));
     fireEvent.keyDown(again, { key: 'Enter' });
-    await waitFor(() => expect(router.current().path).toBe('/jobs'));
+    await waitFor(() => expect(router.current().path).toBe('/pipelines'));
   });
 
   it('reads shell.palette.source as well as palette.command (W9)', async () => {

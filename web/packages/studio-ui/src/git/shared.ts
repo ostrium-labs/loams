@@ -112,23 +112,3 @@ export function isTemporaryWorktreeBranch(refName: string): boolean {
 export function sanitizeNewRefName(rawName: string): string {
   return rawName.trim().replace(/[ \t\n\r\f\v]+/g, "-");
 }
-
-/**
- * `owner/name` from a forge's pull request or repository URL
- * (`https://git.example.com/acme/site/pulls/12`, `https://github.com/acme/site.git`),
- * or null. http(s) only.
- */
-export function forgeRepositoryOfUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return null;
-  }
-  if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
-  const [owner, name] = parsed.pathname.split("/").filter(Boolean);
-  const repo = name?.replace(/\.git$/, "");
-  const part = /^[A-Za-z0-9._-]+$/;
-  return owner && repo && part.test(owner) && part.test(repo) ? `${owner}/${repo}` : null;
-}

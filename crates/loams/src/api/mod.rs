@@ -607,7 +607,6 @@ struct Produce {
     records: Vec<RecordBody>,
 }
 
-
 /// The records of a produce body (`{"records": [{key, value, headers,
 /// timestamp_ms}]}`, base64), as the native produce route reads them.
 pub(crate) fn decode_records(body: &Bytes) -> Result<Vec<Record>, ApiError> {

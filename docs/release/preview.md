@@ -1,5 +1,7 @@
 # Running Loams 0.1.4: run the whole stack yourself
 
+This page describes the historical 0.1.4 release. For this checkout, see the [engine quick start](../engine-quickstart.md) and [Release Compose](../../deploy/release/README.md).
+
 Status: **0.1.4**, a patch release of the 0.1 line (0.1.0, the first release, shipped on
 2026-10-19, after v0.1.0-preview.1 on 2026-10-12 and v0.1.0-preview.2 on 2026-10-15; 0.1.1 on
 2026-10-22, 0.1.2 on 2026-10-26, 0.1.3 on 2026-10-29). What changed is in [What is new in 0.1.4](#what-is-new-in-014),

@@ -10,9 +10,6 @@
 //!   [`Incoming`] channel the session loop drains.
 //! - Writes to a dead child's stdin (EPIPE) are tolerated and logged, matching
 //!   the TS harness's swallowed-EPIPE behavior.
-//!
-//! Public so the marketplace's conformance runner (`loams-agentd-marketplace`
-//! `conformance`, MK1 Task 8) drives agent packages with the same client.
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};

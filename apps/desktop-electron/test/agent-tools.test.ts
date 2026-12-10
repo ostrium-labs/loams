@@ -56,12 +56,6 @@ function services(answer: (c: Call) => unknown, status = 200) {
 				stub: true,
 			},
 		],
-		factoryQuery: async (q) =>
-			q.op === "list_issues"
-				? { ok: true, value: [{ id: 1 }] }
-				: { ok: false, code: "unknown_op", message: "Unknown operation" },
-		factoryOps: { forgejo: ["list_issues"] },
-		now: () => 1_000,
 	};
 	const tools = new Map(builtinTools(s).map((t) => [t.name, t]));
 	const run = (name: string, args: Record<string, unknown>) =>
@@ -126,18 +120,15 @@ describe("sql guard", () => {
 });
 
 describe("builtin tools", () => {
-	it("lists_every_d675_tool_with_risk", () => {
+	it("lists_the_retained_tools_with_risk", () => {
 		const { tools } = services(() => ({}));
 		expect([...tools.values()].map((t) => [t.name, t.risk])).toEqual([
 			["collections_list", "read"],
 			["search", "read"],
 			["sql_query", "read"],
-			["durable_promises_search", "read"],
-			["durable_promise_create", "write"],
 			["streams_list", "read"],
 			["links_list", "read"],
 			["connectors_search", "read"],
-			["factory_query", "read"],
 		]);
 		// Every schema compiles and the names are unique.
 		const reg = new ToolRegistry();
@@ -188,89 +179,8 @@ describe("builtin tools", () => {
 		);
 	});
 
-	it("durable_tools_use_the_envelope", async () => {
-		const enc = (v: unknown) =>
-			Buffer.from(JSON.stringify(v)).toString("base64");
-		const { calls, run } = services((c) => {
-			const body = JSON.parse(String(c.init.body));
-			if (body.kind === "promise.search")
-				return {
-					kind: "promise.search",
-					head: { corrId: body.head.corrId, status: 200 },
-					data: {
-						promises: [
-							{
-								id: "p1",
-								state: "pending",
-								tags: {},
-								param: { data: enc({ a: 1 }) },
-								value: {},
-								createdAt: 1,
-								timeoutAt: 2,
-							},
-						],
-					},
-				};
-			return {
-				kind: "promise.create",
-				head: { status: 201 },
-				data: {
-					promise: {
-						id: body.data.id,
-						state: "pending",
-						param: body.data.param,
-						value: {},
-						tags: body.data.tags,
-					},
-				},
-			};
-		});
-		const found = (await run("durable_promises_search", {
-			state: "pending",
-		})) as { promises: unknown[] };
-		expect(found.promises[0]).toMatchObject({
-			id: "p1",
-			param: { a: 1 },
-			value: null,
-		});
-		expect(calls[0]?.path).toBe("/durable/");
-		const sent = JSON.parse(String(calls[0]?.init.body));
-		expect(sent).toMatchObject({
-			kind: "promise.search",
-			head: { version: "2026-04-01" },
-			data: { state: "pending", limit: 20 },
-		});
-
-		const created = await run("durable_promise_create", {
-			id: "p2",
-			param: { x: true },
-			tags: { k: "v" },
-		});
-		const body = JSON.parse(String(calls[1]?.init.body));
-		expect(body.data).toEqual({
-			id: "p2",
-			timeoutAt: 1_000 + 3_600_000,
-			param: { headers: {}, data: enc({ x: true }) },
-			tags: { k: "v" },
-		});
-		expect(created).toMatchObject({ id: "p2", param: { x: true } });
-	});
-
-	it("durable_proxy_refusal_is_an_error", async () => {
-		const { run } = services(
-			() => ({
-				code: "not_available_remote",
-				message: "Durable execution is not available on this server.",
-			}),
-			404,
-		);
-		await expect(run("durable_promises_search", {})).rejects.toThrow(
-			"not available on this server",
-		);
-	});
-
-	it("connectors_and_factory_tools", async () => {
-		const { run, tools } = services(() => ({}));
+	it("connectors_search_filters_the_catalog", async () => {
+		const { run } = services(() => ({}));
 		const r = (await run("connectors_search", { direction: "source" })) as {
 			total: number;
 			connectors: { id: string }[];
@@ -280,19 +190,6 @@ describe("builtin tools", () => {
 			connectors: { stub?: boolean }[];
 		};
 		expect(s.connectors[0]?.stub).toBe(true);
-		expect(
-			await run("factory_query", {
-				app: "forgejo",
-				op: "list_issues",
-				params: { limit: 5 },
-			}),
-		).toEqual([{ id: 1 }]);
-		await expect(
-			run("factory_query", { app: "forgejo", op: "delete_repo" }),
-		).rejects.toThrow("unknown_op");
-		expect(tools.get("factory_query")?.description).toContain(
-			"forgejo: list_issues",
-		);
 	});
 });
 

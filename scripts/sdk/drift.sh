@@ -3,7 +3,7 @@
 # (SDK1 Task 1's `sdk-gen-drift` job; design §44 §10.1 point 3).
 #
 #   scripts/sdk/drift.sh                 # every language in sdks/templates
-#   scripts/sdk/drift.sh python go       # only these
+#   scripts/sdk/drift.sh python          # only these
 #   scripts/sdk/drift.sh --self-test     # check the checker
 #
 # "Generated code is never hand-edited" is only true if something notices, so
@@ -12,10 +12,10 @@
 # than in this script:
 #
 #   FACADE_OUT      the generated facade. Always compared: it is one small file
-#                   per language and it is the contract thirteen SDKs are
+#                   per language and it is the contract the SDKs are
 #                   generated from, so it is checked in everywhere.
 #   STUBS_COMMITTED "yes" when the language also checks in its generated stubs
-#                   (Go, whose mirror repository builds from a tag); "no" when
+#                   (TypeScript's @loams/live); "no" when
 #                   the package builds them at release time (§44 §10.1 point 3:
 #                   PyPI), in which case there is nothing checked in to drift.
 #

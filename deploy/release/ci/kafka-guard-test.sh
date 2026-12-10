@@ -50,7 +50,7 @@ out="$(sh "$guard" KAFKA_TEST_PW 2>&1)" && status=0 || status=$?
 # The compose wiring: both services go through the guard with the variable
 # that carries KAFKA_IGGY_PASSWORD, and .env.example's value reaches them (so
 # an unedited .env is refused).
-cfg="$(COMPOSE_PROFILES=kafka LOAMS_POSTGRES_COMPOSE=./postgres-off.yaml \
+cfg="$(COMPOSE_PROFILES=kafka \
   docker compose --env-file .env.example config --format json)"
 for pair in iggy:IGGY_ROOT_PASSWORD kafka-gateway:IGGY_KAFKA_IGGY_PASSWORD; do
   s="${pair%%:*}" v="${pair#*:}"

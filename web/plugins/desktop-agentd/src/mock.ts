@@ -32,7 +32,7 @@ export function sampleSessions(now: number = Date.now()): AgentdSession[] {
     },
     {
       id: 's_01hq6a',
-      title: 'Branch Postgres for the migration dry run',
+      title: 'Dry-run the schema migration',
       harness: 'loams-agent',
       state: 'interrupted',
       updatedAtMs: now - 3_600_000,

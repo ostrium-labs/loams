@@ -10,21 +10,19 @@ the reference the other twelve SDKs follow.
 ```
 sdks/typescript/
   buf.gen.yaml            # the SDK facade: protoc-gen-loams-facade -> client/src/gen
-  buf.gen.live.yaml       # @loams/live's stubs: protoc-gen-es
   packages/
     client/               # @loams/client: the generated facade + the runtime
-    live/                 # @loams/live: the generated loams.live.v1 stubs
 ```
 
-`@loams/client` and `@loams/live` are workspace packages of `web/` (see
-`web/pnpm-workspace.yaml`), so they resolve `@loams/proto` — the console's
+`@loams/client` is a workspace package of `web/` (see
+`web/pnpm-workspace.yaml`), so it resolves `@loams/proto` — the console's
 generated package — as a workspace dependency and share one lockfile. The
 generator inputs stay outside the workspace, next to `proto/`.
 
 ## Install
 
 ```sh
-npm i @loams/client        # and @loams/live for Live's stubs
+npm i @loams/client
 ```
 
 `0.1.4` tracks Loams 0.1.4; in 0.x the API may change between minor versions.
@@ -40,13 +38,13 @@ const loams = new Loams({
 });
 
 const info = await loams.instance.getInstance({});   // no auth needed
-await loams.system.guard('live');                    // costs no RPC once cached
+await loams.system.guard('graph');                   // costs no RPC once cached
 
 try {
-  await loams.tables.mutate(request);
+  await loams.graph.query({ namespace: 'app', graph: 'notes', statement: 'MATCH (n) RETURN n' });
 } catch (error) {
   if (error instanceof FeatureNotInVariantError) {
-    // This build variant does not carry loams.live.v1.
+    // This build variant does not carry loams.graph.v1.
     console.warn(error.variant);                    // 'standard'
   }
 }
@@ -143,8 +141,7 @@ twice), `fetch`, `produceEvents` and `fetchEvents` (CloudEvents as a JSON
 batch), plus `streams.subscribe(...)` (R14), an async iterable over `fetch`
 whose `offset` is where to resume. `examples/notes/main.ts` is the whole app
 scenario as a program, type-checked in CI. The session's token is used only for
-collection and SQL reads: a graph's token names one graph (SDKP-17). Durable
-workflows use the Resonate SDK pointed at `LOAMS_ENDPOINT/durable/` (SDKP-1).
+collection and SQL reads: a graph's token names one graph (SDKP-17).
 
 ## Cloudflare Workers
 
@@ -171,8 +168,7 @@ Design §44 §7.3 draws the line, and this SDK follows it exactly.
 
 **Generated**, by `buf generate` and never hand-edited:
 
-- the messages and service descriptors (`protoc-gen-es`), in `@loams/proto`
-  (the app packages) and `@loams/live` (`loams.live.v1`);
+- the messages and service descriptors (`protoc-gen-es`), in `@loams/proto`;
 - the **facade** — `src/gen/facade.ts`, written by `protoc-gen-loams-facade`
   (`crates/loams-facade-gen`): one typed interface per service annotated with
   `loams.options.v1.module`, one method per `loams.options.v1.facade` call, the
@@ -232,5 +228,6 @@ what catches a corpus that has drifted from the API.
 The suite covers the three things the design asks of a conforming SDK: a
 successful call in every encoding a client might pick, a structured-reason
 error, and the unavailable-service path in all three of its shapes (the guard,
-the unary refusal, and the refusal on a stream). See
+the unary refusal, and the refusal on a stream, which no recording carries and
+`test/helpers/refusal.ts` answers instead). See
 `docs/sdk/runtime-contract.md` for the clauses and `src/runtime/` for the code.

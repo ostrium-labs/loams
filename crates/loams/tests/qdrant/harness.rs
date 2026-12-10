@@ -156,12 +156,7 @@ impl Qd {
         let dir = TempDir::new().expect("temp dir");
         let mut command = std::process::Command::new(env!("CARGO_BIN_EXE_loams"));
         // Parallel servers must not share the durable listener's port.
-        command.args([
-            "dev",
-            "--listen",
-            "127.0.0.1:0",
-            "--no-flight-sql",
-        ]);
+        command.args(["dev", "--listen", "127.0.0.1:0", "--no-flight-sql"]);
         if qdrant {
             command.args([
                 "--qdrant-listen",

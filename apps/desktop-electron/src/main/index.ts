@@ -17,8 +17,6 @@ import { CH, type EngineState } from "../shared/contracts";
 import { THEME_ARG, VERSION_ARG } from "../shared/version";
 import { registerChatIpc } from "./agent/ipc.electron";
 import type { ChatService } from "./agent/service";
-import { registerTools } from "./agent/tools";
-import { transportFor } from "./agentd/connect-client";
 import { agentdDir, readAgentdTarget } from "./agentd/discover";
 import { registerAgentdIpc } from "./agentd/ipc.electron";
 import { type AgentdLauncher, createAgentdLauncher } from "./agentd/launch";
@@ -28,21 +26,10 @@ import { type StudioWatch, watchStudio } from "./agentd/studio-watch";
 import { appPaths } from "./app-paths";
 import { ConnectorCatalog, catalogPath } from "./connectors/catalog";
 import { registerConnectorsIpc } from "./connectors/ipc.electron";
-import {
-	findEngineBinary,
-	probeLiveOnMainPort,
-	probeLiveSupport,
-} from "./engine/binary";
+import { findEngineBinary } from "./engine/binary";
 import { registerEngineIpc } from "./engine/ipc.electron";
 import { EngineSupervisor } from "./engine/supervisor";
-import { FactoryEmbed } from "./factory/embed.electron";
-import { FactoryHardening } from "./factory/hardening.electron";
-import { FactoryHost } from "./factory/host";
-import { registerFactoryIpc } from "./factory/ipc.electron";
 import { Vault } from "./factory/vault";
-import { FactoryViews } from "./factory/views.electron";
-import { registerPgControlIpc } from "./pgcontrol/ipc.electron";
-import { readPgControlTarget } from "./pgcontrol/target";
 import { registerPreviewIpc } from "./preview/ipc.electron";
 import { registerTransferIpc } from "./transfer/ipc.electron";
 import type { TransferSupervisor } from "./transfer/supervisor";
@@ -56,12 +43,9 @@ import { secureWindow } from "./security/install.electron";
 import { registerServerIpc } from "./servers/ipc.electron";
 import { ServerRegistry } from "./servers/registry";
 import {
-	LIVE_STORE_KEY,
-	readLiveStore,
 	readNotifyPrefs,
 	readSetting,
 	readThemeChoice,
-	writeSetting,
 } from "./settings";
 import { installContextMenu } from "./shell/context-menu.electron";
 import { getMainWindow, setMainWindow } from "./shell/main-window";
@@ -93,10 +77,7 @@ import {
 	saveWindowState,
 	type WindowState,
 } from "./shell/window-state";
-import { createSqlServices, registerSqlIpc } from "./sql/ipc.electron";
-import { sqlAgentTools } from "./sql/tools";
 import { createStackManager, registerStacksIpc } from "./stacks/ipc.electron";
-import { bindLiveToTikv } from "./stacks/stacks";
 import { registerStudioIpc } from "./studio/ipc.electron";
 import { startUpdater, type UpdaterHandle } from "./update/updater.electron";
 
@@ -112,9 +93,6 @@ crashReporter.start({ uploadToServer: false });
 let registry: ServerRegistry;
 let engine: EngineSupervisor | undefined;
 let updater: UpdaterHandle | undefined;
-let factory: FactoryHost | undefined;
-let factoryViews: FactoryViews | undefined;
-let factoryEmbed: FactoryEmbed | undefined;
 let studioPreview: StudioPreviewView | undefined;
 let transfers: TransferSupervisor | undefined;
 let chat: ChatService | undefined;
@@ -282,26 +260,11 @@ const singleInstance = initSingleInstance({
 					decrypt: (b) => safeStorage.decryptString(b),
 				},
 			);
-			// The factory's app connections live in the daemon (SF1 amendment F1, §50 §13):
-			// main calls its loopback FactoryService with the token only main holds.
-			factory = new FactoryHost(() => {
-				const t = readAgentdTarget(agentdDir(app.getPath("userData")));
-				return t ? transportFor(t) : null;
-			});
-			// Postgres and WeSQL services: the pages (IPC) and the agent tools share them.
-			const sql = createSqlServices(app.getPath("userData"));
-			registerTools(sqlAgentTools(sql));
 			chat = registerChatIpc({
 				session: session.defaultSession,
 				vault,
-				factory,
 				connectors,
 			});
-			const hardening = new FactoryHardening();
-			const views = new FactoryViews(factory, hardening);
-			factoryViews = views;
-			factoryEmbed = new FactoryEmbed(factory, hardening, (a) => views.open(a));
-			registerFactoryIpc(factory, views, factoryEmbed);
 			// Studio's Preview tab (SD1 Task 26): one sandboxed view placed by main.
 			studioPreview = new StudioPreviewView();
 			registerPreviewIpc(studioPreview);
@@ -323,8 +286,6 @@ const singleInstance = initSingleInstance({
 				fetch,
 				now: Date.now,
 				sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
-				liveSupported: probeLiveSupport,
-				liveOnMainPort: probeLiveOnMainPort,
 			});
 			engine.on("state", (st: EngineState) => {
 				registry.setLocalUrl(st.phase === "ready" ? st.url : "");
@@ -338,23 +299,8 @@ const singleInstance = initSingleInstance({
 				alwaysCopy: !app.isPackaged,
 				logsDir: paths.logs,
 			});
-			// Live's store follows the user's choice in Settings, never the
-			// stack alone (ruling T23-8).
-			const liveStore = bindLiveToTikv(
-				stacks,
-				engine,
-				() => readLiveStore(settingsFile()),
-				(e) => console.error("[stacks] setLivePd failed:", e),
-			);
-			registerEngineIpc(engine, logFile, {
-				get: () => readLiveStore(settingsFile()),
-				set: (choice) => {
-					writeSetting(settingsFile(), LIVE_STORE_KEY, choice);
-					liveStore.refresh();
-				},
-			});
+			registerEngineIpc(engine, logFile);
 			registerStacksIpc(stacks, paths.logs);
-			registerSqlIpc(sql);
 			// DD1: the agent daemon behind Studio and the status panel. It attaches to a
 			// running loams-agentd, else starts the bundled one (a child of the app until
 			// the user turns background agents on). The fixture mock is opt-in in development.
@@ -372,24 +318,6 @@ const singleInstance = initSingleInstance({
 			});
 			agentdService = agentd;
 			registerAgentdIpc(agentd);
-			// Credentials the factory kept in main's vault before 0.2 move into the daemon
-			// once it runs (§50 §12, "Migration from Electron").
-			let factoryImported = false;
-			const importFactory = (): void => {
-				if (factoryImported || agentd.status().state !== "running" || !factory)
-					return;
-				factoryImported = true;
-				void factory
-					.importLegacy(vault)
-					.then((n) => {
-						if (n > 0)
-							console.log(`[factory] moved ${n} app(s) into the daemon`);
-					})
-					.catch(() => {
-						factoryImported = false;
-					});
-			};
-			agentd.onStatus(importFactory);
 			void agentd.attach().then(async () => {
 				if (
 					agentd.status().state === "stopped" &&
@@ -406,28 +334,16 @@ const singleInstance = initSingleInstance({
 			}, 5_000);
 			// SD1 Task 28: Studio's editor hand-off and notification choices.
 			registerStudioIpc({ settingsFile: settingsFile() });
-			// PG2 R9.1: App settings > Postgres control plane.
-			registerPgControlIpc({ settingsFile });
-			// With the TiKV stack chosen, a stack left running from last time starts the engine
-			// with Live on it directly, but a slow or absent runtime must not hold the engine
-			// back for long.
-			await Promise.race([
-				stacks.state("tikv"),
-				new Promise((r) => setTimeout(r, 2000)),
-			]);
 			if (engineAutoStart()) engine.start();
 			installAppProtocol(session.defaultSession, {
 				distRoot: paths.consoleDist,
 				activeServer: () => registry.active(),
-				engineState: () => engine?.state() ?? { phase: "stopped" },
 				localShim: createLocalShim(
 					{ version: app.getVersion(), username: userInfo().username },
 					() => registry.active().kind,
 				),
 				// SD1 Task 5: the daemon's loams.agentd.v1 listener; main alone reads its token.
 				agentd: () => readAgentdTarget(agentdDir(app.getPath("userData"))),
-				// PG2 R9.1: loams.postgres.v1 on pg-control's own listener.
-				pgControl: () => readPgControlTarget(settingsFile()),
 			});
 			const open = (): BrowserWindow => {
 				const w = createWindow();
@@ -563,8 +479,6 @@ const singleInstance = initSingleInstance({
 			// A child daemon stops with the app; the background service keeps running.
 			agentdLauncher?.killChild();
 			tray?.destroy();
-			factoryEmbed?.closeAll();
-			factoryViews?.closeAll();
 			studioPreview?.destroy();
 			// Unfinished transfers keep their checkpoints and resume next time.
 			transfers?.stop();

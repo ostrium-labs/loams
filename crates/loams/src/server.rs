@@ -552,7 +552,6 @@ impl ServerConfig {
 }
 
 impl ServerConfig {
-
     /// The network listeners [`crate::auth`] guards, by flag name.
     fn guarded_listeners(&self) -> Vec<(&'static str, SocketAddr)> {
         let mut listeners = vec![("--listen", self.listen)];
@@ -816,7 +815,6 @@ pub enum ServerError {
         source: std::io::Error,
     },
 }
-
 
 /// Marks one step of [`Server::shutdown`], in order (target
 /// `loams::shutdown`, field `phase`), so tests can check the stop order.
@@ -1685,7 +1683,6 @@ impl Server {
         }
         Self::start_single(config).await
     }
-
 
     /// `dev` or `standalone`: the metastore, then every role.
     async fn start_single(config: ServerConfig) -> Result<Self, ServerError> {
@@ -2877,9 +2874,6 @@ impl Server {
         self.collections.clone()
     }
 
-
-
-
     /// The `tailscale serve` target's address, in tailscale mode.
     pub fn tailscale_addr(&self) -> Option<SocketAddr> {
         self.tailscale.as_ref().map(|t| t.addr)
@@ -2906,7 +2900,6 @@ impl Server {
     pub fn pg_addr(&self) -> Option<SocketAddr> {
         self.pg.as_ref().map(|pg| pg.addr)
     }
-
 
     /// The native stream gRPC listener, when configured.
     #[cfg(feature = "stream-grpc")]

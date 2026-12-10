@@ -20,7 +20,6 @@ export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME:-loams-kafka-smoke}"
 export KAFKA_PORT="${KAFKA_SMOKE_PORT:-29093}"
 # The smoke creates its topic by producing to it.
 export KAFKA_AUTO_CREATE_TOPICS=true
-export LOAMS_POSTGRES_COMPOSE=./postgres-off.yaml
 unset COMPOSE_PROFILES KAFKA_IGGY_PASSWORD
 
 compose() { docker compose --env-file .env.example "$@"; }

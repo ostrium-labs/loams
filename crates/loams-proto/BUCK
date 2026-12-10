@@ -29,11 +29,6 @@ cargo_package(
             "root": "tests/memory.rs",
         },
         {
-            "name": "postgres",
-            "crate": "postgres",
-            "root": "tests/postgres.rs",
-        },
-        {
             "name": "repos",
             "crate": "repos",
             "root": "tests/repos.rs",

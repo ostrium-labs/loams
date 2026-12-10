@@ -247,8 +247,6 @@ pub(crate) async fn open(args: &StoreArgs) -> Result<OpenStores, String> {
     Ok(OpenStores { cx, node })
 }
 
-
-
 /// The lease holder of this process.
 fn holder() -> String {
     let host = std::env::var("HOSTNAME").unwrap_or_else(|_| "migrate".to_string());
@@ -275,8 +273,6 @@ fn print(output: Output, value: &serde_json::Value, text: impl FnOnce() -> Strin
         Output::Text => println!("{}", text()),
     }
 }
-
-
 
 pub(crate) async fn run(command: MigrateCommand) -> ExitCode {
     let started = Instant::now();

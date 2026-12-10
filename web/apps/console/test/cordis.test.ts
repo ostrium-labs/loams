@@ -65,17 +65,13 @@ describe('the cordis console', () => {
       expect(navLabels(handle)).toEqual([
         'Status',
         'Namespaces',
-        'Deployments',
         'Approvals',
-        // MK1 Task 9: one entry per mode (Console's Integrate, Studio's group).
-        'The Seed Exchange',
-        'The Seed Exchange',
         'Studio settings',
         'Preferences',
       ]),
     );
-    // The sidebar pins Q932's defaults that this catalog serves (D1080).
-    await waitFor(() => expect(pinnedLabels(root)).toEqual(['Deployments']));
+    // None of Q932's default pins is a page this catalog serves (D1080).
+    expect(pinnedLabels(root)).toEqual([]);
     const status = Object.fromEntries(handle.plugins().map((p) => [p.id, p.status]));
     expect(status).toMatchObject({
       shell: 'active',
@@ -84,7 +80,6 @@ describe('the cordis console', () => {
       'stack-status': 'active',
       namespaces: 'active',
       approvals: 'active',
-      deployments: 'active',
     });
     // The sample third-party plugin is demo-only (catalog/samples.yml).
     expect(handle.plugins().find((p) => p.id === 'hello')).toBeUndefined();
@@ -114,9 +109,6 @@ describe('the cordis console', () => {
         expect(navLabels(handle)).toEqual([
           'Status',
           'Namespaces',
-          'Deployments',
-          'The Seed Exchange',
-          'The Seed Exchange',
           'Studio settings',
           'Preferences',
         ]),

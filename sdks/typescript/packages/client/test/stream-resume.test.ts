@@ -4,7 +4,7 @@
 // call where "retry it" is not enough. The server hands out cursors; a
 // reconnect has to resume from the last one the client applied, or the client
 // silently misses everything that changed in between — which is worse than an
-// error, because a sync UI that is quietly stale looks like a sync UI that
+// error, because an audit view that is quietly stale looks like one that
 // works.
 //
 // So the assertions are about the *cursor*: that it is read off every message,
@@ -18,14 +18,14 @@ import type { CallBinding } from '../src/gen/facade.js';
 import { LoamsError } from '../src/runtime/errors.js';
 import { watch } from '../src/runtime/streams.js';
 
-/** The live watch binding, which the generated table says is a server stream. */
+/** The audit watch binding, which the generated table says is a server stream. */
 const WATCH = (await import('../src/gen/facade.js')).MODULES.find(
-  (module) => module.name === 'live',
+  (module) => module.name === 'admin.audit',
 )!.calls.find((call) => call.name === 'watch')! as CallBinding;
 
-/** A message shaped like a live `Transition`: it carries a cursor. */
+/** A message shaped like a `WatchAuditEventsResponse`: it carries a cursor. */
 interface Message {
-  sessionId: string;
+  eventId: string;
   cursor: string;
 }
 
@@ -39,35 +39,35 @@ async function* stream(messages: Message[], error?: ConnectError): AsyncGenerato
   }
 }
 
-/** The request a re-open carries, as `loams.live`'s `WatchRequest.resume` does. */
+/** The request a re-open carries, as `WatchAuditEventsRequest.resume_cursor` does. */
 interface Request {
-  start?: { case: string; value: { version: bigint } };
-  resume?: { lastCursor: string };
+  project?: string;
+  resumeCursor?: string;
 }
 
 describe('typescript_stream_resume_with_cursor', () => {
   it('the generated binding says watch is a server stream, not a unary call', () => {
     expect(WATCH.streaming).toBe('server');
-    expect(WATCH.module).toBe('live');
-    expect(WATCH.method).toBe('Watch');
+    expect(WATCH.module).toBe('admin.audit');
+    expect(WATCH.method).toBe('WatchAuditEvents');
   });
 
   it('re-opens from the last cursor and carries on without repeating a message', async () => {
     const opens: Request[] = [];
     const seen: Message[] = [];
-    // Two sessions: the first dies after two messages, the second runs to
+    // Two opens: the first dies after two messages, the second runs to
     // completion. The second must resume from the second message's cursor.
     const batches = [
       stream(
         [
-          { sessionId: 's1', cursor: 'c1' },
-          { sessionId: 's1', cursor: 'c2' },
+          { eventId: 'e1', cursor: 'c1' },
+          { eventId: 'e2', cursor: 'c2' },
         ],
         new ConnectError('node is restarting', Code.Unavailable),
       ),
       stream([
-        { sessionId: 's1', cursor: 'c3' },
-        { sessionId: 's1', cursor: 'c4' },
+        { eventId: 'e3', cursor: 'c3' },
+        { eventId: 'e4', cursor: 'c4' },
       ]),
     ];
     const open = async function* (request: Request) {
@@ -78,9 +78,9 @@ describe('typescript_stream_resume_with_cursor', () => {
     for await (const message of watch<Message, Request>(
       WATCH,
       open,
-      { start: { case: 'initial', value: { version: 0n } } },
+      { project: 'shop' },
       {
-        resume: (cursor) => ({ resume: { lastCursor: cursor ?? '' } }),
+        resume: (cursor, request) => ({ ...request, resumeCursor: cursor ?? '' }),
       },
     )) {
       seen.push(message);
@@ -88,10 +88,10 @@ describe('typescript_stream_resume_with_cursor', () => {
 
     expect(seen.map((message) => message.cursor)).toEqual(['c1', 'c2', 'c3', 'c4']);
     expect(opens).toHaveLength(2);
-    expect(opens[0]).toEqual({ start: { case: 'initial', value: { version: 0n } } });
+    expect(opens[0]).toEqual({ project: 'shop' });
     // Resumed from the last cursor applied, not from the beginning and not
-    // from the first message of the session.
-    expect(opens[1]).toEqual({ resume: { lastCursor: 'c2' } });
+    // from the first message of the stream.
+    expect(opens[1]).toEqual({ project: 'shop', resumeCursor: 'c2' });
   });
 
   it('resumes from the start when the failure came before any cursor', async () => {
@@ -100,7 +100,7 @@ describe('typescript_stream_resume_with_cursor', () => {
       (async function* () {
         throw new ConnectError('connection reset', Code.Unavailable);
       })(),
-      stream([{ sessionId: 's1', cursor: 'c1' }]),
+      stream([{ eventId: 'e1', cursor: 'c1' }]),
     ];
     const open = async function* (request: Request) {
       opens.push(request);
@@ -109,13 +109,13 @@ describe('typescript_stream_resume_with_cursor', () => {
 
     const seen: Message[] = [];
     for await (const message of watch<Message, Request>(WATCH, open, {}, {
-      resume: (cursor) => ({ resume: { lastCursor: cursor ?? 'zero' } }),
+      resume: (cursor) => ({ resumeCursor: cursor ?? 'zero' }),
     })) {
       seen.push(message);
     }
     expect(seen).toHaveLength(1);
     expect(opens).toHaveLength(2);
-    expect(opens[1]).toEqual({ resume: { lastCursor: 'zero' } });
+    expect(opens[1]).toEqual({ resumeCursor: 'zero' });
   });
 
   it('reports a failure the retry class does not cover', async () => {
@@ -125,7 +125,7 @@ describe('typescript_stream_resume_with_cursor', () => {
     // a typed error.
     const open = async function* () {
       throw new ConnectError(
-        'loams.live.v1.LiveService/Watch is not in the standard variant',
+        'loams.admin.v1.AuditService/WatchAuditEvents is not in the standard variant',
         Code.Unimplemented,
       );
     };
@@ -162,8 +162,8 @@ describe('typescript_stream_resume_with_cursor', () => {
     const cursors: (string | undefined)[] = [];
     const open = async function* () {
       yield* stream([
-        { sessionId: 's1', cursor: 'c1' },
-        { sessionId: 's1', cursor: 'c2' },
+        { eventId: 'e1', cursor: 'c1' },
+        { eventId: 'e2', cursor: 'c2' },
       ]);
     };
     for await (const _ of watch<Message, Request>(WATCH, open, {}, {

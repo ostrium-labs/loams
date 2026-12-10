@@ -113,8 +113,8 @@ export class SystemApi {
   /**
    * Whether this binary serves a module or a proto package.
    *
-   * Takes either, so a caller holding `loams.live` can pass `'live'` and a
-   * caller reading a `ServiceStatus` can pass `'loams.live.v1'`.
+   * Takes either, so a caller holding `loams.graph` can pass `'graph'` and a
+   * caller reading a `ServiceStatus` can pass `'loams.graph.v1'`.
    */
   async available(moduleOrPackage: string): Promise<boolean> {
     const name = packageOf(moduleOrPackage);

@@ -615,8 +615,7 @@ from = "fresh"
             else {
                 continue;
             };
-            if ["default", "failpoints", "cluster-tests"].contains(&name)
-            {
+            if ["default", "failpoints", "cluster-tests"].contains(&name) {
                 continue;
             }
             assert!(

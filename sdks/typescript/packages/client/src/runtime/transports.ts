@@ -29,7 +29,7 @@ export interface TransportOptions {
   baseUrl?: string;
   /**
    * Extra headers on every request, unary and streaming: for a gateway, a
-   * proxy, or a routing header such as the Live app a call is for. They are
+   * proxy, or a routing header such as the tenant a call is for. They are
    * attached by an interceptor (`headersInterceptor`), because neither
    * connect-web's nor connect-node's transport has a `headers` option; a
    * header the call already sets (a credential, a per-call header) wins.

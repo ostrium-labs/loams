@@ -17,11 +17,7 @@ export const PERMISSIONS = [
   'documents:delete',
   'streams:produce',
   'mcp:tools',
-  'durable:invoke',
-  'durable:resolve',
   // §37 §5.3.
-  'jobs:read',
-  'jobs:admin',
   'approvals:decide',
   'devices:manage',
   'connectors:read',

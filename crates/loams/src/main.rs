@@ -360,7 +360,6 @@ fn env_value(name: &str) -> Option<String> {
     std::env::var(name).ok().filter(|v| !v.trim().is_empty())
 }
 
-
 impl Native {
     /// Loams Graph's settings (GR1 Task 5). `dev` keeps graphs under `<data-dir>/graph` by
     /// default; `standalone` and `cluster` need `--graph-data-dir` (or `--graph-ephemeral`, or
@@ -511,7 +510,6 @@ impl Native {
         }
     }
 
-
     /// The Elasticsearch gateway, unless `--no-es` (plan M1.5 Task 1, row
     /// E13).
     #[cfg(feature = "es")]
@@ -535,19 +533,6 @@ impl Native {
         }
     }
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 #[derive(Debug, Subcommand)]
 enum Command {
@@ -718,7 +703,6 @@ fn auth_command(command: &AuthCommand) -> ExitCode {
         }
     }
 }
-
 
 /// Flight SQL's default address for `loams dev`.
 const DEV_FLIGHT_SQL: SocketAddr = SocketAddr::V4(std::net::SocketAddrV4::new(
@@ -937,8 +921,6 @@ async fn warm(target: &str, server: &str) -> ExitCode {
     ExitCode::FAILURE
 }
 
-
-
 fn main() -> ExitCode {
     let cli = Cli::parse();
     // A client (UP1 Task 12): it drives the container runtime, never the
@@ -1072,7 +1054,6 @@ mod tests {
         config(cli.command)
     }
 
-
     /// GR1 Task 5: `loams dev` keeps graphs under `<data-dir>/graph`; `standalone` has no graph
     /// data dir unless one is given (and the server then refuses to start), and
     /// `--graph-ephemeral` / `--no-graph` say so explicitly.
@@ -1205,7 +1186,6 @@ mod tests {
     }
 
     #[cfg(feature = "qdrant")]
-
     #[cfg(feature = "stream-grpc")]
     #[test]
     fn stream_grpc_flag_sets_the_config() {
@@ -1507,18 +1487,6 @@ mod tests {
         assert!(err.contains("dev and standalone only"), "{err}");
     }
 
-
-
-
-
-
-
-
-
-
-
-
-
     /// Owner ruling T7-3: a build without the `tikv` feature refuses
     /// `--meta tikv://…` at parse time with an error naming the feature.
     #[cfg(not(feature = "tikv"))]
@@ -1630,11 +1598,6 @@ mod tests {
         assert!(err.contains("replication"), "{err}");
     }
 
-
-
-
-
-
     /// `loams migrate` (UP1 Task 7): every subcommand and its flags.
     #[test]
     fn migrate_subcommands_parse() {
@@ -1725,8 +1688,4 @@ mod tests {
             assert!(matches!(cli.command, Command::Upgrade(_)), "{args:?}");
         }
     }
-
-
-
-
 }

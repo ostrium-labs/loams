@@ -14,11 +14,10 @@
 //   behind a subpath a bundler will not follow);
 // - a `Loams` built on `@connectrpc/connect-web`'s **gRPC-Web** transport talks
 //   to the same recorded server the Connect transport does, and gets the same
-//   typed answers — including the structured reason and the unavailable-service
-//   refusal;
-// - the refusal on gRPC-Web is genuinely different on the wire (a 200 with the
-//   code in the trailers, not a 501 with a JSON body), and the SDK still turns
-//   it into the same typed error.
+//   typed answers;
+// - the unavailable-service refusal on gRPC-Web is genuinely different on the
+//   wire (a 200 with the code in the trailers, not a 501 with a JSON body), and
+//   the SDK still turns it into the same typed error.
 //
 // A real browser run is what would catch a CORS or header problem this cannot;
 // that needs an origin and a server that answers preflights, which no test in
@@ -29,35 +28,44 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { Loams } from '../src/loams.js';
 import { FeatureNotInVariantError } from '../src/runtime/errors.js';
 import { createLoamsTransport } from '../src/runtime/transports.js';
+import { type RefusalServer, startRefusalServer } from './helpers/refusal.js';
 import type { FixtureServer } from './helpers/server.js';
 import { startFixtureServer } from './helpers/server.js';
 
 let server: FixtureServer;
+let refusing: RefusalServer;
 
 /** A client on each transport. Both point at the same server: the API serves
  * Connect and gRPC-Web on one port, which is the whole point of D600. */
-const clients = (): Record<string, Loams> => ({
-  connect: new Loams({ endpoint: server.endpoint }),
+const clientsOf = (endpoint: string, namespace?: string): Record<string, Loams> => ({
+  connect: new Loams({ endpoint, namespace }),
   'connect (JSON)': new Loams({
-    endpoint: server.endpoint,
+    endpoint,
+    namespace,
     transportOptions: { useBinaryFormat: false },
   }),
   'gRPC-Web': new Loams({
-    endpoint: server.endpoint,
-    transport: createGrpcWebTransport({ baseUrl: server.endpoint }),
+    endpoint,
+    namespace,
+    transport: createGrpcWebTransport({ baseUrl: endpoint }),
   }),
   'gRPC-Web (JSON)': new Loams({
-    endpoint: server.endpoint,
-    transport: createGrpcWebTransport({ baseUrl: server.endpoint, useBinaryFormat: false }),
+    endpoint,
+    namespace,
+    transport: createGrpcWebTransport({ baseUrl: endpoint, useBinaryFormat: false }),
   }),
 });
 
+const clients = (): Record<string, Loams> => clientsOf(server.endpoint);
+
 beforeAll(async () => {
   server = await startFixtureServer();
+  refusing = await startRefusalServer();
 });
 
 afterAll(async () => {
   await server.stop();
+  await refusing.stop();
 });
 
 describe('typescript_grpc_web_transport_in_a_browser', () => {
@@ -81,8 +89,8 @@ describe('typescript_grpc_web_transport_in_a_browser', () => {
     // body, gRPC-Web answers 200 with the code in the trailers. The typed
     // surface has to be the same, or a browser and a server would branch
     // differently for the same missing feature.
-    for (const [name, loams] of Object.entries(clients())) {
-      const error = await loams.tables.query({}).then(
+    for (const [name, loams] of Object.entries(clientsOf(refusing.endpoint, 'app'))) {
+      const error = await loams.graph.query({ graph: 'notes', statement: 'RETURN 1' }).then(
         () => undefined,
         (thrown: unknown) => thrown,
       );
@@ -98,7 +106,7 @@ describe('typescript_grpc_web_transport_in_a_browser', () => {
     for (const [name, loams] of Object.entries(clients())) {
       const catalogue = await loams.system.catalogue();
       expect(catalogue.served, name).toContain('loams.instance.v1');
-      expect(catalogue.unavailable, name).toContain('loams.live.v1');
+      expect(catalogue.unavailable, name).toContain('loams.graph.v1');
     }
   });
 
