@@ -14,7 +14,7 @@ the snapshot: absent). Exit 0 when everything reads as expected, 1 otherwise.
 
 Stack flags (defaults are the engine's own loopback addresses; the gate runs
 this in a container sharing the `loams` container's network namespace):
---engine, --qdrant, --es, --durable, --tidb HOST:PORT, --pg DSN, and --key
+--engine, --qdrant, --es and --key
 (or LOAMS_API_KEY).
 """
 
@@ -38,9 +38,6 @@ def stack_from(args) -> Stack:
         engine=args.engine,
         qdrant=args.qdrant,
         es=args.es,
-        durable=args.durable,
-        tidb=args.tidb,
-        pg=args.pg,
         key=args.key or os.environ.get("LOAMS_API_KEY") or None,
     )
 
@@ -94,9 +91,6 @@ def main(argv=None) -> int:
     parser.add_argument("--engine", default="http://127.0.0.1:8080")
     parser.add_argument("--qdrant", default="http://127.0.0.1:6333")
     parser.add_argument("--es", default="http://127.0.0.1:9200")
-    parser.add_argument("--durable", default="http://127.0.0.1:8001")
-    parser.add_argument("--tidb", default="tidb:4000")
-    parser.add_argument("--pg")
     parser.add_argument("--key")
     args = parser.parse_args(argv)
     stack = stack_from(args)
