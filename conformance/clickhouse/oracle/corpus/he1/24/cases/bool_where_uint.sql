@@ -1,1 +1,0 @@
-SELECT id FROM t24 WHERE u8 - 1 ORDER BY id

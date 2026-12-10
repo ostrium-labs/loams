@@ -1,1 +1,0 @@
-SELECT toDateTime('abc')
