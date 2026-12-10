@@ -30,7 +30,7 @@
     "lucide-react": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "react-router": "^8.4.0",
+    "react-router": "^8.5.1",
     "tailwind-merge": "^3.7.0"
   },
   "//": "The `exports` map is what makes `@loams-core/host/ui` resolve. Without it the subpath is unreachable under `moduleResolution: bundler`, and dashboard-ui's `import { CoreShell } from \"@loams-core/host/ui\"` has no entry to land on. `main`/`types` stay for tools that predate `exports`.",
