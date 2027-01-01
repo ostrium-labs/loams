@@ -21,8 +21,8 @@ clap.workspace = true
 futures.workspace = true
 glob = "0.3"
 # HTTP/3 at CT1 Task 0's pins (D2305, D2435).
-h3 = "=0.0.8"
-h3-quinn = "=0.0.10"
+h3 = "=0.0.9"
+h3-quinn = "=0.0.12"
 hex.workspace = true
 http.workspace = true
 http-body-util = "0.1"

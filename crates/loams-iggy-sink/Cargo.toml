@@ -14,7 +14,7 @@ base64.workspace = true
 bytes.workspace = true
 # The official Apache Iggy Rust SDK (Apache-2.0), released with the server image
 # the `iggy` profile pins (apache/iggy 0.9.0, SDK 0.11.0; D2450).
-iggy = "=0.11.0"
+iggy = "=0.12.0"
 # The password type the SDK signs in with (already in the graph through iggy).
 secrecy = "0.10"
 loams-cloudevents = { path = "../loams-cloudevents", default-features = false }
