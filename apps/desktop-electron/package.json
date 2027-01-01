@@ -30,7 +30,7 @@
 		"@loams/proto": "workspace:*",
 		"@playwright/test": "catalog:",
 		"@types/node": "24.13.6",
-		"cordis": "4.0.0-rc.11",
+		"cordis": "4.0.0-rc.15",
 		"electron": "44.9.1",
 		"electron-builder": "26.17.0",
 		"electron-vite": "6.0.0",
