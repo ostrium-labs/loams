@@ -122,9 +122,9 @@ gix-error = { version = "=0.4.0" }
 gix-filter = { version = "=0.35.0", default-features = false }
 gix-worktree = { version = "=0.57.0", default-features = false, features = ["attributes"] }
 # Grep (GT1 Task 21): ripgrep's library crates. Unlicense OR MIT.
-grep-matcher = "=0.1.9"
-grep-regex = "=0.1.14"
-grep-searcher = "=0.1.17"
+grep-matcher = "=0.1.10"
+grep-regex = "=0.1.15"
+grep-searcher = "=0.1.18"
 hex = "0.4"
 # Live pagination cursors are HMAC-SHA256 tagged with the app's key (LV1
 # Task 4); 0.13 is the line on sha2 0.11's digest.
@@ -310,7 +310,7 @@ unicode-segmentation = "1.13"
 url = "2"
 uuid = { version = "1", features = ["v4"] }
 xxhash-rust = { version = "0.8", features = ["xxh3"] }
-zeroize = "=1.9.1"
+zeroize = "=1.9.2"
 zstd = "0.14"
 loams-authz = { path = "crates/loams-authz", version = "0.1.4" }
 loams-cache = { path = "crates/loams-cache", version = "0.1.4" }
